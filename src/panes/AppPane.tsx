@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "preact/hooks"
 import { signal } from "@preact/signals"
+import { createPortal } from "preact/compat"
 import { FilePlus, FolderOpen, MoreVertical } from "lucide-preact"
 import { theme, toggleTheme } from "../theme"
 import {
@@ -18,8 +19,9 @@ import {
 } from "../store"
 import { parseWorkspaceFile } from "../persistence"
 import { type FontConversionData } from "../fontLoad"
-import { describeOpenedFile } from "../openFile"
-import { parseOpenHash } from "../openHash"
+import { describeOpenedFile, type OpenOutcome } from "../openFile"
+import { parseOpenHash, summarizeLinkOffer, type OpenHashRequest, type LinkOfferSummary } from "../openHash"
+import { OpenLinkDialog } from "../dialogs/OpenLinkDialog"
 import { parseBmFont, buildFontFromPage, isBmFontText } from "../fileFormats/bmFontParser"
 import { imageToData } from "../fileFormats/pngImport"
 import { IconBtn } from "../components/IconBtn"
@@ -53,6 +55,16 @@ async function decompressGz(buf: ArrayBuffer): Promise<ArrayBuffer> {
     off += c.length
   }
   return out.buffer
+}
+
+/** File name from the last path segment of a URL, for format detection. */
+function urlFileName(url: string): string {
+  try {
+    const parsed = new URL(url)
+    return decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() ?? '') || 'download'
+  } catch {
+    return 'download'
+  }
 }
 
 const showChangelog = signal(false)
@@ -142,6 +154,12 @@ export function AppPane() {
   const [pngFile, setPngFile] = useState<File | null>(null)
   const [rawFile, setRawFile] = useState<File | null>(null)
   const [error, setError] = useState<{ title: string; message: string } | null>(null)
+  const [linkOffer, setLinkOffer] = useState<{
+    fileName: string
+    source: string
+    outcome: OpenOutcome
+    summary: LinkOfferSummary
+  } | null>(null)
   const [confirmAction, setConfirmAction] = useState<{
     title: string
     message: string
@@ -180,7 +198,10 @@ export function AppPane() {
    * describeOpenedFile, which is pure; this only applies the outcome.
    */
   function openFontBuffer(name: string, buf: ArrayBuffer) {
-    const outcome = describeOpenedFile(name, buf)
+    applyOutcome(describeOpenedFile(name, buf))
+  }
+
+  function applyOutcome(outcome: OpenOutcome) {
     switch (outcome.kind) {
       case 'error':
         setError({ title: outcome.title, message: outcome.message })
@@ -331,14 +352,7 @@ export function AppPane() {
     const trimmed = url.trim()
     if (!/^https?:\/\//i.test(trimmed)) return
 
-    let name = 'download'
-    try {
-      const parsed = new URL(trimmed)
-      name = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() ?? name)
-    } catch {
-      // Keep default name for malformed URLs.
-    }
-    if (!name) name = 'download'
+    const name = urlFileName(trimmed)
 
     try {
       const response = await fetch(trimmed)
@@ -430,6 +444,40 @@ export function AppPane() {
     }
   }, [])
 
+  /** Describe a font handed over in the URL hash and ask before adding it. */
+  async function offerFromLink(request: OpenHashRequest) {
+    let fileName: string
+    let buf: ArrayBuffer
+    let source: string
+    if (request.kind === 'data') {
+      fileName = request.name
+      buf = request.buffer
+      source = 'Font data carried in the link'
+    } else {
+      fileName = urlFileName(request.url)
+      // PNG sheets and raw binaries open an import dialog, which is its own confirmation.
+      if (/\.(png|bin|raw)$/i.test(fileName)) return openFontUrl(request.url)
+      source = request.url
+      try {
+        const response = await fetch(request.url)
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        buf = await response.arrayBuffer()
+        if (/\.gz$/i.test(fileName)) {
+          fileName = fileName.slice(0, -3)
+          buf = await decompressGz(buf)
+        }
+      } catch (e) {
+        setError({ title: 'Failed to fetch font', message: (e as Error).message })
+        return
+      }
+    }
+    const outcome = describeOpenedFile(fileName, buf)
+    const summary = summarizeLinkOffer(outcome)
+    // Raw data goes to the raw import dialog and failures to the error dialog: both ask the user anyway.
+    if (!summary) return applyOutcome(outcome)
+    setLinkOffer({ fileName, source, outcome, summary })
+  }
+
   // Other pages (e.g. a font preview) can hand a font over in the URL hash.
   // hashchange covers a ch8ter tab that is reused by name for the next font.
   useEffect(() => {
@@ -437,8 +485,7 @@ export function AppPane() {
       const request = parseOpenHash(window.location.hash)
       if (!request) return
       history.replaceState(null, '', window.location.pathname + window.location.search)
-      if (request.kind === 'data') openFontBuffer(request.name, request.buffer)
-      else openFontUrl(request.url)
+      offerFromLink(request)
     }
     openFromHash()
     window.addEventListener('hashchange', openFromHash)
@@ -566,8 +613,23 @@ export function AppPane() {
         {rawFile && (
           <RawImportDialog file={rawFile} onClose={() => setRawFile(null)} />
         )}
-        {error && (
-          <ErrorDialog title={error.title} message={error.message} onClose={() => setError(null)} />
+        {linkOffer && createPortal(
+          <OpenLinkDialog
+            fileName={linkOffer.fileName}
+            source={linkOffer.source}
+            summary={linkOffer.summary}
+            onConfirm={() => {
+              const { outcome } = linkOffer
+              setLinkOffer(null)
+              applyOutcome(outcome)
+            }}
+            onCancel={() => setLinkOffer(null)}
+          />,
+          document.body,
+        )}
+        {error && createPortal(
+          <ErrorDialog title={error.title} message={error.message} onClose={() => setError(null)} />,
+          document.body,
         )}
         {confirmAction && (
           <ConfirmActionDialog
