@@ -19,6 +19,7 @@ import {
 import { parseWorkspaceFile } from "../persistence"
 import { type FontConversionData } from "../fontLoad"
 import { describeOpenedFile } from "../openFile"
+import { parseOpenHash } from "../openHash"
 import { parseBmFont, buildFontFromPage, isBmFontText } from "../fileFormats/bmFontParser"
 import { imageToData } from "../fileFormats/pngImport"
 import { IconBtn } from "../components/IconBtn"
@@ -427,6 +428,21 @@ export function AppPane() {
       window.removeEventListener('dragover', handleDragOver)
       window.removeEventListener('drop', handleDrop)
     }
+  }, [])
+
+  // Other pages (e.g. a font preview) can hand a font over in the URL hash.
+  // hashchange covers a ch8ter tab that is reused by name for the next font.
+  useEffect(() => {
+    const openFromHash = () => {
+      const request = parseOpenHash(window.location.hash)
+      if (!request) return
+      history.replaceState(null, '', window.location.pathname + window.location.search)
+      if (request.kind === 'data') openFontBuffer(request.name, request.buffer)
+      else openFontUrl(request.url)
+    }
+    openFromHash()
+    window.addEventListener('hashchange', openFromHash)
+    return () => window.removeEventListener('hashchange', openFromHash)
   }, [])
 
   function handleOpen() {
