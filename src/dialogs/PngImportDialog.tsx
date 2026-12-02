@@ -14,6 +14,22 @@ interface Props {
   onClose: () => void
 }
 
+const CHECKER_SIZE = 8 // canvas px per square, independent of zoom
+
+/** Two mid-greys, so both white and black glyphs stay readable on top. */
+function checkerPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = CHECKER_SIZE * 2
+  const t = tile.getContext('2d')
+  if (!t) return '#7a8190'
+  t.fillStyle = '#707788'
+  t.fillRect(0, 0, tile.width, tile.height)
+  t.fillStyle = '#868d9c'
+  t.fillRect(CHECKER_SIZE, 0, CHECKER_SIZE, CHECKER_SIZE)
+  t.fillRect(0, CHECKER_SIZE, CHECKER_SIZE, CHECKER_SIZE)
+  return ctx.createPattern(tile, 'repeat') ?? '#7a8190'
+}
+
 export function PngImportDialog({ file, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -66,10 +82,10 @@ export function PngImportDialog({ file, onClose }: Props) {
 
     const ctx = canvas.getContext('2d')!
     ctx.imageSmoothingEnabled = false
-    // Mid-grey backdrop so transparent PNGs show both white and black glyphs
-    // (otherwise white-on-transparent sheets vanish into the pale panel).
-    // Opaque images cover it entirely.
-    ctx.fillStyle = '#7a8190'
+    // Mid-grey checkerboard so transparent PNGs read as transparent and show
+    // both white and black glyphs (white-on-transparent sheets would otherwise
+    // vanish into the pale panel). Opaque images cover it entirely.
+    ctx.fillStyle = checkerPattern(ctx)
     ctx.fillRect(0, 0, cw, ch)
     ctx.drawImage(img, 0, 0, cw, ch)
 
