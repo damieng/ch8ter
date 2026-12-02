@@ -34,6 +34,7 @@ import { ConfirmActionDialog } from "../dialogs/ConfirmActionDialog"
 import CHANGELOG from "../change-log.json"
 import { Dropdown } from "../components/Dropdown"
 import { SubMenu } from "../components/SubMenu"
+import { notePress, wasDragged } from "../clickUnlessDragged"
 
 const ICON = 18
 
@@ -115,8 +116,11 @@ export function AppTitle() {
       <span class="flex-1" />
       <button
         class="font-normal text-xs text-gray-400 hover:text-blue-500"
+        onMouseDown={notePress}
         onClick={(e) => {
           e.stopPropagation()
+          // Dragging the window by this label isn't a click on it
+          if (wasDragged(e)) return
           showChangelog.value = !showChangelog.value
         }}
         title="Show changelog"
@@ -126,8 +130,10 @@ export function AppTitle() {
       <span class="flex-1" />
       <button
         class="font-bold text-xs text-gray-400 hover:text-blue-500 w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center"
+        onMouseDown={notePress}
         onClick={(e) => {
           e.stopPropagation()
+          if (wasDragged(e)) return
           showHotkeys.value = !showHotkeys.value
         }}
         title="Keyboard shortcuts"
@@ -668,7 +674,7 @@ export function AppPane() {
               {menuItem(theme.value === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', toggleTheme, close)}
               <SubMenu label="Arrange Windows">
                 {menuItem('Cascade', () => arrangeWindows('cascade'), close)}
-                {menuItem('Tile', () => arrangeWindows('tile'), close)}
+                {menuItem('Tile Grid', () => arrangeWindows('tile'), close)}
                 {menuItem('Tile Horizontally', () => arrangeWindows('tile-horizontal'), close)}
                 {menuItem('Tile Vertically', () => arrangeWindows('tile-vertical'), close)}
               </SubMenu>
