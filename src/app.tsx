@@ -19,6 +19,7 @@ import { ContainerPane, ContainerPaneTitle, ContainerStatusBar } from './panes/C
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { sampleTexts } from './sampleTexts'
 import { findBackground, backgroundId } from './backgrounds'
+import { Starfield } from './components/Starfield'
 
 function setFocus(id: string) {
   storedFocusedId.value = id
@@ -60,6 +61,7 @@ export function App() {
       class={`relative w-screen h-screen overflow-hidden ${workspaceBackground.style ? '' : 'bg-gray-200'}`}
       style={workspaceBackground.style ?? undefined}
     >
+      {workspaceBackground.animation === 'starfield' && <Starfield />}
       {/* Keyed by the workspace epoch: importing a workspace remounts every window, so
           panes that keep their own state (position, preview text, zoom) pick up the import */}
       <Fragment key={workspaceEpoch.value}>

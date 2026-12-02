@@ -4,7 +4,7 @@
 
 import { signal } from '@preact/signals'
 
-export type BackgroundGroup = 'Amiga' | 'Atari ST' | 'Macintosh'
+export type BackgroundGroup = 'Amiga' | 'Atari ST' | 'Macintosh' | 'Windows'
 
 export interface Background {
   id: string
@@ -12,6 +12,8 @@ export interface Background {
   group: BackgroundGroup | null
   /** Inline style for the workspace; null means the plain themed grey. */
   style: Record<string, string> | null
+  /** Something drawn over the style that moves. */
+  animation?: 'starfield'
 }
 
 /** A pixel pattern as a CSS background-image: an SVG drawn with hard edges. */
@@ -76,6 +78,25 @@ export const BACKGROUNDS: Background[] = [
   {
     id: 'mac-platinum', label: 'Mac OS 8 Platinum (1997)', group: 'Macintosh',
     style: { backgroundColor: '#7385b3' },
+  },
+
+  // --- Windows ---
+  {
+    id: 'win31', label: 'Windows 3.1 (1992)', group: 'Windows',
+    // "The default was still plain gray": silver, #C0C0C0
+    style: { backgroundColor: '#c0c0c0' },
+  },
+  {
+    id: 'win95', label: 'Windows 95 (1995)', group: 'Windows',
+    // Teal, #008080, Windows 95's new default
+    style: { backgroundColor: '#008080' },
+  },
+  {
+    id: 'win-starfield', label: 'Starfield Simulation (animated)', group: 'Windows',
+    // Static fallback / swatch: black with a few stars. The animation is drawn over it.
+    style: tiled('#000000',
+      px(2, 3, '#ffffff') + px(9, 1, '#c0c0c0') + px(12, 10, '#ffffff') + px(5, 12, '#808080'), 16, 16, 1),
+    animation: 'starfield',
   },
 ]
 

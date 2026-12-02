@@ -12,13 +12,17 @@ describe('backgrounds', () => {
 
   it('offers Amiga, Atari ST and Mac designs', () => {
     const groups = new Set(BACKGROUNDS.map(b => b.group))
-    expect(groups).toEqual(new Set([null, 'Amiga', 'Atari ST', 'Macintosh']))
+    expect(groups).toEqual(new Set([null, 'Amiga', 'Atari ST', 'Macintosh', 'Windows']))
   })
 
   it('every design has a style that paints something', () => {
     for (const b of BACKGROUNDS.filter(b => b.id !== 'default')) {
       expect(b.style?.backgroundColor ?? b.style?.backgroundImage).toBeTruthy()
     }
+  })
+
+  it('only the starfield is animated', () => {
+    expect(BACKGROUNDS.filter(b => b.animation).map(b => b.id)).toEqual(['win-starfield'])
   })
 
   it('unknown ids fall back to the default', () => {
