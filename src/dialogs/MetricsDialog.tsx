@@ -75,7 +75,7 @@ export function MetricsDialog({ font, onClose }: Props) {
   return (
     <DialogOverlay onClose={onClose} label="Glyph Metrics">
       <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[340px]">
-        <DialogHeader title="Glyph Metrics" />
+        <DialogHeader title="Glyph Metrics" onClose={onClose} />
         <div class="p-5 flex flex-col gap-4">
         <div class="flex flex-col gap-3">
           <div class="flex items-center gap-2">
