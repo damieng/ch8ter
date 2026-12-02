@@ -100,6 +100,45 @@ export const BACKGROUNDS: Background[] = [
   },
 ]
 
+// --- Text drawn directly on the workspace (minimized window captions) ---
+
+function luminance(hex: string): number {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return 1
+  const lin = (c: number) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  }
+  const n = parseInt(m[1], 16)
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
+}
+
+/** Whichever of black or white reads better on `hex` (WCAG contrast). */
+export function readableInk(hex: string): '#000000' | '#ffffff' {
+  const L = luminance(hex)
+  const white = 1.05 / (L + 0.05)
+  const black = (L + 0.05) / 0.05
+  return white > black ? '#ffffff' : '#000000'
+}
+
+const OUTLINE = (c: string) => [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => `${x}px ${y}px 0 ${c}`).join(', ')
+
+/**
+ * Caption colours for text sitting straight on this background, or null to
+ * keep the normal themed colours. Not a literal invert (that turns mid-greys
+ * into near-identical greys): the better of black or white, with an outline in
+ * the other when the background is a busy pattern.
+ */
+export function captionStyle(bg: Background): Record<string, string> | null {
+  if (!bg.style) return null
+  const base = bg.style.backgroundColor
+  const ink = readableInk(base ?? '#ffffff')
+  const style: Record<string, string> = { color: ink }
+  // A busy pattern can swallow text of either colour, so outline it in the other
+  if (bg.style.backgroundImage) style.textShadow = OUTLINE(ink === '#000000' ? '#ffffff' : '#000000')
+  return style
+}
+
 const KEY = 'ch8ter-background'
 const hasLocalStorage = typeof localStorage !== 'undefined'
 

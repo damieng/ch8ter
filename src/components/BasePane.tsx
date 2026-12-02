@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Minus } from 'lucide-preact'
+import { findBackground, backgroundId, captionStyle } from '../backgrounds'
 import {
   windowLayouts, updateWindowLayout, storedFocusedId,
   minimizeWindow, restoreWindow, ICON_W, ICON_H,
@@ -45,6 +46,8 @@ function MinimizedIcon({ windowId, title, icon, onRestore }: {
   onRestore: () => void
 }) {
   const stored = windowLayouts.value[windowId]
+  // The caption sits straight on the workspace, so it follows the chosen background
+  const caption = captionStyle(findBackground(backgroundId.value))
   const [pos, setPos] = useState(() => clampIcon({ x: stored?.iconX ?? 16, y: stored?.iconY ?? 16 }))
   const posRef = useRef(pos)
   posRef.current = pos
@@ -90,7 +93,10 @@ function MinimizedIcon({ windowId, title, icon, onRestore }: {
       <div class="w-10 h-10 flex items-center justify-center bg-white border border-gray-400 shadow text-gray-700">
         {icon}
       </div>
-      <div class="w-full text-center text-[11px] leading-tight text-gray-800 line-clamp-2 break-words">
+      <div
+        class={`w-full text-center text-[11px] leading-tight line-clamp-2 break-words ${caption ? '' : 'text-gray-800'}`}
+        style={caption ?? undefined}
+      >
         {title}
       </div>
     </div>

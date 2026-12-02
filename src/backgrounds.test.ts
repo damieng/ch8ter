@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { BACKGROUNDS, findBackground, setBackground, backgroundId } from './backgrounds'
+import { BACKGROUNDS, findBackground, setBackground, backgroundId, readableInk, captionStyle } from './backgrounds'
 
 describe('backgrounds', () => {
   beforeEach(() => { localStorage.clear(); backgroundId.value = 'default' })
@@ -44,5 +44,41 @@ describe('backgrounds', () => {
   it('setBackground ignores an unknown id', () => {
     setBackground('bogus')
     expect(backgroundId.value).toBe('default')
+  })
+})
+
+describe('caption colours on the workspace', () => {
+  it('picks white on dark backgrounds and black on light ones', () => {
+    expect(readableInk('#0055aa')).toBe('#ffffff') // Workbench 1.3 blue
+    expect(readableInk('#008080')).toBe('#ffffff') // Windows 95 teal
+    expect(readableInk('#000000')).toBe('#ffffff')
+    expect(readableInk('#c0c0c0')).toBe('#000000') // Windows 3.1 grey
+    expect(readableInk('#ffffff')).toBe('#000000')
+  })
+
+  it('does not just invert: a mid grey gets black, not a similar grey', () => {
+    expect(readableInk('#959595')).toBe('#000000')
+  })
+
+  it('every design gets a readable caption; plain keeps the themed colours', () => {
+    expect(captionStyle(BACKGROUNDS[0])).toBeNull()
+    for (const b of BACKGROUNDS.slice(1)) {
+      const s = captionStyle(b)
+      expect(s?.color).toMatch(/^#(000000|ffffff)$/)
+    }
+  })
+
+  it('outlines captions on patterned backgrounds only', () => {
+    const solid = captionStyle(findBackground('amiga-wb13'))!
+    const dither = captionStyle(findBackground('mac-dither'))!
+    expect(solid.textShadow).toBeUndefined()
+    expect(dither.textShadow).toContain('#ffffff')
+    expect(dither.color).toBe('#000000')
+  })
+
+  it('the starfield gets white captions with a dark outline', () => {
+    const s = captionStyle(findBackground('win-starfield'))!
+    expect(s.color).toBe('#ffffff')
+    expect(s.textShadow).toContain('#000000')
   })
 })

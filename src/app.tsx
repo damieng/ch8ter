@@ -74,6 +74,7 @@ export function App() {
         initialW={420}
         zIndex={getZIndex('ch8ter')}
         icon={<Type size={22} />}
+        iconLabel="Ch8ter"
         onFocus={() => setFocus('ch8ter')}
       >
         <AppPane />
