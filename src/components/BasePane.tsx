@@ -138,6 +138,19 @@ export function BasePane({
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The layout can move this window from outside (Arrange Windows); follow it.
+  // Dragging only writes the layout on mouse-up, so this never fights a drag.
+  const seenLayout = useRef(true)
+  useEffect(() => {
+    if (seenLayout.current) { seenLayout.current = false; return }
+    if (!stored) return
+    const next = clampPos({ x: stored.x, y: stored.y }, sizeRef.current.w)
+    if (next.x !== posRef.current.x || next.y !== posRef.current.y) {
+      posRef.current = next
+      setPos(next)
+    }
+  }, [stored?.x, stored?.y])
+
   const dragging = useRef(false)
   const resizing = useRef(false)
   const posRef = useRef(pos)

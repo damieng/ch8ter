@@ -15,6 +15,7 @@ import {
   exportWorkspace,
   importWorkspace,
   fonts,
+  arrangeWindows,
   type ContainerFont,
 } from "../store"
 import { parseWorkspaceFile } from "../persistence"
@@ -664,6 +665,7 @@ export function AppPane() {
               {menuItem('Import Workspace…', () => workspaceInputRef.current?.click(), close)}
               <div class="border-t border-gray-200 my-1" />
               {menuItem(theme.value === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', toggleTheme, close)}
+              {menuItem('Arrange Windows', arrangeWindows, close)}
               <div class="border-t border-gray-200 my-1" />
               {menuItem('Close All Fonts', handleCloseAllFonts, close)}
               {menuItem('Reset Local Storage', handleResetLocalStorage, close)}

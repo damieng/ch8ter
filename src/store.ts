@@ -2,6 +2,7 @@ import { signal } from '@preact/signals'
 import { bpr as calcBpr } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
+import { cascadePositions } from './cascade'
 import {
   type Charset, CHARSETS, defaultCharset, isCharset,
   charsetGlyphFilter as charsetGlyphFilterImpl,
@@ -408,6 +409,36 @@ export function openPreview(fontId: string, systemIdx?: number) {
   }
   lastOpenedPreviewId.value = id
   storedFocusedId.value = id
+}
+
+/**
+ * Cascade every visible window (containers, font grids, glyph editors,
+ * previews) below the app pane, in that order so the newest end up on top.
+ * Minimized windows stay put as icons. The app pane itself is left alone.
+ */
+export function arrangeWindows() {
+  const ids: string[] = []
+  for (const c of containers.value) ids.push(`container-${c.id}`)
+  for (const f of fonts.value) {
+    ids.push(`grid-${f.id}`)
+    for (const e of f.pinnedEditors.value) ids.push(e.id)
+    if (f.editorOpen.value) ids.push(f.trackerId.value)
+  }
+  for (const p of previews.value) ids.push(p.id)
+  const layouts = windowLayouts.value
+  // Only windows that are mounted (have a layout) and not minimized to an icon
+  const arranged = ids.filter(id => layouts[id] && !layouts[id].minimized)
+  if (arranged.length === 0) return
+  const viewW = typeof window !== 'undefined' ? window.innerWidth : 1200
+  const viewH = typeof window !== 'undefined' ? window.innerHeight : 800
+  const app = layouts['ch8ter']
+  const startY = app && !app.minimized ? 110 : 16
+  const positions = cascadePositions(arranged.length, { startX: 16, startY, viewW, viewH })
+  arranged.forEach((id, i) => {
+    updateWindowLayout(id, positions[i])
+    raiseWindow(id)
+  })
+  storedFocusedId.value = arranged[arranged.length - 1]
 }
 
 export function closePreview(id: string) {
