@@ -27,9 +27,14 @@ describe('backgrounds', () => {
   })
 
   it('setBackground updates the signal and remembers the choice', () => {
-    setBackground('mac-bricks')
-    expect(backgroundId.value).toBe('mac-bricks')
-    expect(localStorage.getItem('ch8ter-background')).toBe('mac-bricks')
+    setBackground('mac-platinum')
+    expect(backgroundId.value).toBe('mac-platinum')
+    expect(localStorage.getItem('ch8ter-background')).toBe('mac-platinum')
+  })
+
+  it('a choice that no longer exists (a retired design) falls back to the default', () => {
+    expect(findBackground('amiga-copper').id).toBe('default')
+    expect(findBackground('mac-bricks').id).toBe('default')
   })
 
   it('setBackground ignores an unknown id', () => {

@@ -45,13 +45,6 @@ export const BACKGROUNDS: Background[] = [
     style: { backgroundColor: '#aaaaaa' },
   },
   {
-    id: 'amiga-copper', label: 'Copper Bars (demo scene)', group: 'Amiga',
-    style: {
-      backgroundColor: '#001133',
-      backgroundImage: 'repeating-linear-gradient(180deg, #001133 0 6px, #002266 6px 12px, #0044aa 12px 18px, #0077dd 18px 24px, #0044aa 24px 30px, #002266 30px 36px)',
-    },
-  },
-  {
     id: 'amiga-boing', label: 'Boing Demo (1984)', group: 'Amiga',
     style: {
       backgroundColor: '#9a8ab8',
@@ -71,11 +64,6 @@ export const BACKGROUNDS: Background[] = [
     // 25% of pixels set, as the mono desktop fill
     style: tiled('#ffffff', px(0, 0, '#000000'), 2, 2, 2),
   },
-  {
-    id: 'atari-gem-hatch', label: 'GEM Desktop Hatch', group: 'Atari ST',
-    style: tiled('#ffffff',
-      [0, 1, 2, 3, 4, 5, 6, 7].map(i => px(i, 7 - i, '#000000')).join(''), 8, 8, 1),
-  },
 
   // --- Macintosh ---
   {
@@ -86,17 +74,6 @@ export const BACKGROUNDS: Background[] = [
   {
     id: 'mac-platinum', label: 'Mac OS 8 Platinum (1997)', group: 'Macintosh',
     style: { backgroundColor: '#7385b3' },
-  },
-  {
-    id: 'mac-bricks', label: 'System 7 Bricks (1991)', group: 'Macintosh',
-    style: tiled('#b4b4b4',
-      px(0, 0, '#6e6e6e', 16, 1) + px(0, 1, '#6e6e6e', 1, 7) +
-      px(0, 8, '#6e6e6e', 16, 1) + px(8, 9, '#6e6e6e', 1, 7), 16, 16, 2),
-  },
-  {
-    id: 'mac-diamonds', label: 'System 7 Diamonds (1991)', group: 'Macintosh',
-    style: tiled('#c4c4c4',
-      '<path d="M4 0L8 4L4 8L0 4Z" fill="none" stroke="#707070" stroke-width="1"/>', 8, 8, 2),
   },
 ]
 
