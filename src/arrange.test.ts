@@ -39,6 +39,27 @@ describe('arrangeWindows', () => {
     expect(storedFocusedId.value).toBe(`grid-${b.id}`)
   })
 
+  it('tile-vertical resizes windows into side-by-side columns', () => {
+    const a = openFont()
+    const b = openFont()
+    arrangeWindows('tile-vertical')
+    const ga = windowLayouts.value[`grid-${a.id}`]
+    const gb = windowLayouts.value[`grid-${b.id}`]
+    expect(ga.h).toBe(gb.h)
+    expect(ga.y).toBe(gb.y)
+    expect(gb.x).toBeGreaterThanOrEqual(ga.x + ga.w)
+    expect(ga.w).not.toBe(700) // resized to the column width
+  })
+
+  it('tile leaves minimized windows alone', () => {
+    const a = openFont()
+    openFont()
+    minimizeWindow(`grid-${a.id}`)
+    const before = { ...windowLayouts.value[`grid-${a.id}`] }
+    arrangeWindows('tile')
+    expect(windowLayouts.value[`grid-${a.id}`]).toMatchObject({ x: before.x, y: before.y, w: before.w, h: before.h })
+  })
+
   it('does nothing when there are no windows', () => {
     expect(() => arrangeWindows()).not.toThrow()
   })

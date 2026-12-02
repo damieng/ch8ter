@@ -2,7 +2,8 @@ import { signal } from '@preact/signals'
 import { bpr as calcBpr } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
-import { cascadePositions } from './cascade'
+import { cascadePositions, tileRects, TILE_GAP, type ArrangeMode } from './arrangeLayout'
+export type { ArrangeMode } from './arrangeLayout'
 import {
   type Charset, CHARSETS, defaultCharset, isCharset,
   charsetGlyphFilter as charsetGlyphFilterImpl,
@@ -412,11 +413,13 @@ export function openPreview(fontId: string, systemIdx?: number) {
 }
 
 /**
- * Cascade every visible window (containers, font grids, glyph editors,
+ * Arrange every visible window (containers, font grids, glyph editors,
  * previews) below the app pane, in that order so the newest end up on top.
- * Minimized windows stay put as icons. The app pane itself is left alone.
+ * 'cascade' keeps each window's size; the tile modes resize them to fill the
+ * space. Minimized windows stay put as icons and their strip stays clear.
+ * The app pane itself is left alone.
  */
-export function arrangeWindows() {
+export function arrangeWindows(mode: ArrangeMode = 'cascade') {
   const ids: string[] = []
   for (const c of containers.value) ids.push(`container-${c.id}`)
   for (const f of fonts.value) {
@@ -433,11 +436,19 @@ export function arrangeWindows() {
   const viewH = typeof window !== 'undefined' ? window.innerHeight : 800
   const app = layouts['ch8ter']
   const startY = app && !app.minimized ? 110 : 16
-  const positions = cascadePositions(arranged.length, { startX: 16, startY, viewW, viewH })
-  arranged.forEach((id, i) => {
-    updateWindowLayout(id, positions[i])
-    raiseWindow(id)
-  })
+  if (mode === 'cascade') {
+    const positions = cascadePositions(arranged.length, { startX: 16, startY, viewW, viewH })
+    arranged.forEach((id, i) => { updateWindowLayout(id, positions[i]) })
+  } else {
+    // Keep clear of the strip along the bottom where minimized icons sit
+    const anyIcons = Object.values(layouts).some(r => r.minimized && r.iconX != null)
+    const bottom = viewH - TILE_GAP - (anyIcons ? ICON_H + ICON_GAP : 0)
+    const top = app && !app.minimized ? startY - TILE_GAP : TILE_GAP
+    const area = { x: TILE_GAP, y: top, w: viewW - TILE_GAP * 2, h: Math.max(100, bottom - top) }
+    const rects = tileRects(arranged.length, area, mode)
+    arranged.forEach((id, i) => { updateWindowLayout(id, rects[i]) })
+  }
+  for (const id of arranged) raiseWindow(id)
   storedFocusedId.value = arranged[arranged.length - 1]
 }
 

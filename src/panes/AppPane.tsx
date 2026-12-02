@@ -33,6 +33,7 @@ import { ErrorDialog } from "../dialogs/ErrorDialog"
 import { ConfirmActionDialog } from "../dialogs/ConfirmActionDialog"
 import CHANGELOG from "../change-log.json"
 import { Dropdown } from "../components/Dropdown"
+import { SubMenu } from "../components/SubMenu"
 
 const ICON = 18
 
@@ -665,7 +666,12 @@ export function AppPane() {
               {menuItem('Import Workspace…', () => workspaceInputRef.current?.click(), close)}
               <div class="border-t border-gray-200 my-1" />
               {menuItem(theme.value === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', toggleTheme, close)}
-              {menuItem('Arrange Windows', arrangeWindows, close)}
+              <SubMenu label="Arrange Windows">
+                {menuItem('Cascade', () => arrangeWindows('cascade'), close)}
+                {menuItem('Tile', () => arrangeWindows('tile'), close)}
+                {menuItem('Tile Horizontally', () => arrangeWindows('tile-horizontal'), close)}
+                {menuItem('Tile Vertically', () => arrangeWindows('tile-vertical'), close)}
+              </SubMenu>
               <div class="border-t border-gray-200 my-1" />
               {menuItem('Close All Fonts', handleCloseAllFonts, close)}
               {menuItem('Reset Local Storage', handleResetLocalStorage, close)}

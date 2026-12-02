@@ -149,7 +149,13 @@ export function BasePane({
       posRef.current = next
       setPos(next)
     }
-  }, [stored?.x, stored?.y])
+    if (resizable && stored.w && stored.h &&
+        (stored.w !== sizeRef.current.w || stored.h !== sizeRef.current.h)) {
+      const nextSize = { w: Math.max(150, stored.w), h: Math.max(100, stored.h) }
+      sizeRef.current = nextSize
+      setSize(nextSize)
+    }
+  }, [stored?.x, stored?.y, stored?.w, stored?.h])
 
   const dragging = useRef(false)
   const resizing = useRef(false)
