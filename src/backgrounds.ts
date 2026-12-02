@@ -24,7 +24,7 @@ function tiled(color: string, body: string, w: number, h: number, scale: number)
   return {
     backgroundColor: color,
     backgroundImage: svgTile(body, w, h),
-    // Each pattern pixel is drawn `scale` screen pixels wide, like a low-res desktop
+    // Each pattern pixel is drawn `scale` screen pixels wide (1 = true pixel size)
     backgroundSize: `${w * scale}px ${h * scale}px`,
   }
 }
@@ -38,11 +38,13 @@ export const BACKGROUNDS: Background[] = [
   // --- Amiga ---
   {
     id: 'amiga-wb13', label: 'Workbench 1.3 (1988)', group: 'Amiga',
+    // Workbench 1.x blue: #0055AA is quoted by several references (colour 3 is the orange #FF8800)
     style: { backgroundColor: '#0055aa' },
   },
   {
     id: 'amiga-wb20', label: 'Workbench 2.0 (1990)', group: 'Amiga',
-    style: { backgroundColor: '#aaaaaa' },
+    // Grey of the standard OS 2.x palette (grey, black, white, #3B67A2 blue) as listed with MagicWB
+    style: { backgroundColor: '#959595' },
   },
   {
     id: 'amiga-boing', label: 'Boing Demo (1984)', group: 'Amiga',
@@ -62,14 +64,14 @@ export const BACKGROUNDS: Background[] = [
   {
     id: 'atari-gem-dither', label: 'TOS Mono Desktop (1985)', group: 'Atari ST',
     // 25% of pixels set, as the mono desktop fill
-    style: tiled('#ffffff', px(0, 0, '#000000'), 2, 2, 2),
+    style: tiled('#ffffff', px(0, 0, '#000000'), 2, 2, 1),
   },
 
   // --- Macintosh ---
   {
     id: 'mac-dither', label: 'System 1-6 (1984)', group: 'Macintosh',
     // The 50% grey of the original desktop: a one-pixel checkerboard
-    style: tiled('#ffffff', px(0, 0, '#000000') + px(1, 1, '#000000'), 2, 2, 2),
+    style: tiled('#ffffff', px(0, 0, '#000000') + px(1, 1, '#000000'), 2, 2, 1),
   },
   {
     id: 'mac-platinum', label: 'Mac OS 8 Platinum (1997)', group: 'Macintosh',
