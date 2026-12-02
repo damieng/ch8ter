@@ -53,7 +53,7 @@ export function PngImportDialog({ file, onClose }: Props) {
       const data = imageToData(image)
       setImgData(data)
       const auto = autoDetect(data)
-      setSettings({ ...auto, glyphWidth: 8, glyphHeight: 8 })
+      setSettings(auto)
       setDetected(true)
       setZoom(4)
     }
