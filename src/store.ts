@@ -84,6 +84,31 @@ export function minimizeWindow(id: string) {
   }
   updateWindowLayout(id, { minimized: true, iconX, iconY })
   if (storedFocusedId.value === id) storedFocusedId.value = ''
+  // Minimizing a font's grid takes its glyph editors and previews with it
+  for (const childId of fontChildWindowIds(id)) {
+    const child = windowLayouts.value[childId]
+    if (!child || child.minimized) continue // unmounted, or already minimized by the user
+    updateWindowLayout(childId, { minimized: true, hiddenWithParent: true })
+    if (storedFocusedId.value === childId) storedFocusedId.value = ''
+  }
+}
+
+/**
+ * Windows that belong to the font whose grid window is `gridId`: its tracking
+ * editor (while open), pinned editors and previews showing it. Empty for any
+ * other window id.
+ */
+function fontChildWindowIds(gridId: string): string[] {
+  if (!gridId.startsWith('grid-')) return []
+  const font = fonts.value.find(f => `grid-${f.id}` === gridId)
+  if (!font) return []
+  const ids = font.pinnedEditors.value.map(e => e.id)
+  if (font.editorOpen.value) ids.push(font.trackerId.value)
+  for (const p of previews.value) {
+    const shown = storedPreviews.value.find(s => s.id === p.id)?.selectedFontId ?? p.fontId
+    if (shown === font.id) ids.push(p.id)
+  }
+  return ids
 }
 
 /** True unless every window of this font (grid, glyph editors) is minimized to an icon. */
@@ -98,7 +123,14 @@ export function fontHasVisibleWindow(font: FontInstance): boolean {
 export function restoreWindow(id: string) {
   // Only touch a window that has a layout entry, so an unmounted window
   // isn't given a bogus 0,0 layout
-  if (windowLayouts.value[id]?.minimized) updateWindowLayout(id, { minimized: false })
+  if (windowLayouts.value[id]?.minimized) updateWindowLayout(id, { minimized: false, hiddenWithParent: undefined })
+  // Restoring a font's grid brings back the windows that were hidden with it
+  // (but not ones the user had minimized to their own icon beforehand)
+  for (const childId of fontChildWindowIds(id)) {
+    if (windowLayouts.value[childId]?.hiddenWithParent) {
+      updateWindowLayout(childId, { minimized: false, hiddenWithParent: undefined })
+    }
+  }
 }
 
 export function updatePreviewSettings(id: string, settings: Partial<StoredPreview>) {

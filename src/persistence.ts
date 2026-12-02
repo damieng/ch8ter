@@ -52,6 +52,8 @@ export interface WindowRect {
   h: number
   /** Collapsed to a desktop icon. x/y/w/h keep the restored window geometry. */
   minimized?: boolean
+  /** Minimized only because its font's grid window was: no icon of its own, restored with the grid. */
+  hiddenWithParent?: boolean
   /** Desktop position of the icon while minimized. */
   iconX?: number
   iconY?: number

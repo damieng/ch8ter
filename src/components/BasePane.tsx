@@ -225,7 +225,7 @@ export function BasePane({
 
   return (
     <>
-    {minimized && windowId && (
+    {minimized && !stored?.hiddenWithParent && windowId && (
       <MinimizedIcon
         windowId={windowId}
         title={iconLabel ?? title}

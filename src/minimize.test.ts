@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import {
   windowLayouts, updateWindowLayout, minimizeWindow, restoreWindow,
   createFont, openGlyphEditor, openNewGlyphEditor, storedFocusedId, ICON_W, fontHasVisibleWindow,
+  openPreview, previews, storedPreviews, fonts,
 } from './store'
 
 describe('minimized windows', () => {
@@ -100,5 +101,87 @@ describe('fontHasVisibleWindow', () => {
     // ...and so does a pinned one
     font.pinnedEditors.value = [{ id: 'editor-pinned', glyph: 1 }]
     expect(fontHasVisibleWindow(font)).toBe(true)
+  })
+})
+
+describe('minimizing a font takes its child windows with it', () => {
+  beforeEach(() => { windowLayouts.value = {}; previews.value = []; storedPreviews.value = []; fonts.value = [] })
+
+  const rect = { x: 0, y: 0, w: 300, h: 200 }
+
+  // Child windows are found through the open fonts list
+  function openFont() {
+    const font = createFont()
+    fonts.value = [...fonts.value, font]
+    return font
+  }
+
+  function setup() {
+    const font = openFont()
+    const gridId = `grid-${font.id}`
+    font.editorOpen.value = true
+    font.pinnedEditors.value = [{ id: `editor-${font.id}-1`, glyph: 3 }]
+    updateWindowLayout(gridId, rect)
+    updateWindowLayout(font.trackerId.value, rect)
+    updateWindowLayout(`editor-${font.id}-1`, rect)
+    return { font, gridId, trackerId: font.trackerId.value, pinnedId: `editor-${font.id}-1` }
+  }
+
+  it('hides the tracking and pinned editors without giving them icons', () => {
+    const { gridId, trackerId, pinnedId } = setup()
+    minimizeWindow(gridId)
+    for (const id of [trackerId, pinnedId]) {
+      expect(windowLayouts.value[id]).toMatchObject({ minimized: true, hiddenWithParent: true })
+      expect(windowLayouts.value[id].iconX).toBeUndefined()
+    }
+  })
+
+  it('restoring the grid restores them again', () => {
+    const { gridId, trackerId, pinnedId } = setup()
+    minimizeWindow(gridId)
+    restoreWindow(gridId)
+    for (const id of [gridId, trackerId, pinnedId]) {
+      expect(windowLayouts.value[id].minimized).toBe(false)
+      expect(windowLayouts.value[id].hiddenWithParent).toBeUndefined()
+    }
+  })
+
+  it('leaves an editor the user minimized themselves minimized on restore', () => {
+    const { gridId, trackerId, pinnedId } = setup()
+    minimizeWindow(pinnedId)
+    minimizeWindow(gridId)
+    expect(windowLayouts.value[pinnedId].hiddenWithParent).toBeUndefined()
+    restoreWindow(gridId)
+    expect(windowLayouts.value[trackerId].minimized).toBe(false)
+    expect(windowLayouts.value[pinnedId].minimized).toBe(true)
+  })
+
+  it('also covers previews showing the font, but not other fonts', () => {
+    const { font, gridId } = setup()
+    const other = openFont()
+    openPreview(font.id)
+    openPreview(other.id)
+    const [mine, theirs] = previews.value.map(p => p.id)
+    updateWindowLayout(mine, rect)
+    updateWindowLayout(theirs, rect)
+    updateWindowLayout(`grid-${other.id}`, rect)
+    minimizeWindow(gridId)
+    expect(windowLayouts.value[mine]).toMatchObject({ minimized: true, hiddenWithParent: true })
+    expect(windowLayouts.value[theirs].minimized).toBeUndefined()
+    restoreWindow(gridId)
+    expect(windowLayouts.value[mine].minimized).toBe(false)
+  })
+
+  it('does not cascade from a minimized editor to the grid', () => {
+    const { gridId, trackerId } = setup()
+    minimizeWindow(trackerId)
+    expect(windowLayouts.value[gridId].minimized).toBeUndefined()
+  })
+
+  it('does not flag a closed editor, so reopening it later is not hidden', () => {
+    const { font, gridId, trackerId } = setup()
+    font.editorOpen.value = false
+    minimizeWindow(gridId)
+    expect(windowLayouts.value[trackerId].minimized).toBeUndefined()
   })
 })
