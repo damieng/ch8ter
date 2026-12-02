@@ -66,6 +66,11 @@ export function PngImportDialog({ file, onClose }: Props) {
 
     const ctx = canvas.getContext('2d')!
     ctx.imageSmoothingEnabled = false
+    // Mid-grey backdrop so transparent PNGs show both white and black glyphs
+    // (otherwise white-on-transparent sheets vanish into the pale panel).
+    // Opaque images cover it entirely.
+    ctx.fillStyle = '#7a8190'
+    ctx.fillRect(0, 0, cw, ch)
     ctx.drawImage(img, 0, 0, cw, ch)
 
     const { scale, glyphWidth, glyphHeight, gapX, gapY, borderX, borderY } = settings
