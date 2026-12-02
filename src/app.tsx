@@ -18,6 +18,7 @@ import { PreviewPane } from './panes/PreviewPane'
 import { ContainerPane, ContainerPaneTitle, ContainerStatusBar } from './panes/ContainerPane'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { sampleTexts } from './sampleTexts'
+import { findBackground, backgroundId } from './backgrounds'
 
 function setFocus(id: string) {
   storedFocusedId.value = id
@@ -29,6 +30,7 @@ export function App() {
   const [confirmContainerClose, setConfirmContainerClose] = useState<{ containerId: string; font: typeof allFonts[0] } | null>(null)
 
   const allFonts = fonts.value
+  const workspaceBackground = findBackground(backgroundId.value)
 
   function focusFont(windowId: string, fontId: string) {
     setFocus(windowId)
@@ -54,7 +56,10 @@ export function App() {
   }
 
   return (
-    <div class="relative w-screen h-screen overflow-hidden bg-gray-200">
+    <div
+      class={`relative w-screen h-screen overflow-hidden ${workspaceBackground.style ? '' : 'bg-gray-200'}`}
+      style={workspaceBackground.style ?? undefined}
+    >
       {/* Keyed by the workspace epoch: importing a workspace remounts every window, so
           panes that keep their own state (position, preview text, zoom) pick up the import */}
       <Fragment key={workspaceEpoch.value}>

@@ -34,6 +34,7 @@ import { ConfirmActionDialog } from "../dialogs/ConfirmActionDialog"
 import CHANGELOG from "../change-log.json"
 import { Dropdown } from "../components/Dropdown"
 import { SubMenu } from "../components/SubMenu"
+import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
 
 const ICON = 18
@@ -678,6 +679,7 @@ export function AppPane() {
                 {menuItem('Tile Horizontally', () => arrangeWindows('tile-horizontal'), close)}
                 {menuItem('Tile Vertically', () => arrangeWindows('tile-vertical'), close)}
               </SubMenu>
+              <BackgroundMenu close={close} />
               <div class="border-t border-gray-200 my-1" />
               {menuItem('Close All Fonts', handleCloseAllFonts, close)}
               {menuItem('Reset Local Storage', handleResetLocalStorage, close)}
