@@ -11,7 +11,7 @@ import {
   flipXBytes, flipYBytes, invertBytes, rotateCWBytes, rotateCCWBytes,
   shiftUp, shiftDown, shiftLeft, shiftRight, centerHorizontalBytes,
 } from '../glyphTransforms'
-import { execTransformSelection, execCopyRange } from '../undoHistory'
+import { execTransformSelection, execCopyRange, execClearSelection, execDeleteSelection } from '../undoHistory'
 import { ObliqueDialog } from '../dialogs/ObliqueDialog'
 import { MonospaceDialog } from '../dialogs/MonospaceDialog'
 import { FontDiffDialog } from '../dialogs/FontDiffDialog'
@@ -93,6 +93,9 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
             {iconBtn(<ArrowRight size={ICON} />, 'Shift Right', () => execTransformSelection(font, shiftRight, 'Shift Right'), close)}
             {iconBtn(<CenterHIcon size={ICON} />, 'Center Horizontal', () => execTransformSelection(font, centerHorizontalBytes, 'Center H'), close)}
           </div>
+          <div class="border-t border-gray-200 my-1" />
+          {menuItem('Clear', () => execClearSelection(font), close)}
+          {menuItem('Delete', () => execDeleteSelection(font), close)}
           <div class="border-t border-gray-200 my-1" />
           {menuItem('Copy Upper to Lower', () => execCopyRange(font, 65, 90, 97, 'Copy Upper→Lower'), close)}
           {menuItem('Copy Lower to Upper', () => execCopyRange(font, 97, 122, 65, 'Copy Lower→Upper'), close)}

@@ -4,7 +4,8 @@ import { Eye, Maximize2, EyeOff } from 'lucide-preact'
 import { type FontInstance, glyphCount, bytesPerGlyph, activeFontId, openPreview, openGlyphEditor, recordGlyphClick, completeGlyphDoubleClick, fontHasVisibleWindow, charCodeFromKey, glyphToText, CHARSETS, charsetGlyphFilter } from '../store'
 import { selectGlyph, selectAll } from '../selection'
 import { shiftUp, shiftDown, shiftLeft, shiftRight } from '../glyphTransforms'
-import { execClearGlyph, execPasteGlyph, execTransformGlyph, undo, redo } from '../undoHistory'
+import { visibleGlyphIndices } from '../glyphVisibility'
+import { execClearGlyph, execDeleteSelection, execPasteGlyph, execTransformGlyph, undo, redo } from '../undoHistory'
 import { COLOR_SYSTEMS } from '../colorSystems'
 import { GlyphTile } from '../components/GlyphTile'
 import { SaveBar, ExportBar } from '../components/Toolbar'
@@ -125,22 +126,16 @@ export function FontPane({ font }: Props) {
   const data = font.fontData.value
   const bpg = bytesPerGlyph(font)
   const csFilter = charsetGlyphFilter(font)
-  let visibleIndices: number[]
-  if (hideEmpty) {
-    visibleIndices = []
-    for (let i = 0; i < count; i++) {
-      const offset = i * bpg
-      let empty = true
-      for (let b = 0; b < bpg; b++) {
-        if (data[offset + b] !== 0) { empty = false; break }
-      }
-      const charCode = font.startChar.value + i
-      if (empty && charCode !== 32) continue
-      visibleIndices.push(i)
-    }
-  } else {
-    visibleIndices = Array.from({ length: count }, (_, i) => i)
-  }
+  const visibleIndices = visibleGlyphIndices({
+    fontData: data,
+    bytesPerGlyph: bpg,
+    count,
+    startChar: font.startChar.value,
+    hideEmpty,
+    inCharset: csFilter,
+    populated: font.populatedGlyphs.value,
+    glyphMeta: font.glyphMeta.value,
+  })
   const visibleCount = visibleIndices.length
 
   const cols = tileOuterW > 0 ? Math.max(1, Math.floor((viewWidth - gap) / tileOuterW)) : 1
@@ -262,7 +257,7 @@ export function FontPane({ font }: Props) {
       }
 
       if (e.key === 'Delete') {
-        execClearGlyph(font, active)
+        execDeleteSelection(font)
         e.preventDefault()
         return
       }
@@ -270,7 +265,7 @@ export function FontPane({ font }: Props) {
       // Ctrl+Arrow: navigate glyphs in the grid
       if (ctrl && e.key.startsWith('Arrow')) {
         const nav = gridNavRef.current
-        const slot = nav.hideEmpty ? nav.visibleIndices.indexOf(active) : active
+        const slot = nav.visibleIndices.indexOf(active)
         if (slot < 0) return
         let newSlot = slot
         if (e.key === 'ArrowRight') newSlot = slot + 1
@@ -318,7 +313,7 @@ export function FontPane({ font }: Props) {
     // Read the current visibility state from the ref so the effect does not
     // depend on the per-render visibleIndices array identity
     const nav = gridNavRef.current
-    const slot = nav.hideEmpty ? nav.visibleIndices.indexOf(active) : active
+    const slot = nav.visibleIndices.indexOf(active)
     if (slot < 0) return
     const row = Math.floor(slot / cols)
     const tileTop = gap + row * tileOuterH

@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
 import { createFont } from './fontModel'
 import { getPixel, setPixel, glyphToText } from './fontOps'
 import {
-  execClearGlyph, execPasteGlyph, execCopyRange, execSetAdvances,
+  execClearGlyph, execClearSelection, execDeleteSelection, execPasteGlyph, execCopyRange, execSetAdvances,
   execTransformGlyph, execTransformSelection,
   beginPaintStroke, commitPaintStroke, undo, redo,
 } from './undoHistory'
@@ -56,6 +56,69 @@ describe('execClearGlyph', () => {
     f.glyphRotationLive.set(2, { data: new Uint8Array(8), w: 8, h: 8 })
     execClearGlyph(f, 2)
     expect(f.glyphRotationLive.has(2)).toBe(false)
+  })
+})
+
+describe('execClearSelection / execDeleteSelection', () => {
+  it('clear blanks every selected glyph and undo restores them all', () => {
+    const f = makeFont()
+    fill(f, 1); fill(f, 2); fill(f, 3)
+    f.selectedGlyphs.value = new Set([1, 2])
+    execClearSelection(f)
+    expect(getPixel(f, 1, 0, 0)).toBe(false)
+    expect(getPixel(f, 2, 0, 0)).toBe(false)
+    expect(getPixel(f, 3, 0, 0)).toBe(true)
+
+    undo(f)
+    expect(getPixel(f, 1, 0, 0)).toBe(true)
+    expect(getPixel(f, 2, 0, 0)).toBe(true)
+    redo(f)
+    expect(getPixel(f, 2, 0, 0)).toBe(false)
+  })
+
+  it('clear keeps metadata and populated marks', () => {
+    const f = makeFont()
+    fill(f, 1)
+    f.populatedGlyphs.value = new Set([1, 2])
+    f.glyphMeta.value = [null, { dwidth: [5, 0] } as any, null]
+    f.selectedGlyphs.value = new Set([1])
+    execClearSelection(f)
+    expect(f.populatedGlyphs.value!.has(1)).toBe(true)
+    expect(f.glyphMeta.value![1]).not.toBeNull()
+  })
+
+  it('delete blanks selected glyphs and drops their metadata and populated mark', () => {
+    const f = makeFont()
+    fill(f, 1); fill(f, 2)
+    f.populatedGlyphs.value = new Set([1, 2, 3])
+    f.glyphMeta.value = [null, { dwidth: [5, 0] } as any, { dwidth: [6, 0] } as any, { dwidth: [7, 0] } as any]
+    f.selectedGlyphs.value = new Set([1, 2])
+    execDeleteSelection(f)
+    expect(getPixel(f, 1, 0, 0)).toBe(false)
+    expect(f.populatedGlyphs.value).toEqual(new Set([3]))
+    expect(f.glyphMeta.value![1]).toBeNull()
+    expect(f.glyphMeta.value![2]).toBeNull()
+    expect(f.glyphMeta.value![3]).not.toBeNull()
+
+    undo(f)
+    expect(getPixel(f, 1, 0, 0)).toBe(true)
+    expect(f.populatedGlyphs.value).toEqual(new Set([1, 2, 3]))
+    expect(f.glyphMeta.value![1]).not.toBeNull()
+  })
+
+  it('delete works on fonts without metadata or populated sets', () => {
+    const f = makeFont()
+    fill(f, 0)
+    f.selectedGlyphs.value = new Set([0])
+    expect(() => execDeleteSelection(f)).not.toThrow()
+    expect(getPixel(f, 0, 0, 0)).toBe(false)
+  })
+
+  it('does nothing with an empty selection', () => {
+    const f = makeFont()
+    f.selectedGlyphs.value = new Set()
+    execClearSelection(f)
+    expect(f.undoHistory.undo()).toBe(false)
   })
 })
 
