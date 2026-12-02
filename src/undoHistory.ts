@@ -194,6 +194,66 @@ export function execClearGlyph(font: FontInstance, index: number) {
   font.undoHistory.push(cmd)
 }
 
+/**
+ * Blank every glyph in `indices` in one undoable step. With `remove` the glyphs
+ * are also deleted: their per-glyph metadata (advance width etc.) and
+ * "populated" mark are dropped too, so a slot outside the active charset's
+ * range no longer shows up in the grid (see glyphVisibility.ts).
+ */
+function execClearIndices(font: FontInstance, indices: number[], name: string, remove: boolean) {
+  if (indices.length === 0) return
+  const bpg = bytesPerGlyph(font)
+  const befores = indices.map(i => snapshotGlyph(font, i))
+  const prevLive = snapshotRotationLive(font, indices)
+  const prevMeta = font.glyphMeta.value
+  const prevPop = font.populatedGlyphs.value
+  const cmd: UndoCommand = {
+    name,
+    execute() {
+      const data = new Uint8Array(font.fontData.value)
+      for (const idx of indices) data.fill(0, idx * bpg, (idx + 1) * bpg)
+      font.fontData.value = data
+      for (const idx of indices) font.glyphRotationLive.delete(idx)
+      if (remove) {
+        if (prevMeta) {
+          const meta = [...prevMeta]
+          for (const idx of indices) if (idx < meta.length) meta[idx] = null
+          font.glyphMeta.value = meta
+        }
+        if (prevPop) {
+          const pop = new Set(prevPop)
+          for (const idx of indices) pop.delete(idx)
+          font.populatedGlyphs.value = pop
+        }
+      }
+      markDirty(font)
+    },
+    undo() {
+      const data = new Uint8Array(font.fontData.value)
+      for (let i = 0; i < indices.length; i++) data.set(befores[i], indices[i] * bpg)
+      font.fontData.value = data
+      restoreRotationLive(font, indices, prevLive)
+      if (remove) {
+        font.glyphMeta.value = prevMeta
+        font.populatedGlyphs.value = prevPop
+      }
+      markDirty(font)
+    },
+  }
+  cmd.execute()
+  font.undoHistory.push(cmd)
+}
+
+/** Blank the pixels of every selected glyph (they stay in the grid). */
+export function execClearSelection(font: FontInstance) {
+  execClearIndices(font, [...font.selectedGlyphs.value], 'Clear', false)
+}
+
+/** Delete every selected glyph: blank it and drop its metadata/populated mark. */
+export function execDeleteSelection(font: FontInstance) {
+  execClearIndices(font, [...font.selectedGlyphs.value], 'Delete', true)
+}
+
 export function execPasteGlyph(font: FontInstance, index: number, text: string): boolean {
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value

@@ -100,7 +100,7 @@ const HOTKEYS: { key: string; desc: string }[] = [
   { key: 'Ctrl+C', desc: 'Copy glyph' },
   { key: 'Ctrl+X', desc: 'Cut glyph' },
   { key: 'Ctrl+V', desc: 'Paste glyph' },
-  { key: 'Delete', desc: 'Clear glyph' },
+  { key: 'Delete', desc: 'Delete selected glyphs' },
   { key: '↑ ↓ ← →', desc: '↑ ↓ ← →' },
   { key: 'Ctrl+↑ ↓ ← →', desc: 'Navigate glyph grid' },
   { key: 'A-Z, 0-9', desc: 'Jump to that glyph' },
