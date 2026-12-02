@@ -41,6 +41,8 @@ export interface FontInstance {
   descender: Signal<number>
   gridZoom: Signal<number>
   hideEmpty: Signal<boolean>
+  /** Hide glyphs outside the active codepage's range. */
+  hideOutOfRange: Signal<boolean>
   dirty: Signal<boolean>
   spacing: Signal<SpacingMode>
   tracking: Signal<number>
@@ -164,6 +166,7 @@ export function createFont(
     descender: signal(-1),
     gridZoom: signal(5),
     hideEmpty: signal(defaultHideEmpty),
+    hideOutOfRange: signal(false),
     spacing: signal(spacingMode),
     tracking: signal(tracking),
     editorOpen: signal(false),

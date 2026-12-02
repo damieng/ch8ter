@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
-import { Eye, Maximize2, EyeOff } from 'lucide-preact'
+import { Eye, Maximize2 } from 'lucide-preact'
 import { type FontInstance, glyphCount, bytesPerGlyph, activeFontId, openPreview, openGlyphEditor, recordGlyphClick, completeGlyphDoubleClick, fontHasVisibleWindow, charCodeFromKey, glyphToText, CHARSETS, charsetGlyphFilter } from '../store'
 import { selectGlyph, selectAll } from '../selection'
 import { shiftUp, shiftDown, shiftLeft, shiftRight } from '../glyphTransforms'
@@ -11,6 +11,7 @@ import { GlyphTile } from '../components/GlyphTile'
 import { SaveBar, ExportBar } from '../components/Toolbar'
 import { ToolsDropdown } from '../components/ToolsDropdown'
 import { SelectDropdown } from '../components/SelectDropdown'
+import { FilterDropdown } from '../components/FilterDropdown'
 import { ZoomControl } from '../components/ZoomControl'
 import { MetricsDialog } from '../dialogs/MetricsDialog'
 
@@ -67,7 +68,7 @@ interface Props {
 
 export function FontPane({ font }: Props) {
   const hideEmpty = font.hideEmpty.value
-  const setHideEmpty = (v: boolean) => { font.hideEmpty.value = v }
+  const hideOutOfRange = font.hideOutOfRange.value
   const count = glyphCount(font)
   const zoomLevel = font.gridZoom.value
   const tileSize = Math.max(font.glyphWidth.value, font.glyphHeight.value) * zoomLevel
@@ -85,7 +86,7 @@ export function FontPane({ font }: Props) {
   const tileOuterW = canvasW + border + pad + gap
   const tileOuterH = canvasH + border + pad + labelHeight + gap
 
-  const gridNavRef = useRef({ cols: 0, visibleIndices: [] as number[], visibleCount: 0, hideEmpty: true })
+  const gridNavRef = useRef({ cols: 0, visibleIndices: [] as number[], visibleCount: 0 })
   const scrollRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewHeight, setViewHeight] = useState(400)
@@ -132,6 +133,7 @@ export function FontPane({ font }: Props) {
     count,
     startChar: font.startChar.value,
     hideEmpty,
+    hideOutOfRange,
     inCharset: csFilter,
     populated: font.populatedGlyphs.value,
     glyphMeta: font.glyphMeta.value,
@@ -141,7 +143,7 @@ export function FontPane({ font }: Props) {
   const cols = tileOuterW > 0 ? Math.max(1, Math.floor((viewWidth - gap) / tileOuterW)) : 1
   const rows = Math.ceil(visibleCount / cols)
   const totalHeight = rows * tileOuterH + gap
-  gridNavRef.current = { cols, visibleIndices, visibleCount, hideEmpty }
+  gridNavRef.current = { cols, visibleIndices, visibleCount }
 
   // Visible row range
   const startRow = Math.max(0, Math.floor(scrollTop / tileOuterH) - 1)
@@ -324,7 +326,7 @@ export function FontPane({ font }: Props) {
     } else if (tileBottom > el.scrollTop + el.clientHeight) {
       el.scrollTop = tileBottom - el.clientHeight + gap
     }
-  }, [font.lastClickedGlyph.value, cols, hideEmpty])
+  }, [font.lastClickedGlyph.value, cols, hideEmpty, hideOutOfRange])
 
   return (
     <div class="flex flex-col h-full">
@@ -335,14 +337,7 @@ export function FontPane({ font }: Props) {
         <ToolsDropdown font={font} />
         <SizeButton font={font} />
         <PreviewButton font={font} />
-        <button
-          class={`px-2 py-1 rounded border font-medium flex items-center gap-1 ${hideEmpty ? 'bg-blue-100 border-blue-400 text-blue-700' : 'bg-white hover:bg-blue-50 border-gray-300'}`}
-          onClick={() => setHideEmpty(!hideEmpty)}
-          title={hideEmpty ? 'Show all glyphs' : 'Hide empty glyphs'}
-        >
-          <EyeOff size={16} />
-          {hideEmpty ? `${visibleCount} shown` : 'Hide empty'}
-        </button>
+        <FilterDropdown font={font} visibleCount={visibleCount} />
         <div class="ml-auto">
           <ZoomDropdown font={font} />
         </div>
