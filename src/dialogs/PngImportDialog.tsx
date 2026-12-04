@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useCallback } from 'preact/hooks'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'preact/hooks'
 import { autoDetect, calcGridSize, extractGlyphs, imageToData, type PngImportSettings } from '../fileFormats/pngImport'
+import { cellAt, cellTarget } from '../fileFormats/pngCellInfo'
 import { openFont } from '../store'
 import { ZoomControl } from '../components/ZoomControl'
 import { SizeField } from '../components/SizeField'
@@ -12,6 +13,22 @@ import { type Charset } from '../store'
 interface Props {
   file: File
   onClose: () => void
+}
+
+const CHECKER_SIZE = 8 // canvas px per square, independent of zoom
+
+/** Two mid-greys, so both white and black glyphs stay readable on top. */
+function checkerPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = CHECKER_SIZE * 2
+  const t = tile.getContext('2d')
+  if (!t) return '#7a8190'
+  t.fillStyle = '#707788'
+  t.fillRect(0, 0, tile.width, tile.height)
+  t.fillStyle = '#868d9c'
+  t.fillRect(CHECKER_SIZE, 0, CHECKER_SIZE, CHECKER_SIZE)
+  t.fillRect(0, CHECKER_SIZE, CHECKER_SIZE, CHECKER_SIZE)
+  return ctx.createPattern(tile, 'repeat') ?? '#7a8190'
 }
 
 export function PngImportDialog({ file, onClose }: Props) {
@@ -27,6 +44,7 @@ export function PngImportDialog({ file, onClose }: Props) {
   const [codepage, setCodepage] = useState<Charset>('iso8859_1')
   const [mappingText, setMappingText] = useState('')
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [hover, setHover] = useState<{ cell: number; x: number; y: number } | null>(null)
 
   // Load image
   useEffect(() => {
@@ -37,7 +55,7 @@ export function PngImportDialog({ file, onClose }: Props) {
       const data = imageToData(image)
       setImgData(data)
       const auto = autoDetect(data)
-      setSettings({ ...auto, glyphWidth: 8, glyphHeight: 8 })
+      setSettings(auto)
       setDetected(true)
       setZoom(4)
     }
@@ -66,6 +84,11 @@ export function PngImportDialog({ file, onClose }: Props) {
 
     const ctx = canvas.getContext('2d')!
     ctx.imageSmoothingEnabled = false
+    // Mid-grey checkerboard so transparent PNGs read as transparent and show
+    // both white and black glyphs (white-on-transparent sheets would otherwise
+    // vanish into the pale panel). Opaque images cover it entirely.
+    ctx.fillStyle = checkerPattern(ctx)
+    ctx.fillRect(0, 0, cw, ch)
     ctx.drawImage(img, 0, 0, cw, ch)
 
     const { scale, glyphWidth, glyphHeight, gapX, gapY, borderX, borderY } = settings
@@ -139,6 +162,66 @@ export function PngImportDialog({ file, onClose }: Props) {
     }
   }, [img, settings, grid, zoom])
 
+  // The start character depends on which cells are blank, so read the sheet the
+  // same way the import will
+  const sheet = useMemo(() => (imgData ? extractGlyphs(imgData, settings) : null), [imgData, settings])
+
+  function handleHover(e: MouseEvent) {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const cell = cellAt((e.clientX - rect.left) / zoom, (e.clientY - rect.top) / zoom, settings, grid)
+    setHover(cell === null ? null : { cell, x: e.clientX, y: e.clientY })
+  }
+
+  /** Outline of the hovered cell, and a card saying what it will become. */
+  function hoverInfo() {
+    if (!hover || !sheet || hover.cell >= grid.total) return null
+    const { scale, glyphWidth, glyphHeight, gapX, gapY, borderX, borderY } = settings
+    const col = hover.cell % grid.cols
+    const row = Math.floor(hover.cell / grid.cols)
+    const px = scale * zoom
+    const target = cellTarget(hover.cell, sheet.startChar, codepage, mappingText.trim() || undefined)
+    // Keep the card on screen by flipping it to the other side of the pointer
+    const flipX = hover.x > window.innerWidth - 260
+    const flipY = hover.y > window.innerHeight - 130
+    return (
+      <>
+        <div
+          class="absolute pointer-events-none border-2 border-orange-500"
+          style={{
+            left: (borderX + col * (glyphWidth + gapX)) * px,
+            top: (borderY + row * (glyphHeight + gapY)) * px,
+            width: glyphWidth * px,
+            height: glyphHeight * px,
+          }}
+        />
+        <div
+          role="tooltip"
+          class="fixed pointer-events-none bg-white border border-gray-400 shadow-lg px-3 py-2 text-xs text-gray-700 flex items-center gap-3 max-w-[240px]"
+          style={{
+            left: hover.x + (flipX ? -14 : 14),
+            top: hover.y + (flipY ? -14 : 14),
+            transform: `translate(${flipX ? '-100%' : '0'}, ${flipY ? '-100%' : '0'})`,
+          }}
+        >
+          {target ? (
+            <>
+              {target.printable && <span class="text-2xl leading-none text-gray-900">{target.char}</span>}
+              <span class="flex flex-col">
+                <span class="font-mono font-semibold">{target.codePoints}</span>
+                {target.name && <span>{target.name}</span>}
+                <span class="text-gray-400">
+                  cell {hover.cell}{sheet.populated.has(hover.cell) ? '' : ', blank'}
+                </span>
+              </span>
+            </>
+          ) : (
+            <span>Not imported: past the end of the mapping text</span>
+          )}
+        </div>
+      </>
+    )
+  }
+
   function handleImport() {
     if (!imgData) return
     const mapping = mappingText.trim()
@@ -193,13 +276,19 @@ export function PngImportDialog({ file, onClose }: Props) {
         <div
           ref={scrollRef}
           class="overflow-auto border border-gray-200 rounded bg-gray-100 flex-1 min-h-0"
+          onScroll={() => setHover(null)}
         >
           {img ? (
-            <canvas
-              ref={canvasRef}
-              class="block"
-              style={{ imageRendering: 'pixelated' }}
-            />
+            <div class="relative w-max">
+              <canvas
+                ref={canvasRef}
+                class="block"
+                style={{ imageRendering: 'pixelated' }}
+                onMouseMove={handleHover}
+                onMouseLeave={() => setHover(null)}
+              />
+              {hoverInfo()}
+            </div>
           ) : loadError ? (
             <div class="flex items-center justify-center h-full px-4 text-center">
               <span class="text-red-500 text-sm">{loadError}</span>

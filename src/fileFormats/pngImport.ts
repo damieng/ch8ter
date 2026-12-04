@@ -31,15 +31,6 @@ export function imageToData(img: HTMLImageElement): ImageData {
   return ctx.getImageData(0, 0, c.width, c.height)
 }
 
-// Check if a pixel is "dark" (foreground)
-function isDark(data: ImageData, x: number, y: number, threshold = 128): boolean {
-  if (x < 0 || x >= data.width || y < 0 || y >= data.height) return false
-  const i = (y * data.width + x) * 4
-  const r = data.data[i], g = data.data[i + 1], b = data.data[i + 2], a = data.data[i + 3]
-  if (a < 128) return false // transparent = background
-  return (r + g + b) / 3 < threshold
-}
-
 // Check if the image has significant transparency (background is transparent)
 function hasTransparentBackground(data: ImageData): boolean {
   const w = data.width, h = data.height
@@ -203,124 +194,274 @@ function detectGap(data: ImageData, bg: [number, number, number], borderX: numbe
   return { gapX: findGapSize(true), gapY: findGapSize(false) }
 }
 
-// Detect scale by looking at the minimum non-gap segment size
-function detectScale(data: ImageData, bg: [number, number, number], borderX: number, borderY: number): number {
-  const contentW = data.width - borderX * 2
+// Pixel colour as a comparable key; every transparent pixel is the same colour.
+function colourKey(data: ImageData, x: number, y: number): number {
+  const i = (y * data.width + x) * 4
+  if (data.data[i + 3] < 128) return -1
+  return (data.data[i] << 16) | (data.data[i + 1] << 8) | data.data[i + 2]
+}
 
-  // Find segment sizes between gaps in horizontal direction
-  const segments: number[] = []
-  let segStart = -1
-  for (let x = 0; x < contentW; x++) {
-    const pos = borderX + x
-    const uniform = isUniformCol(data, pos, bg)
-    if (!uniform) {
-      if (segStart < 0) segStart = x
-    } else {
-      if (segStart >= 0) {
-        segments.push(x - segStart)
-        segStart = -1
-      }
+// Detect integer upscaling: the largest s for which every s x s block of the
+// content area is one flat colour. Antialiased or 1px-outlined art fails this
+// at once, so it only fires on sheets that really were enlarged.
+function detectScale(data: ImageData, bg: [number, number, number], borderX: number, borderY: number, transparentBg: boolean): number {
+  const w = data.width - borderX * 2
+  const h = data.height - borderY * 2
+  let anyInk = false
+  scan:
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (isForeground(data, borderX + x, borderY + y, transparentBg, bg)) { anyInk = true; break scan }
     }
   }
-  if (segStart >= 0) segments.push(contentW - segStart)
+  if (!anyInk) return 1
 
-  if (segments.length === 0) return 1
-
-  // The segment size = glyphWidth * scale
-  // We need to figure out scale. Look at pixel-level patterns.
-  // Find the smallest "feature" — look for runs of identical columns within first few segments
-  const firstSeg = segments[0]
-  if (firstSeg <= 8) return 1
-
-  // Check if columns repeat in groups (scale detection)
-  for (let testScale = 2; testScale <= 8; testScale++) {
-    if (firstSeg % testScale !== 0) continue
-    // Check if pixels repeat in testScale x testScale blocks in first segment
-    let consistent = true
-    outer:
-    for (let sy = borderY; sy < Math.min(borderY + firstSeg, data.height - borderY); sy += testScale) {
-      for (let sx = borderX; sx < borderX + firstSeg; sx += testScale) {
-        // All pixels in this block should be the same
-        const refDark = isDark(data, sx, sy)
-        for (let dy = 0; dy < testScale && sy + dy < data.height - borderY; dy++) {
-          for (let dx = 0; dx < testScale && sx + dx < borderX + firstSeg; dx++) {
-            if (dx === 0 && dy === 0) continue
-            if (isDark(data, sx + dx, sy + dy) !== refDark) {
-              consistent = false
-              break outer
-            }
+  for (let s = 8; s >= 2; s--) {
+    const bw = Math.floor(w / s), bh = Math.floor(h / s)
+    if (bw < 2 || bh < 2) continue
+    let flat = true
+    blocks:
+    for (let by = 0; by < bh; by++) {
+      for (let bx = 0; bx < bw; bx++) {
+        const x0 = borderX + bx * s, y0 = borderY + by * s
+        const ref = colourKey(data, x0, y0)
+        for (let dy = 0; dy < s; dy++) {
+          for (let dx = 0; dx < s; dx++) {
+            if (colourKey(data, x0 + dx, y0 + dy) !== ref) { flat = false; break blocks }
           }
         }
       }
     }
-    if (consistent) return testScale
+    if (flat) return s
   }
-
   return 1
+}
+
+/** A glyph cell pitch found along one axis. */
+interface Pitch { cell: number; gap: number; cuts: number }
+
+/**
+ * Find the cell pitch along one axis by laying candidate grids over the sheet
+ * and seeing how many lit pixels each one cuts through.
+ *
+ * `mask` is the sheet at font-pixel resolution (1 = ink). For a candidate pitch
+ * P the grid lines sit between pixels P, 2P, 3P... A line that falls between
+ * glyphs touches no strokes; a line through the middle of glyphs cuts many (a
+ * lit pixel on both sides of it). So the right pitch scores a "cut rate" near
+ * zero, a pitch that is too small slices through glyphs, and too large merely
+ * lumps several glyphs per cell.
+ *
+ * A few cuts are legitimate (box-drawing and block characters run into their
+ * neighbours), so the rate is compared with the sheet's overall stroke
+ * stickiness, and any pitch close to the best is accepted, taking the smallest.
+ * Where P does not divide the length, the shortfall is a gap between cells (the
+ * last cell has no gap after it), and those gap columns must be entirely blank.
+ *
+ * Returns null when there is too little ink to judge.
+ */
+function detectPitch(mask: Uint8Array, width: number, height: number, horizontal: boolean): Pitch | null {
+  const len = horizontal ? width : height
+  const across = horizontal ? height : width
+  const at = (p: number, o: number) => (horizontal ? mask[o * width + p] : mask[p * width + o])
+
+  // Per line: ink on it, and (for the boundary between p-1 and p) pixel pairs
+  // that are lit on both sides / on either side.
+  const ink = new Float64Array(len)
+  const both = new Float64Array(len)
+  const either = new Float64Array(len)
+  for (let p = 0; p < len; p++) {
+    for (let o = 0; o < across; o++) {
+      const cur = at(p, o)
+      ink[p] += cur
+      if (p > 0) {
+        const prev = at(p - 1, o)
+        if (prev && cur) both[p]++
+        if (prev || cur) either[p]++
+      }
+    }
+  }
+  let totalBoth = 0, totalEither = 0
+  for (let p = 1; p < len; p++) { totalBoth += both[p]; totalEither += either[p] }
+  if (totalEither < 20) return null
+  const stickiness = totalBoth / totalEither
+  if (stickiness < 0.05) return null // isolated dots: nothing to measure strokes with
+
+  interface Candidate { pitch: number; gap: number; cuts: number; cellInk: number[] }
+  const candidates: Candidate[] = []
+  for (let pitch = 3; pitch <= len / 2; pitch++) {
+    const cells = Math.ceil(len / pitch)
+    const gap = cells * pitch - len
+    if (cells < 3 || gap > Math.min(4, pitch - 2)) continue
+
+    let cuts = 0
+    let ok = true
+    if (gap > 0) {
+      // Every cell but the last ends in `gap` columns that must be empty
+      for (let k = 0; k < cells - 1 && ok; k++) {
+        for (let g = 1; g <= gap; g++) if (ink[(k + 1) * pitch - g] > 0) { ok = false; break }
+      }
+    } else {
+      let b = 0, e = 0
+      for (let p = pitch; p < len; p += pitch) { b += both[p]; e += either[p] }
+      cuts = e > 0 ? b / e / stickiness : 0
+    }
+    if (!ok) continue
+
+    const cellInk: number[] = []
+    for (let k = 0; k < cells; k++) {
+      let n = 0
+      for (let p = k * pitch; p < Math.min(len, (k + 1) * pitch); p++) n += ink[p]
+      cellInk.push(n)
+    }
+    candidates.push({ pitch, gap, cuts, cellInk })
+  }
+  if (candidates.length === 0) return null
+
+  const best = Math.min(...candidates.map(c => c.cuts))
+  const accepted = candidates.filter(c => c.cuts <= Math.min(0.3, best + 0.15))
+  if (accepted.length === 0) return null
+  let pick = accepted[0] // ascending pitch: smallest first
+
+  // Glyphs narrower than half the real cell make half-size grids look clean
+  // too. Those give themselves away: of every m consecutive cells only one ever
+  // has any ink (the others hold just the odd overhang).
+  const lopsided = (small: Candidate, m: number): boolean => {
+    const share = new Array<number>(m).fill(0)
+    small.cellInk.forEach((n, k) => { share[k % m] += n })
+    const top = Math.max(...share)
+    return top > 0 && share.filter(n => n > top * 0.15).length === 1
+  }
+  for (;;) {
+    const bigger = accepted.find(c =>
+      c.pitch > pick.pitch && c.pitch % pick.pitch === 0 && c.pitch / pick.pitch <= 4 &&
+      lopsided(pick, c.pitch / pick.pitch))
+    if (!bigger) break
+    pick = bigger
+  }
+  return { cell: pick.pitch - pick.gap, gap: pick.gap, cuts: pick.cuts }
+}
+
+// The sheet at font-pixel resolution as an ink mask (1 = foreground)
+function inkMask(data: ImageData, bg: [number, number, number], transparentBg: boolean, scale: number): { mask: Uint8Array; width: number; height: number } {
+  const width = Math.floor(data.width / scale)
+  const height = Math.floor(data.height / scale)
+  const mask = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (isForeground(data, x * scale, y * scale, transparentBg, bg)) mask[y * width + x] = 1
+    }
+  }
+  return { mask, width, height }
+}
+
+function cropMask(mask: Uint8Array, width: number, x0: number, y0: number, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) out.set(mask.subarray((y0 + y) * width + x0, (y0 + y) * width + x0 + w), y * w)
+  return out
+}
+
+/**
+ * Pitch along one axis, allowing for a border. Blank edge rows/columns are
+ * ambiguous: a real margin, or just empty glyphs or side bearing (control
+ * characters often leave the whole first row of cells blank). Try every border
+ * up to the blank run and keep whichever grid cuts through fewer strokes,
+ * preferring the smaller border unless another is clearly better.
+ */
+function detectAxis(
+  mask: Uint8Array, width: number, height: number, horizontal: boolean, border: number,
+): { pitch: Pitch; border: number } | null {
+  let best: { pitch: Pitch; border: number } | null = null
+  for (let b = 0; b <= border; b++) {
+    const w = horizontal ? width - b * 2 : width
+    const h = horizontal ? height : height - b * 2
+    if (w < 6 || h < 6) continue
+    const sub = b === 0 ? mask : cropMask(mask, width, horizontal ? b : 0, horizontal ? 0 : b, w, h)
+    const pitch = detectPitch(sub, w, h, horizontal)
+    if (!pitch) continue
+    const size = pitch.cell + pitch.gap
+    const prev = best && best.pitch.cell + best.pitch.gap
+    // Clearly cleaner wins; so does an equally clean but finer grid (a border
+    // that misaligns the cells can only find coarser ones that skip the strokes)
+    const similar = !!best && pitch.cuts <= best.pitch.cuts + 0.05
+    if (!best || pitch.cuts < best.pitch.cuts - 0.05 || (similar && size < prev!)) best = { pitch, border: b }
+  }
+  return best
 }
 
 // Auto-detect all import settings from image data
 export function autoDetect(data: ImageData): PngImportSettings {
   const bg = getBackgroundColor(data)
-  const { borderX, borderY } = detectBorder(data, bg)
-  const { gapX, gapY } = detectGap(data, bg, borderX, borderY)
-  const scale = detectScale(data, bg, borderX, borderY)
+  const transparentBg = hasTransparentBackground(data)
+  const edge = detectBorder(data, bg)
+  let scale = detectScale(data, bg, 0, 0, transparentBg)
+  if (scale === 1 && (edge.borderX > 0 || edge.borderY > 0)) scale = detectScale(data, bg, edge.borderX, edge.borderY, transparentBg)
 
-  // Calculate glyph size from content area
+  const { mask, width, height } = inkMask(data, bg, transparentBg, scale)
+  const horizontal = detectAxis(mask, width, height, true, Math.floor(edge.borderX / scale))
+  const vertical = detectAxis(mask, width, height, false, Math.floor(edge.borderY / scale))
+
+  // When an axis can't be measured, fall back on the old edge-and-gap scan
+  const borderX = horizontal ? horizontal.border * scale : edge.borderX
+  const borderY = vertical ? vertical.border * scale : edge.borderY
   const contentW = data.width - borderX * 2
   const contentH = data.height - borderY * 2
+  const legacy = horizontal && vertical ? null : detectGap(data, bg, borderX, borderY)
 
-  // If we have gaps, we can calculate cell size
-  // cell = glyphWidth * scale + gapX
-  // But we need to figure out how many columns
-  // Try common glyph widths
-  let bestW = 8, bestH = 8
+  let glyphWidth = 8, glyphHeight = 8
+  let gapX = 0, gapY = 0
 
-  if (gapX > 0) {
-    // Find segments between gaps
-    const segs: number[] = []
-    let segStart = -1
-    for (let x = 0; x < contentW; x++) {
-      const pos = borderX + x
-      const uniform = isUniformCol(data, pos, bg)
-      if (!uniform) { if (segStart < 0) segStart = x }
-      else if (segStart >= 0) { segs.push(x - segStart); segStart = -1 }
-    }
-    if (segStart >= 0) segs.push(contentW - segStart)
-    if (segs.length > 0) bestW = Math.round(segs[0] / scale)
+  if (horizontal) {
+    glyphWidth = horizontal.pitch.cell
+    gapX = horizontal.pitch.gap
   } else {
-    // No gaps — try to divide evenly
-    // Assume 16 or 32 columns of 8px glyphs is common
     const scaledW = contentW / scale
-    for (const cols of [32, 16, 24, 20, 8]) {
-      if (scaledW % cols === 0) { bestW = scaledW / cols; break }
+    gapX = Math.round(legacy!.gapX / scale)
+    if (legacy!.gapX > 0) {
+      const segs: number[] = []
+      let segStart = -1
+      for (let x = 0; x < contentW; x++) {
+        const uniform = isUniformCol(data, borderX + x, bg)
+        if (!uniform) { if (segStart < 0) segStart = x }
+        else if (segStart >= 0) { segs.push(x - segStart); segStart = -1 }
+      }
+      if (segStart >= 0) segs.push(contentW - segStart)
+      if (segs.length > 0) glyphWidth = Math.round(segs[0] / scale)
+    } else {
+      for (const cols of [32, 16, 24, 20, 8]) {
+        if (scaledW % cols === 0) { glyphWidth = scaledW / cols; break }
+      }
     }
   }
 
-  if (gapY > 0) {
-    const segs: number[] = []
-    let segStart = -1
-    for (let y = 0; y < contentH; y++) {
-      const pos = borderY + y
-      const uniform = isUniformRow(data, pos, bg)
-      if (!uniform) { if (segStart < 0) segStart = y }
-      else if (segStart >= 0) { segs.push(y - segStart); segStart = -1 }
-    }
-    if (segStart >= 0) segs.push(contentH - segStart)
-    if (segs.length > 0) bestH = Math.round(segs[0] / scale)
+  if (vertical) {
+    glyphHeight = vertical.pitch.cell
+    gapY = vertical.pitch.gap
   } else {
     const scaledH = contentH / scale
-    for (const rows of [8, 6, 12, 16, 4, 3]) {
-      if (scaledH % rows === 0) { bestH = scaledH / rows; break }
+    gapY = Math.round(legacy!.gapY / scale)
+    if (legacy!.gapY > 0) {
+      const segs: number[] = []
+      let segStart = -1
+      for (let y = 0; y < contentH; y++) {
+        const uniform = isUniformRow(data, borderY + y, bg)
+        if (!uniform) { if (segStart < 0) segStart = y }
+        else if (segStart >= 0) { segs.push(y - segStart); segStart = -1 }
+      }
+      if (segStart >= 0) segs.push(contentH - segStart)
+      if (segs.length > 0) glyphHeight = Math.round(segs[0] / scale)
+    } else {
+      for (const rows of [8, 6, 12, 16, 4, 3]) {
+        if (scaledH % rows === 0) { glyphHeight = scaledH / rows; break }
+      }
     }
   }
 
   return {
     scale,
-    glyphWidth: Math.max(1, bestW),
-    glyphHeight: Math.max(1, bestH),
-    gapX: Math.round(gapX / scale),
-    gapY: Math.round(gapY / scale),
+    glyphWidth: Math.max(1, glyphWidth),
+    glyphHeight: Math.max(1, glyphHeight),
+    gapX,
+    gapY,
     borderX: Math.round(borderX / scale),
     borderY: Math.round(borderY / scale),
   }
@@ -383,8 +524,11 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
     }
   }
 
-  // Start char: if space is found, map it to ASCII 32
-  const startChar = spaceIndex >= 0 ? 32 - spaceIndex : 32
+  // Start char. A sheet with room for a whole character set and nothing at cell
+  // 32 (where the space belongs) runs from character 0; its first blank cell is
+  // just NUL. Otherwise take the first blank cell to be the space.
+  const fullSet = total >= 256 && !populated.has(32)
+  const startChar = fullSet ? 0 : spaceIndex >= 0 ? 32 - spaceIndex : 32
 
   // Explicit cell→character mapping: cell i becomes the i-th character of
   // `mapping` (by code point); cells beyond the text are dropped.

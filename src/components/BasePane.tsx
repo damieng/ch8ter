@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Minus } from 'lucide-preact'
+import { findBackground, backgroundId, captionStyle } from '../backgrounds'
 import {
   windowLayouts, updateWindowLayout, storedFocusedId,
   minimizeWindow, restoreWindow, ICON_W, ICON_H,
@@ -45,6 +46,8 @@ function MinimizedIcon({ windowId, title, icon, onRestore }: {
   onRestore: () => void
 }) {
   const stored = windowLayouts.value[windowId]
+  // The caption sits straight on the workspace, so it follows the chosen background
+  const caption = captionStyle(findBackground(backgroundId.value))
   const [pos, setPos] = useState(() => clampIcon({ x: stored?.iconX ?? 16, y: stored?.iconY ?? 16 }))
   const posRef = useRef(pos)
   posRef.current = pos
@@ -90,7 +93,10 @@ function MinimizedIcon({ windowId, title, icon, onRestore }: {
       <div class="w-10 h-10 flex items-center justify-center bg-white border border-gray-400 shadow text-gray-700">
         {icon}
       </div>
-      <div class="w-full text-center text-[11px] leading-tight text-gray-800 line-clamp-2 break-words">
+      <div
+        class={`w-full text-center text-[11px] leading-tight line-clamp-2 break-words ${caption ? '' : 'text-gray-800'}`}
+        style={caption ?? undefined}
+      >
         {title}
       </div>
     </div>
@@ -137,6 +143,25 @@ export function BasePane({
       }
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The layout can move this window from outside (Arrange Windows); follow it.
+  // Dragging only writes the layout on mouse-up, so this never fights a drag.
+  const seenLayout = useRef(true)
+  useEffect(() => {
+    if (seenLayout.current) { seenLayout.current = false; return }
+    if (!stored) return
+    const next = clampPos({ x: stored.x, y: stored.y }, sizeRef.current.w)
+    if (next.x !== posRef.current.x || next.y !== posRef.current.y) {
+      posRef.current = next
+      setPos(next)
+    }
+    if (resizable && stored.w && stored.h &&
+        (stored.w !== sizeRef.current.w || stored.h !== sizeRef.current.h)) {
+      const nextSize = { w: Math.max(150, stored.w), h: Math.max(100, stored.h) }
+      sizeRef.current = nextSize
+      setSize(nextSize)
+    }
+  }, [stored?.x, stored?.y, stored?.w, stored?.h])
 
   const dragging = useRef(false)
   const resizing = useRef(false)
@@ -225,7 +250,7 @@ export function BasePane({
 
   return (
     <>
-    {minimized && windowId && (
+    {minimized && !stored?.hiddenWithParent && windowId && (
       <MinimizedIcon
         windowId={windowId}
         title={iconLabel ?? title}

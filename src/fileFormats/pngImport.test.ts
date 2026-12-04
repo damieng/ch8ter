@@ -205,3 +205,170 @@ describe('extractGlyphs', () => {
     expect(result.fontData.length).toBe(result.glyphCount * bpg)
   })
 })
+
+// --- Pitch detection on synthetic sheets ---------------------------------------
+
+interface SheetSpec {
+  cols: number; rows: number
+  /** Glyph box inside each cell (ink never leaves it) */
+  gw: number; gh: number
+  /** Cell size is glyph box + gap */
+  gap?: number
+  border?: number
+  scale?: number
+  /** Cell rows left completely blank, like unused control characters */
+  blankRows?: number[]
+  /** Glyph indices whose ink spans the whole cell width (box-drawing style) */
+  fullWidth?: (i: number) => boolean
+  transparent?: boolean
+}
+
+/**
+ * Is glyph `i` inked at (x, y) of its box? Letter-like: horizontal bars across
+ * the box and one vertical stem, inside a one-pixel margin all round (the
+ * side bearing real fonts have), so strokes never touch the neighbouring cell.
+ */
+function glyphInk(i: number, x: number, y: number, gw: number, gh: number): boolean {
+  if (x < 1 || x > gw - 2 || y < 1 || y > gh - 2) return false
+  if ((y + i) % 3 === 0) return true
+  return x === 1 + (i % (gw - 2))
+}
+
+function makeSheet(s: SheetSpec): ImageData {
+  const gap = s.gap ?? 0, border = s.border ?? 0, scale = s.scale ?? 1
+  const cw = s.gw + gap, ch = s.gh + gap
+  const lw = border * 2 + s.cols * cw - gap
+  const lh = border * 2 + s.rows * ch - gap
+  const bg = s.transparent ? CLEAR : WHITE
+  const img = makeImage(lw * scale, lh * scale, (px, py) => {
+    const x = Math.floor(px / scale) - border, y = Math.floor(py / scale) - border
+    if (x < 0 || y < 0) return bg
+    const col = Math.floor(x / cw), row = Math.floor(y / ch)
+    if (col >= s.cols || row >= s.rows) return bg
+    const gx = x - col * cw, gy = y - row * ch
+    if (gx >= s.gw || gy >= s.gh) return bg
+    if (s.blankRows?.includes(row)) return bg
+    const i = row * s.cols + col
+    if (s.fullWidth?.(i) && gy === Math.floor(s.gh / 2)) return BLACK
+    return glyphInk(i, gx, gy, s.gw, s.gh) ? BLACK : bg
+  })
+  return asImageData(img)
+}
+
+function detectedCell(s: SheetSpec) {
+  const d = autoDetect(makeSheet(s))
+  return { w: d.glyphWidth, h: d.glyphHeight, gapX: d.gapX, gapY: d.gapY, scale: d.scale, border: d.borderX }
+}
+
+describe('extractGlyphs start character', () => {
+  /** A sheet of 8x8 cells, 16 to a row, inked everywhere except the blank cells */
+  function sheet(rows: number, blank: number[]): ImageData {
+    return asImageData(makeImage(128, rows * 8, (x, y) => {
+      const cell = Math.floor(y / 8) * 16 + Math.floor(x / 8)
+      return !blank.includes(cell) && x % 8 === 3 && y % 8 > 1 ? BLACK : WHITE
+    }))
+  }
+
+  it('starts a full 256-cell sheet at 0, not at the blank NUL cell', () => {
+    const result = extractGlyphs(sheet(16, [0, 32]), settings())
+    expect(result.startChar).toBe(0)
+    expect(result.populated.has(48)).toBe(true) // the digit 0 stays at 48
+  })
+
+  it('takes the first blank cell as space when cell 32 is used', () => {
+    // 256 cells beginning at the space character
+    expect(extractGlyphs(sheet(16, [0]), settings()).startChar).toBe(32)
+  })
+
+  it('starts a short sheet that opens with a space at 32', () => {
+    expect(extractGlyphs(sheet(6, [0]), settings()).startChar).toBe(32)
+  })
+
+  it('places a space found later in a short sheet at 32', () => {
+    expect(extractGlyphs(sheet(6, [16]), settings()).startChar).toBe(16)
+  })
+})
+
+describe('autoDetect pitch', () => {
+  it('finds a plain 8x8 sheet', () => {
+    expect(detectedCell({ cols: 16, rows: 16, gw: 8, gh: 8 })).toMatchObject({ w: 8, h: 8, gapX: 0, gapY: 0 })
+  })
+
+  it('finds non-square cells (10x16)', () => {
+    expect(detectedCell({ cols: 16, rows: 8, gw: 10, gh: 16 })).toMatchObject({ w: 10, h: 16 })
+  })
+
+  it('does not settle for 8x8 when the real cells are bigger', () => {
+    // 160x128 holds 20x16 cells of 8x8, but the strokes run through those
+    // boundaries; the real 16x8 grid of 10x16 never cuts a stroke.
+    const d = detectedCell({ cols: 16, rows: 8, gw: 10, gh: 16 })
+    expect(d.w).not.toBe(8)
+  })
+
+  it('does not split narrow glyphs sitting in wide cells', () => {
+    // Glyphs only 5px wide in a 10px cell: a 5px grid also misses every stroke
+    // but leaves every other column empty.
+    const spec: SheetSpec = { cols: 16, rows: 8, gw: 5, gh: 8 }
+    const img = makeImage(16 * 10, 8 * 8, (px, py) => {
+      const col = Math.floor(px / 10), row = Math.floor(py / 8)
+      const gx = px % 10, gy = py % 8
+      if (gx >= spec.gw) return WHITE
+      return glyphInk(row * 16 + col, gx, gy, spec.gw, spec.gh) ? BLACK : WHITE
+    })
+    const d = autoDetect(asImageData(img))
+    expect(d.glyphWidth).toBe(10)
+    expect(d.glyphHeight).toBe(8)
+  })
+
+  it('finds a sheet with gaps between cells', () => {
+    expect(detectedCell({ cols: 16, rows: 6, gw: 8, gh: 8, gap: 1 })).toMatchObject({ w: 8, h: 8, gapX: 1, gapY: 1 })
+  })
+
+  it('finds the pitch of a sheet with a border and gaps', () => {
+    // Blank columns at a cell's edge read equally well as gap or as border, so
+    // the invariant is the pitch and the grid it makes
+    const spec: SheetSpec = { cols: 16, rows: 6, gw: 8, gh: 8, gap: 2, border: 4 }
+    const img = makeSheet(spec)
+    const d = autoDetect(img)
+    expect(d.glyphWidth + d.gapX).toBe(10)
+    expect(d.glyphHeight + d.gapY).toBe(10)
+    expect(calcGridSize(img.width, img.height, d)).toMatchObject({ cols: 16, rows: 6 })
+  })
+
+  it('finds a transparent-background sheet', () => {
+    expect(detectedCell({ cols: 16, rows: 8, gw: 12, gh: 14, transparent: true })).toMatchObject({ w: 12, h: 14 })
+  })
+
+  it('detects an upscaled sheet and reports cells in font pixels', () => {
+    expect(detectedCell({ cols: 16, rows: 8, gw: 8, gh: 8, scale: 3 })).toMatchObject({ scale: 3, w: 8, h: 8 })
+  })
+
+  it('does not call a 1px-detailed sheet upscaled', () => {
+    expect(detectedCell({ cols: 16, rows: 8, gw: 9, gh: 9 }).scale).toBe(1)
+  })
+
+  it('is not fooled by blank cell rows being mistaken for a border', () => {
+    // Control characters leave the first rows of cells empty
+    expect(detectedCell({ cols: 16, rows: 16, gw: 7, gh: 9, blankRows: [0, 1, 15] })).toMatchObject({ w: 7, h: 9, border: 0 })
+  })
+
+  it('tolerates box-drawing glyphs that run into their neighbours', () => {
+    const d = detectedCell({ cols: 16, rows: 16, gw: 9, gh: 14, fullWidth: i => i >= 176 && i < 224 })
+    expect(d).toMatchObject({ w: 9, h: 14 })
+  })
+
+  it('round-trips: extracting with the detected settings yields every cell', () => {
+    const spec: SheetSpec = { cols: 16, rows: 8, gw: 10, gh: 16 }
+    const img = makeSheet(spec)
+    const d = autoDetect(img)
+    expect(calcGridSize(img.width, img.height, d)).toMatchObject({ cols: 16, rows: 8, total: 128 })
+  })
+
+  it('falls back sensibly on a sheet too sparse to measure', () => {
+    // Lone dots: no strokes to cut, so it must not throw or return nonsense
+    const img = makeImage(64, 32, (x, y) => (x % 8 === 3 && y % 8 === 3 ? BLACK : WHITE))
+    const d = autoDetect(asImageData(img))
+    expect(d.glyphWidth).toBeGreaterThan(0)
+    expect(d.glyphHeight).toBeGreaterThan(0)
+  })
+})

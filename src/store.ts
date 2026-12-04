@@ -2,6 +2,8 @@ import { signal } from '@preact/signals'
 import { bpr as calcBpr } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
+import { cascadePositions, tileRects, TILE_GAP, type ArrangeMode } from './arrangeLayout'
+export type { ArrangeMode } from './arrangeLayout'
 import {
   type Charset, CHARSETS, defaultCharset, isCharset,
   charsetGlyphFilter as charsetGlyphFilterImpl,
@@ -84,6 +86,31 @@ export function minimizeWindow(id: string) {
   }
   updateWindowLayout(id, { minimized: true, iconX, iconY })
   if (storedFocusedId.value === id) storedFocusedId.value = ''
+  // Minimizing a font's grid takes its glyph editors and previews with it
+  for (const childId of fontChildWindowIds(id)) {
+    const child = windowLayouts.value[childId]
+    if (!child || child.minimized) continue // unmounted, or already minimized by the user
+    updateWindowLayout(childId, { minimized: true, hiddenWithParent: true })
+    if (storedFocusedId.value === childId) storedFocusedId.value = ''
+  }
+}
+
+/**
+ * Windows that belong to the font whose grid window is `gridId`: its tracking
+ * editor (while open), pinned editors and previews showing it. Empty for any
+ * other window id.
+ */
+function fontChildWindowIds(gridId: string): string[] {
+  if (!gridId.startsWith('grid-')) return []
+  const font = fonts.value.find(f => `grid-${f.id}` === gridId)
+  if (!font) return []
+  const ids = font.pinnedEditors.value.map(e => e.id)
+  if (font.editorOpen.value) ids.push(font.trackerId.value)
+  for (const p of previews.value) {
+    const shown = storedPreviews.value.find(s => s.id === p.id)?.selectedFontId ?? p.fontId
+    if (shown === font.id) ids.push(p.id)
+  }
+  return ids
 }
 
 /** True unless every window of this font (grid, glyph editors) is minimized to an icon. */
@@ -98,7 +125,14 @@ export function fontHasVisibleWindow(font: FontInstance): boolean {
 export function restoreWindow(id: string) {
   // Only touch a window that has a layout entry, so an unmounted window
   // isn't given a bogus 0,0 layout
-  if (windowLayouts.value[id]?.minimized) updateWindowLayout(id, { minimized: false })
+  if (windowLayouts.value[id]?.minimized) updateWindowLayout(id, { minimized: false, hiddenWithParent: undefined })
+  // Restoring a font's grid brings back the windows that were hidden with it
+  // (but not ones the user had minimized to their own icon beforehand)
+  for (const childId of fontChildWindowIds(id)) {
+    if (windowLayouts.value[childId]?.hiddenWithParent) {
+      updateWindowLayout(childId, { minimized: false, hiddenWithParent: undefined })
+    }
+  }
 }
 
 export function updatePreviewSettings(id: string, settings: Partial<StoredPreview>) {
@@ -376,6 +410,46 @@ export function openPreview(fontId: string, systemIdx?: number) {
   }
   lastOpenedPreviewId.value = id
   storedFocusedId.value = id
+}
+
+/**
+ * Arrange every visible window (containers, font grids, glyph editors,
+ * previews) below the app pane, in that order so the newest end up on top.
+ * 'cascade' keeps each window's size; the tile modes resize them to fill the
+ * space. Minimized windows stay put as icons and their strip stays clear.
+ * The app pane itself is left alone.
+ */
+export function arrangeWindows(mode: ArrangeMode = 'cascade') {
+  const ids: string[] = []
+  for (const c of containers.value) ids.push(`container-${c.id}`)
+  for (const f of fonts.value) {
+    ids.push(`grid-${f.id}`)
+    for (const e of f.pinnedEditors.value) ids.push(e.id)
+    if (f.editorOpen.value) ids.push(f.trackerId.value)
+  }
+  for (const p of previews.value) ids.push(p.id)
+  const layouts = windowLayouts.value
+  // Only windows that are mounted (have a layout) and not minimized to an icon
+  const arranged = ids.filter(id => layouts[id] && !layouts[id].minimized)
+  if (arranged.length === 0) return
+  const viewW = typeof window !== 'undefined' ? window.innerWidth : 1200
+  const viewH = typeof window !== 'undefined' ? window.innerHeight : 800
+  const app = layouts['ch8ter']
+  const startY = app && !app.minimized ? 110 : 16
+  if (mode === 'cascade') {
+    const positions = cascadePositions(arranged.length, { startX: 16, startY, viewW, viewH })
+    arranged.forEach((id, i) => { updateWindowLayout(id, positions[i]) })
+  } else {
+    // Keep clear of the strip along the bottom where minimized icons sit
+    const anyIcons = Object.values(layouts).some(r => r.minimized && r.iconX != null)
+    const bottom = viewH - TILE_GAP - (anyIcons ? ICON_H + ICON_GAP : 0)
+    const top = app && !app.minimized ? startY - TILE_GAP : TILE_GAP
+    const area = { x: TILE_GAP, y: top, w: viewW - TILE_GAP * 2, h: Math.max(100, bottom - top) }
+    const rects = tileRects(arranged.length, area, mode)
+    arranged.forEach((id, i) => { updateWindowLayout(id, rects[i]) })
+  }
+  for (const id of arranged) raiseWindow(id)
+  storedFocusedId.value = arranged[arranged.length - 1]
 }
 
 export function closePreview(id: string) {

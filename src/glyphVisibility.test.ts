@@ -9,6 +9,7 @@ function input(over: Partial<VisibilityInput> = {}): VisibilityInput {
     count: 6,
     startChar: 30,
     hideEmpty: false,
+    hideOutOfRange: false,
     inCharset: null,
     populated: null,
     glyphMeta: null,
@@ -29,6 +30,21 @@ describe('visibleGlyphIndices', () => {
   it('drops blank glyphs outside the charset range, keeping those inside', () => {
     const inCharset = (i: number) => i >= 2 // cp 32+
     expect(visibleGlyphIndices(input({ inCharset }))).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('hide out of range drops every glyph outside the range, even ones with pixels', () => {
+    const inCharset = (i: number) => i >= 2 && i <= 3
+    expect(visibleGlyphIndices(input({ inCharset, hideOutOfRange: true }))).toEqual([2, 3])
+  })
+
+  it('hide out of range does nothing without a charset range', () => {
+    expect(visibleGlyphIndices(input({ hideOutOfRange: true }))).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  it('combines with hide empty', () => {
+    const inCharset = (i: number) => i >= 2 && i <= 3
+    // in range: idx2 (cp 32, blank, space kept) and idx3 (pixels)
+    expect(visibleGlyphIndices(input({ inCharset, hideOutOfRange: true, hideEmpty: true }))).toEqual([2, 3])
   })
 
   it('keeps out-of-range glyphs that have pixels', () => {

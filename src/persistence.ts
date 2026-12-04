@@ -31,6 +31,7 @@ export interface StoredFont {
   glyphMeta?: (GlyphMeta | null)[] | null
   populatedGlyphs?: number[] | null
   hideEmpty?: boolean
+  hideOutOfRange?: boolean
   spacing?: SpacingMode
   tracking?: number
   sourceContainerId?: string
@@ -52,6 +53,8 @@ export interface WindowRect {
   h: number
   /** Collapsed to a desktop icon. x/y/w/h keep the restored window geometry. */
   minimized?: boolean
+  /** Minimized only because its font's grid window was: no icon of its own, restored with the grid. */
+  hiddenWithParent?: boolean
   /** Desktop position of the icon while minimized. */
   iconX?: number
   iconY?: number
@@ -142,6 +145,7 @@ export function fontFromStored(s: StoredFont): FontInstance {
   if (s.fontName) font.fontName.value = s.fontName
   if (s.populatedGlyphs) font.populatedGlyphs.value = new Set(s.populatedGlyphs)
   if (s.hideEmpty != null) font.hideEmpty.value = s.hideEmpty
+  if (s.hideOutOfRange != null) font.hideOutOfRange.value = s.hideOutOfRange
   if (s.sourceContainerId) font.sourceContainerId = s.sourceContainerId
   if (s.charIndex) font.charIndex!.value = s.charIndex
   // Glyph editor windows. Their ids embed the font's old id, so carry them over to its new one
@@ -216,6 +220,7 @@ export function toStoredFonts(fontList: FontInstance[]): StoredFont[] {
     glyphMeta: f.glyphMeta.value,
     populatedGlyphs: f.populatedGlyphs.value ? [...f.populatedGlyphs.value] : null,
     hideEmpty: f.hideEmpty.value,
+    hideOutOfRange: f.hideOutOfRange.value,
     spacing: f.spacing.value,
     tracking: f.tracking.value,
     sourceContainerId: f.sourceContainerId,
@@ -381,6 +386,7 @@ export function setupFontAutoSave(getFonts: () => FontInstance[]) {
       f.numericHeight.value
       f.descender.value
       f.hideEmpty.value
+      f.hideOutOfRange.value
       f.spacing.value
       f.tracking.value
       f.populatedGlyphs.value
