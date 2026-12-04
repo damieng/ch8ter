@@ -616,11 +616,13 @@ export function AppPane() {
         {showNewDialog && (
           <NewFontDialog onClose={() => setShowNewDialog(false)} />
         )}
-        {pngFile && (
-          <PngImportDialog file={pngFile} onClose={() => setPngFile(null)} />
+        {pngFile && createPortal(
+          <PngImportDialog file={pngFile} onClose={() => setPngFile(null)} />,
+          document.body,
         )}
-        {rawFile && (
-          <RawImportDialog file={rawFile} onClose={() => setRawFile(null)} />
+        {rawFile && createPortal(
+          <RawImportDialog file={rawFile} onClose={() => setRawFile(null)} />,
+          document.body,
         )}
         {linkOffer && createPortal(
           <OpenLinkDialog

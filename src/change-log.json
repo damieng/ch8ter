@@ -10,6 +10,8 @@
       "Background menu of period desktops: Amiga, Atari ST, Mac and Windows, including an animated starfield",
       "Minimizing a font also hides its glyph editors and previews, and icon captions stay readable on any background",
       "PNG import detects the glyph cell size far more reliably and uses it, and shows transparent sheets on a checkerboard",
+      "Importing a full 256-character PNG sheet no longer shifts every glyph along by 32 characters",
+      "The PNG and RAW import dialogs can no longer be hidden behind other windows",
       "Added the missing close button to Glyph Metrics",
       "Dragging the app window by its version label no longer opens the changelog",
       "Fixed proportional variants squeezing box-drawing and other fixed-width glyphs",

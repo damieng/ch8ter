@@ -9,6 +9,18 @@ import { join } from 'node:path'
 const dir = join(__dirname, 'dialogs')
 const dialogs = readdirSync(dir).filter(f => f.endsWith('Dialog.tsx'))
 
+describe('dialogs opened by dropping a file or following a link', () => {
+  const appPane = readFileSync(join(__dirname, 'panes', 'AppPane.tsx'), 'utf8')
+
+  // These can open while another window is in front of the app window, so they
+  // must render into document.body to avoid being covered by it
+  for (const name of ['PngImportDialog', 'RawImportDialog', 'OpenLinkDialog', 'ErrorDialog']) {
+    it(`${name} renders above every window`, () => {
+      expect(appPane).toMatch(new RegExp(`createPortal\\(\\s*<${name}\\b`))
+    })
+  }
+})
+
 describe('dialog chrome', () => {
   it('finds the dialogs', () => {
     expect(dialogs.length).toBeGreaterThan(10)

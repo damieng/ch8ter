@@ -260,6 +260,35 @@ function detectedCell(s: SheetSpec) {
   return { w: d.glyphWidth, h: d.glyphHeight, gapX: d.gapX, gapY: d.gapY, scale: d.scale, border: d.borderX }
 }
 
+describe('extractGlyphs start character', () => {
+  /** A sheet of 8x8 cells, 16 to a row, inked everywhere except the blank cells */
+  function sheet(rows: number, blank: number[]): ImageData {
+    return asImageData(makeImage(128, rows * 8, (x, y) => {
+      const cell = Math.floor(y / 8) * 16 + Math.floor(x / 8)
+      return !blank.includes(cell) && x % 8 === 3 && y % 8 > 1 ? BLACK : WHITE
+    }))
+  }
+
+  it('starts a full 256-cell sheet at 0, not at the blank NUL cell', () => {
+    const result = extractGlyphs(sheet(16, [0, 32]), settings())
+    expect(result.startChar).toBe(0)
+    expect(result.populated.has(48)).toBe(true) // the digit 0 stays at 48
+  })
+
+  it('takes the first blank cell as space when cell 32 is used', () => {
+    // 256 cells beginning at the space character
+    expect(extractGlyphs(sheet(16, [0]), settings()).startChar).toBe(32)
+  })
+
+  it('starts a short sheet that opens with a space at 32', () => {
+    expect(extractGlyphs(sheet(6, [0]), settings()).startChar).toBe(32)
+  })
+
+  it('places a space found later in a short sheet at 32', () => {
+    expect(extractGlyphs(sheet(6, [16]), settings()).startChar).toBe(16)
+  })
+})
+
 describe('autoDetect pitch', () => {
   it('finds a plain 8x8 sheet', () => {
     expect(detectedCell({ cols: 16, rows: 16, gw: 8, gh: 8 })).toMatchObject({ w: 8, h: 8, gapX: 0, gapY: 0 })

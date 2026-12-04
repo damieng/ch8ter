@@ -524,8 +524,11 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
     }
   }
 
-  // Start char: if space is found, map it to ASCII 32
-  const startChar = spaceIndex >= 0 ? 32 - spaceIndex : 32
+  // Start char. A sheet with room for a whole character set and nothing at cell
+  // 32 (where the space belongs) runs from character 0; its first blank cell is
+  // just NUL. Otherwise take the first blank cell to be the space.
+  const fullSet = total >= 256 && !populated.has(32)
+  const startChar = fullSet ? 0 : spaceIndex >= 0 ? 32 - spaceIndex : 32
 
   // Explicit cell→character mapping: cell i becomes the i-th character of
   // `mapping` (by code point); cells beyond the text are dropped.
