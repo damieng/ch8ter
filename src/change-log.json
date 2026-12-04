@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.10.1",
+    "date": "2026-12-04",
+    "changes": [
+      "Open a font from a link, with a preview to confirm before it is added",
+      "Delete and Clear apply to every selected glyph, and both are in the Tools menu",
+      "A Filter dropdown replaces Hide empty, and can also hide glyphs outside the codepage range",
+      "Arrange Windows menu: cascade, tile grid, tile horizontally and tile vertically",
+      "Background menu of period desktops: Amiga, Atari ST, Mac and Windows, including an animated starfield",
+      "Minimizing a font also hides its glyph editors and previews, and icon captions stay readable on any background",
+      "PNG import detects the glyph cell size far more reliably and uses it, and shows transparent sheets on a checkerboard",
+      "Added the missing close button to Glyph Metrics",
+      "Dragging the app window by its version label no longer opens the changelog",
+      "Fixed proportional variants squeezing box-drawing and other fixed-width glyphs",
+      "Fixed crashes on truncated font files, and running out of memory on some TTF bitmap strikes"
+    ]
+  },
+  {
     "version": "0.10.0",
     "date": "2026-11-13",
     "changes": [
