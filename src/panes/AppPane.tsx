@@ -16,8 +16,11 @@ import {
   importWorkspace,
   fonts,
   arrangeWindows,
+  addArchive,
   type ContainerFont,
 } from "../store"
+import { detectArchive, openArchive } from "../containers/archive"
+import { registerFileOpener } from "../fileOpener"
 import { parseWorkspaceFile } from "../persistence"
 import { type FontConversionData } from "../fontLoad"
 import { describeOpenedFile, type OpenOutcome } from "../openFile"
@@ -95,6 +98,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.yaff',         name: 'YAFF' },
   { exts: '.ch8 .fzx .tap', name: 'ZX Spectrum' },
   { exts: '.cvt',          name: 'C64 GEOS' },
+  { exts: '.lha .lzh .zip .rar', name: 'Archives (pick files to open)' },
 ]
 
 const HOTKEYS: { key: string; desc: string }[] = [
@@ -208,6 +212,23 @@ export function AppPane() {
    */
   function openFontBuffer(name: string, buf: ArrayBuffer) {
     applyOutcome(describeOpenedFile(name, buf))
+  }
+
+  /**
+   * Open a file's bytes: archives (LHA/ZIP/RAR) get a window listing their
+   * files to pick from; anything else goes to the font pipeline.
+   */
+  async function openBuffer(name: string, buf: ArrayBuffer) {
+    const format = detectArchive(name, new Uint8Array(buf))
+    if (!format) {
+      openFontBuffer(name, buf)
+      return
+    }
+    try {
+      addArchive(name, await openArchive(format, new Uint8Array(buf)))
+    } catch (e) {
+      setError({ title: `Failed to open ${format} archive`, message: (e as Error).message })
+    }
   }
 
   function applyOutcome(outcome: OpenOutcome) {
@@ -342,7 +363,7 @@ export function AppPane() {
       try {
         const buf = await file.arrayBuffer()
         const decompressed = await decompressGz(buf)
-        openFontBuffer(innerName, decompressed)
+        await openBuffer(innerName, decompressed)
       } catch (e) {
         setError({ title: 'Failed to decompress', message: (e as Error).message })
       }
@@ -351,7 +372,7 @@ export function AppPane() {
 
     try {
       const buf = await file.arrayBuffer()
-      openFontBuffer(file.name, buf)
+      await openBuffer(file.name, buf)
     } catch (e) {
       setError({ title: 'Failed to open font', message: (e as Error).message })
     }
@@ -384,11 +405,11 @@ export function AppPane() {
       if (lower.endsWith(".gz")) {
         const innerName = name.slice(0, -3)
         const decompressed = await decompressGz(buf)
-        openFontBuffer(innerName, decompressed)
+        await openBuffer(innerName, decompressed)
         return
       }
 
-      openFontBuffer(name, buf)
+      await openBuffer(name, buf)
     } catch (e) {
       setError({ title: 'Failed to fetch font', message: (e as Error).message })
     }
@@ -411,6 +432,31 @@ export function AppPane() {
     return urls
   }
 
+  /** Open several files as one batch, as dropped together or picked from an archive. */
+  async function openFiles(files: File[]) {
+    // BMFont descriptors consume their PNG pages from the same batch
+    const used = new Set<File>()
+    for (const file of files) {
+      if (!file.name.toLowerCase().endsWith('.fnt')) continue
+      const buf = await file.arrayBuffer()
+      if (!isBmFontText(buf)) continue
+      used.add(file)
+      const pages = files.filter(f => !used.has(f) && f.name.toLowerCase().endsWith('.png'))
+      await openBmFont(file.name, buf, pages)
+      for (const p of pages) used.add(p)
+    }
+
+    for (const file of files) {
+      if (!used.has(file)) await openFontFile(file)
+    }
+  }
+
+  // Archive windows open the files the user picks through this pane
+  useEffect(() => registerFileOpener({
+    openFiles,
+    showError: (title, message) => setError({ title, message }),
+  }), [])
+
   useEffect(() => {
     const handleDragOver = (event: DragEvent) => {
       event.preventDefault()
@@ -424,21 +470,7 @@ export function AppPane() {
       const files = Array.from(dt.files ?? [])
       const urls = extractDropUrls(dt)
 
-      // BMFont descriptors consume their PNG pages from the same drop
-      const used = new Set<File>()
-      for (const file of files) {
-        if (!file.name.toLowerCase().endsWith('.fnt')) continue
-        const buf = await file.arrayBuffer()
-        if (!isBmFontText(buf)) continue
-        used.add(file)
-        const pages = files.filter(f => !used.has(f) && f.name.toLowerCase().endsWith('.png'))
-        await openBmFont(file.name, buf, pages)
-        for (const p of pages) used.add(p)
-      }
-
-      for (const file of files) {
-        if (!used.has(file)) await openFontFile(file)
-      }
+      await openFiles(files)
       for (const url of urls) {
         await openFontUrl(url)
       }
@@ -480,6 +512,8 @@ export function AppPane() {
         return
       }
     }
+    // An archive only lists its files; nothing is added until the user picks one
+    if (detectArchive(fileName, new Uint8Array(buf))) return openBuffer(fileName, buf)
     const outcome = describeOpenedFile(fileName, buf)
     const summary = summarizeLinkOffer(outcome)
     // Raw data goes to the raw import dialog and failures to the error dialog: both ask the user anyway.
@@ -505,7 +539,7 @@ export function AppPane() {
     const input = document.createElement("input")
     input.type = "file"
     input.accept =
-      ".ch8,.64c,.com,.bbc,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,*"
+      ".ch8,.64c,.com,.bbc,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*"
     input.onchange = () => {
       const file = input.files?.[0]
       if (!file) return

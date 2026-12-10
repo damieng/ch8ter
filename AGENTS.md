@@ -72,13 +72,14 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 - `FontPane.tsx` — Glyph grid display for one font, keyboard navigation, selection
 - `GlyphEditor.tsx` — Pixel editor for a single glyph
 - `PreviewPane.tsx` — Text preview with color system rendering
-- `ContainerPane.tsx` — LHA archive browser
+- `ContainerPane.tsx` — Multi-font container browser (FON, CPI, TAP, GEOS, TTF strikes)
+- `ArchivePane.tsx` — LHA/ZIP/RAR file listing; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`
 - `BasePane.tsx` — Draggable/resizable window container shared by all panes
 - `Toolbar.tsx` — Save/export dropdown, glyph transforms, source export
 
 ### Container formats (`src/containers/`)
 
-LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts).
+LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts), plus `zip.ts` (stored/deflate via `DecompressionStream`) and `rar.ts` (node-unrar-js WASM, dynamically imported so it stays out of the main bundle). `archive.ts` puts all three behind one list-then-extract interface; the app opens an archive window (`archives` signal in `store.ts`, in memory only, not persisted) instead of a font.
 
 ### Persistence (`persistence.ts`)
 

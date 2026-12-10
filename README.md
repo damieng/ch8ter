@@ -45,6 +45,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | ZX Spectrum FZX | `.fzx` | ✓ | ✓ | Proportional spacing |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
+| Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
 
 **Export**:
 

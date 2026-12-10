@@ -10,12 +10,13 @@ import { BasePane } from './components/BasePane'
 import { EditorTitle } from './components/EditorTitle'
 import { AppPane, AppTitle } from './panes/AppPane'
 import { FontStatusBar } from './components/FontStatusBar'
-import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, closePinnedEditor, workspaceEpoch } from './store'
+import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, archives, removeArchive, closePinnedEditor, workspaceEpoch } from './store'
 import { raiseWindow, getZIndex } from './windowStack'
-import { Type, Pencil, Archive, Eye } from 'lucide-preact'
+import { Type, Pencil, Archive, Eye, FolderArchive } from 'lucide-preact'
 import { FontIcon } from './components/FontIcon'
 import { PreviewPane } from './panes/PreviewPane'
 import { ContainerPane, ContainerPaneTitle, ContainerStatusBar } from './panes/ContainerPane'
+import { ArchivePane, ArchivePaneTitle, ArchiveStatusBar } from './panes/ArchivePane'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { sampleTexts } from './sampleTexts'
 import { findBackground, backgroundId } from './backgrounds'
@@ -153,6 +154,28 @@ export function App() {
             </div>
           </BasePane>
         </Fragment>
+      ))}
+
+      {/* Archive windows: pick files out of an LHA/ZIP/RAR */}
+      {archives.value.map((a, i) => (
+        <BasePane
+          key={a.id}
+          title={<ArchivePaneTitle win={a} />}
+          windowId={a.id}
+          initialX={180 + i * 30}
+          initialY={70 + i * 30}
+          initialW={460}
+          initialH={340}
+          resizable
+          statusBar={<ArchiveStatusBar win={a} />}
+          zIndex={getZIndex(a.id)}
+          icon={<FolderArchive size={22} />}
+          iconLabel={a.fileName}
+          onFocus={() => setFocus(a.id)}
+          onClose={() => removeArchive(a.id)}
+        >
+          <ArchivePane win={a} />
+        </BasePane>
       ))}
 
       {/* Container windows */}
