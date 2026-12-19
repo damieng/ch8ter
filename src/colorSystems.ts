@@ -177,6 +177,16 @@ export const COLOR_SYSTEMS: ColorSystem[] = [
     ],
   },
   {
+    // GIME 64-colour RGB palette: index bits are R1 G1 B1 R0 G0 B0, two bits
+    // (four levels) per gun.
+    name: 'Tandy CoCo 3',
+    fg: '#ffffff', bg: '#000000',
+    palette: Array.from({ length: 64 }, (_, i) => {
+      const level = (hi: number, lo: number) => (((i >> hi) & 1) << 1 | ((i >> lo) & 1)) * 0x55
+      return '#' + [level(5, 2), level(4, 1), level(3, 0)].map(v => v.toString(16).padStart(2, '0')).join('')
+    }),
+  },
+  {
     name: 'Custom',
     fg: '#000000', bg: '#ffffff',
   },
