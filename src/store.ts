@@ -10,7 +10,7 @@ import {
   cpToUnicode, buildUnicodeReverse,
 } from './charsets'
 import { type FontInstance, type FontOptions, type SpacingMode, createFont } from './fontModel'
-import { calcMissingMetrics, recalcMetrics, glyphCount } from './fontOps'
+import { calcMissingMetrics, recalcMetrics, glyphCount, setSavedState } from './fontOps'
 import type { Archive } from './containers/archive'
 
 // The font model lives in its own module; re-exported so the many existing
@@ -325,6 +325,13 @@ export function removeAllFontsAndContainers() {
   removeAllFonts()
   containers.value = []
   for (const a of archives.value) removeArchive(a.id)
+}
+
+/** Close every font without unsaved changes, and every container with none open from it. */
+export function removeUnmodified() {
+  const busy = new Set(fonts.value.filter(f => f.dirty.value).map(f => f.sourceContainerId))
+  for (const c of containers.value) if (!busy.has(c.id)) removeContainer(c.id)
+  for (const f of fonts.value) if (!f.dirty.value) removeFont(f.id)
 }
 
 // --- Font containers ---
@@ -717,7 +724,10 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
   font.startChar.value = newStart
   font.fontData.value = newData
   if (newGlyphMeta) font.glyphMeta.value = newGlyphMeta
-  font.savedSnapshot.value = new Uint8Array(newData)
+  // The old saved state can't be compared with the remapped glyphs, so unsaved
+  // edits stay marked until a save rather than until an undo
+  if (font.dirty.value) font.unsavedProps.value = true
+  setSavedState(font)
   font.populatedGlyphs.value = newPop
 
   // Remap selection: follow the active glyph's Unicode character
@@ -747,6 +757,6 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
 // and are re-exported here so the many existing `from './store'` imports hold.
 export {
   calcMissingMetrics, recalcMetrics, glyphCount, getPixel, glyphToText,
-  glyphAdvance, setGlyphAdvance, setPixel, isDirty, markDirty, saveFont,
+  glyphAdvance, setGlyphAdvance, setPixel, isDirty, markDirty, markPropertiesDirty, saveFont,
   resizeFont, fontToConversionData,
 } from './fontOps'

@@ -19,6 +19,13 @@ export interface PinnedEditor {
   glyph: number
 }
 
+/** The non-pixel state that undo can change, as last saved to a file. */
+export interface SavedShape {
+  width: number
+  height: number
+  glyphMeta: (GlyphMeta | null)[] | null
+}
+
 export interface FontInstance {
   id: string
   fontData: Signal<Uint8Array>
@@ -53,6 +60,9 @@ export interface FontInstance {
   /** Extra glyph editor windows pinned to one glyph each. They stop following the selection. */
   pinnedEditors: Signal<PinnedEditor[]>
   savedSnapshot: Signal<Uint8Array>
+  savedShape: Signal<SavedShape>
+  /** A change with no undo (font properties, metrics) is waiting to be saved. */
+  unsavedProps: Signal<boolean>
   /** Bumped on each in-place pixel edit; lets the glyph editor re-render without copying fontData. */
   paintVersion: Signal<number>
   undoHistory: UndoHistory
@@ -174,6 +184,8 @@ export function createFont(
     pinnedEditors: signal<PinnedEditor[]>([]),
     dirty: signal(false),
     savedSnapshot: signal(new Uint8Array(initial)),
+    savedShape: signal<SavedShape>({ width: w, height: h, glyphMeta: glyphMeta ?? null }),
+    unsavedProps: signal(false),
     paintVersion: signal(0),
     charIndex: data != null
       ? signal<(number | undefined)[]>(Array.from({ length: numGlyphs }, (_, i) => (start ?? 32) + i))

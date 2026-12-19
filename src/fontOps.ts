@@ -109,7 +109,7 @@ export function setGlyphAdvance(font: FontInstance, glyphIndex: number, advance:
   const existing = meta[glyphIndex]
   meta[glyphIndex] = existing ? { ...existing, dwidth: [advance, 0] } : { dwidth: [advance, 0] }
   font.glyphMeta.value = meta
-  font.dirty.value = true
+  markDirty(font)
 }
 
 /**
@@ -129,8 +129,24 @@ export function setPixel(font: FontInstance, glyphIndex: number, x: number, y: n
   font.paintVersion.value++
 }
 
-/** True when the font's pixels no longer match its saved snapshot. */
+function sameGlyphMeta(a: (GlyphMeta | null)[] | null, b: (GlyphMeta | null)[] | null): boolean {
+  if (a === b) return true
+  // A missing array, a short one and one padded with nulls all mean "no metadata"
+  const len = Math.max(a?.length ?? 0, b?.length ?? 0)
+  for (let i = 0; i < len; i++) {
+    const x = a?.[i] ?? null
+    const y = b?.[i] ?? null
+    if (x !== y && JSON.stringify(x) !== JSON.stringify(y)) return false
+  }
+  return true
+}
+
+/** True when the font no longer matches what was last saved. */
 export function isDirty(font: FontInstance): boolean {
+  if (font.unsavedProps.value) return true
+  const shape = font.savedShape.value
+  if (font.glyphWidth.value !== shape.width || font.glyphHeight.value !== shape.height) return true
+  if (!sameGlyphMeta(font.glyphMeta.value, shape.glyphMeta)) return true
   const a = font.fontData.value
   const b = font.savedSnapshot.value
   if (a.length !== b.length) return true
@@ -144,9 +160,27 @@ export function markDirty(font: FontInstance) {
   font.dirty.value = isDirty(font)
 }
 
-export function saveFont(font: FontInstance): Uint8Array {
+/** Mark a change that undo can't take back, so it stays unsaved until a save. */
+export function markPropertiesDirty(font: FontInstance) {
+  font.unsavedProps.value = true
+  font.dirty.value = true
+}
+
+/** Make the font's current state the one that later edits are compared against. */
+export function setSavedState(font: FontInstance): Uint8Array {
   const snapshot = new Uint8Array(font.fontData.value)
   font.savedSnapshot.value = snapshot
+  font.savedShape.value = {
+    width: font.glyphWidth.value,
+    height: font.glyphHeight.value,
+    glyphMeta: font.glyphMeta.value,
+  }
+  return snapshot
+}
+
+export function saveFont(font: FontInstance): Uint8Array {
+  const snapshot = setSavedState(font)
+  font.unsavedProps.value = false
   font.dirty.value = false
   return snapshot
 }
