@@ -30,6 +30,7 @@ const CODEPAGES: { value: Charset; label: string; startChar: number; glyphCount:
   { value: 'iso8859_16', label: 'ISO 8859-16 (Romanian)', startChar: 32, glyphCount: 224 },
   { value: 'msx', label: 'MSX International', startChar: 0, glyphCount: 256 },
   { value: 'sam', label: 'SAM Coupe', startChar: 32, glyphCount: 96 },
+  { value: 'coco3', label: 'Tandy CoCo 3 (GIME)', startChar: 0, glyphCount: 128 },
   { value: 'win1250', label: 'Windows-1250 (Central European)', startChar: 32, glyphCount: 224 },
   { value: 'win1251', label: 'Windows-1251 (Cyrillic)', startChar: 32, glyphCount: 224 },
   { value: 'win1252', label: 'Windows-1252 / Latin-1 (Western)', startChar: 32, glyphCount: 224 },

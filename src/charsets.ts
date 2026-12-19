@@ -442,6 +442,21 @@ const CHARSETS_RAW = {
     121: '\u2583', 122: '\u2713', 123: '\u2596', 124: '\u259D', 125: '\u2518',
     126: '\u2598', 127: '\u259A',
   }},
+  // GIME hi-res text font (WIDTH 40/80): 128 glyphs of 8x8. 0x00-0x1F hold the
+  // accented letters, which BASIC prints as CHR$(128-159). The ROM keeps the
+  // The font keeps the MC6847's arrows at 0x5E/0x5F and moves the caret and
+  // underscore to 0x60 and 0x7F.
+  coco3: { label: 'Tandy CoCo 3 (GIME)', range: [0, 127] as [number, number], colorSystem: 'Tandy CoCo 3', overrides: {
+    0x00: '\u00C7', 0x01: '\u00FC', 0x02: '\u00E9', 0x03: '\u00E2',
+    0x04: '\u00E4', 0x05: '\u00E0', 0x06: '\u00E5', 0x07: '\u00E7',
+    0x08: '\u00EA', 0x09: '\u00EB', 0x0A: '\u00E8', 0x0B: '\u00EF',
+    0x0C: '\u00EE', 0x0D: '\u00DF', 0x0E: '\u00C4', 0x0F: '\u00C5',
+    0x10: '\u00F3', 0x11: '\u00E6', 0x12: '\u00C6', 0x13: '\u00F4',
+    0x14: '\u00F6', 0x15: '\u00F8', 0x16: '\u00FB', 0x17: '\u00F9',
+    0x18: '\u00D8', 0x19: '\u00D6', 0x1A: '\u00DC', 0x1B: '\u00A7',
+    0x1C: '\u00A3', 0x1D: '\u00B1', 0x1E: '\u00B0', 0x1F: '\u0192',
+    0x5E: '\u2191', 0x5F: '\u2190', 0x60: '\u005E', 0x7C: '\u00A6', 0x7F: '\u005F',
+  }},
   ...standardCodepages,
   msx: { label: 'MSX International', extends: 'cp437', range: [0, 255] as [number, number], colorSystem: 'MSX (TMS9918)', overrides: {
     0x00: '\u0000', 0x01: '\u0001', 0x02: '\u0002', 0x03: '\u0003',
