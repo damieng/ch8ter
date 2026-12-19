@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { Ruler } from 'lucide-preact'
-import { type FontInstance, resizeFont } from '../store'
+import { type FontInstance, resizeFont, markPropertiesDirty } from '../store'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
 import {
@@ -40,13 +40,18 @@ export function MetricsDialog({ font, onClose }: Props) {
       resizeFont(font, width, height, anchorX, anchorY)
       if (baseline === previousBaseline) appliedBaseline = font.baseline.value
     }
+    // Checked after any resize, which is undoable and tracks its own changes
+    const metricsChanged = appliedBaseline !== font.baseline.value ||
+      ascender !== font.ascender.value || capHeight !== font.capHeight.value ||
+      xHeight !== font.xHeight.value || numericHeight !== font.numericHeight.value ||
+      descender !== font.descender.value
     font.baseline.value = appliedBaseline
     font.ascender.value = ascender
     font.capHeight.value = capHeight
     font.xHeight.value = xHeight
     font.numericHeight.value = numericHeight
     font.descender.value = descender
-    if (changed) font.dirty.value = true
+    if (metricsChanged) markPropertiesDirty(font)
     onClose()
   }
 

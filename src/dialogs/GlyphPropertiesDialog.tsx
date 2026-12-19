@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { type FontInstance, glyphCount } from '../store'
+import { type FontInstance, glyphCount, markDirty, markPropertiesDirty } from '../store'
 import type { GlyphMeta } from '../fileFormats/bdfParser'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
@@ -72,14 +72,18 @@ export function GlyphPropertiesDialog({ font, glyphIdx, onClose }: Props) {
     font.glyphMeta.value = arr
 
     // Save charIndex
+    let charIdxChanged = false
     if (font.charIndex) {
       const idxArr = [...font.charIndex.value]
       while (idxArr.length <= glyphIdx) idxArr.push(undefined)
-      idxArr[glyphIdx] = charIdx.trim() !== '' ? parseInt(charIdx.trim()) : undefined
+      const next = charIdx.trim() !== '' ? parseInt(charIdx.trim()) : undefined
+      charIdxChanged = next !== idxArr[glyphIdx]
+      idxArr[glyphIdx] = next
       font.charIndex.value = idxArr
     }
 
-    font.dirty.value = true
+    if (charIdxChanged) markPropertiesDirty(font)
+    else markDirty(font)
     onClose()
   }
 

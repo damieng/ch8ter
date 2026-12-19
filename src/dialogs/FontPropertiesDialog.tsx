@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { type FontInstance } from '../store'
+import { type FontInstance, markPropertiesDirty } from '../store'
 import type { FontMeta } from '../fileFormats/bdfParser'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
@@ -53,7 +53,7 @@ export function FontPropertiesDialog({ font, onClose }: Props) {
     if (properties.FONT_ASCENT) updated.fontAscent = parseInt(properties.FONT_ASCENT)
     if (properties.FONT_DESCENT) updated.fontDescent = parseInt(properties.FONT_DESCENT)
     font.meta.value = updated
-    font.dirty.value = true
+    markPropertiesDirty(font)
     onClose()
   }
 

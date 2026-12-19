@@ -394,11 +394,11 @@ export function execSetAdvances(font: FontInstance, updates: Map<number, number>
     name,
     execute() {
       font.glyphMeta.value = after
-      font.dirty.value = true
+      markDirty(font)
     },
     undo() {
       font.glyphMeta.value = before
-      font.dirty.value = true
+      markDirty(font)
     },
   }
   cmd.execute()

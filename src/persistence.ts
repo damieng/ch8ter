@@ -2,7 +2,7 @@
 
 import { effect } from '@preact/signals'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
-import type { FontInstance, SpacingMode } from './fontModel'
+import type { FontInstance, SavedShape, SpacingMode } from './fontModel'
 import { createFont } from './fontModel'
 import type { FontContainer, ContainerMeta } from './store'
 import { isCharset } from './charsets'
@@ -18,6 +18,13 @@ export interface StoredFont {
   fontName?: string
   startChar: number
   fontData: string // base64
+  /** Unsaved changes at the time of storing. Absent means clean. */
+  dirty?: boolean
+  /** Pixels as last saved to a file (base64), kept only while dirty. */
+  savedData?: string
+  /** Size and glyph metadata as last saved, kept only while dirty. */
+  savedShape?: SavedShape
+  unsavedProps?: boolean
   glyphWidth?: number
   glyphHeight?: number
   baseline?: number
@@ -155,8 +162,10 @@ export function fontFromStored(s: StoredFont): FontInstance {
   if (s.editorOpen) font.editorOpen.value = true
   if (s.trackerId) font.trackerId.value = remapEditorId(s.trackerId)
   if (s.pinnedEditors) font.pinnedEditors.value = s.pinnedEditors.map(p => ({ id: remapEditorId(p.id), glyph: p.glyph }))
-  font.savedSnapshot.value = new Uint8Array(data)
-  font.dirty.value = false
+  font.savedSnapshot.value = s.savedData != null ? fromBase64(s.savedData) : new Uint8Array(data)
+  font.dirty.value = s.dirty ?? false
+  if (s.savedShape) font.savedShape.value = s.savedShape
+  font.unsavedProps.value = s.unsavedProps ?? false
   if (s.ascender != null) font.ascender.value = s.ascender
   if (s.capHeight != null) font.capHeight.value = s.capHeight
   if (s.xHeight != null) font.xHeight.value = s.xHeight
@@ -207,6 +216,10 @@ export function toStoredFonts(fontList: FontInstance[]): StoredFont[] {
     fontName: f.fontName.value || undefined,
     startChar: f.startChar.value,
     fontData: toBase64(f.fontData.value),
+    dirty: f.dirty.value || undefined,
+    savedData: f.dirty.value ? toBase64(f.savedSnapshot.value) : undefined,
+    savedShape: f.dirty.value ? f.savedShape.value : undefined,
+    unsavedProps: f.unsavedProps.value || undefined,
     glyphWidth: f.glyphWidth.value,
     glyphHeight: f.glyphHeight.value,
     baseline: f.baseline.value,
@@ -372,6 +385,11 @@ export function setupFontAutoSave(getFonts: () => FontInstance[]) {
     for (const f of allFonts) {
       // Access all reactive values we want to track
       f.fontData.value
+      // Saving to a file changes only these, and must still be recorded
+      f.dirty.value
+      f.savedSnapshot.value
+      f.savedShape.value
+      f.unsavedProps.value
       f.fileName.value
       f.fontName.value
       f.startChar.value
