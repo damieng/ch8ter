@@ -33,6 +33,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Commodore 64 | `.64c` | ✓ | ✓ | |
 | CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Source auto-detected; multi-font support |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
+| DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |

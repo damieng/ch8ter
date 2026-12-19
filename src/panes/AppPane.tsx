@@ -88,7 +88,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.com',          name: 'CP/M Plus' },
   { exts: '.psf',          name: 'Linux console' },
   { exts: '.pdb',          name: 'PalmOS' },
-  { exts: '.com .cpi .cpx', name: 'PC DOS' },
+  { exts: '.com .cpi .cpx .fnt', name: 'PC DOS' },
   { exts: '.png',          name: 'PNG tile sheet' },
   { exts: '.bin .raw',     name: 'RAW binary' },
   { exts: '.ttf .otf',     name: 'TTF/OTF embedded bitmap' },
