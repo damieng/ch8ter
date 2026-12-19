@@ -2,11 +2,11 @@
  * ZIP archive reader: lists entries from the central directory and extracts
  * them one at a time on request.
  *
- * Supports stored (method 0) and deflated (method 8) entries, which covers
- * nearly every ZIP in the wild. Deflate uses the platform's
- * DecompressionStream('deflate-raw'), available in current browsers and
- * Node 18+. Older PKZIP 1.x methods (shrink, reduce, implode), ZIP64 and
- * encryption are reported rather than decoded.
+ * Supports stored (method 0), deflated (8), and the PKZIP 1.x methods shrunk
+ * (1) and imploded (6), which together cover nearly every ZIP in the wild.
+ * Deflate uses the platform's DecompressionStream('deflate-raw'), available
+ * in current browsers and Node 18+. Reduce (2-5, PKZIP 0.8 only), Deflate64,
+ * ZIP64 and encryption are reported rather than decoded.
  */
 
 export interface ZipEntry {
@@ -14,6 +14,8 @@ export interface ZipEntry {
   path: string
   isDirectory: boolean
   method: number
+  /** General purpose bit flags; Implode keeps its window and tree options here. */
+  flags: number
   compressedSize: number
   uncompressedSize: number
   crc: number
@@ -26,6 +28,8 @@ export interface ZipEntry {
 export interface ZipArchive {
   entries: ZipEntry[]
 }
+
+import { unshrink, explode } from './zipLegacy'
 
 const EOCD_SIG = 0x06054b50
 const CDIR_SIG = 0x02014b50
@@ -104,7 +108,7 @@ export function parseZip(d: Uint8Array): ZipArchive {
     // MS-DOS directory attribute, or the conventional trailing slash
     const isDirectory = path.endsWith('/') || (externalAttrs & 0x10) !== 0
     entries.push({
-      path, isDirectory, method, compressedSize, uncompressedSize, crc,
+      path, isDirectory, method, flags, compressedSize, uncompressedSize, crc,
       timestamp: dosDate(time, date),
       encrypted: (flags & 1) !== 0,
       localHeaderOffset,
@@ -144,12 +148,41 @@ export async function extractZipEntry(d: Uint8Array, entry: ZipEntry): Promise<U
   let out: Uint8Array
   switch (entry.method) {
     case 0: out = packed.slice(); break
+    case 1: out = unshrink(packed, entry.uncompressedSize); break
+    case 6: out = explodeEntry(packed, entry); break
     case 8: out = await inflateRaw(packed); break
     default:
       throw new Error(`${entry.path} uses ${zipMethodName(entry.method)} compression, which isn't supported`)
   }
   if (crc32(out) !== entry.crc) throw new Error(`${entry.path} failed its CRC check`)
   return out
+}
+
+/**
+ * Implode, allowing for PKZIP 1.01/1.02, which picked the minimum match
+ * length from the window size rather than the literal table. The two only
+ * differ when exactly one of those options is set; such an archive read the
+ * standard way comes out the wrong length or fails its CRC.
+ */
+function explodeEntry(packed: Uint8Array, entry: ZipEntry): Uint8Array {
+  let error: unknown = null
+  try {
+    const out = explode(packed, entry.uncompressedSize, entry.flags)
+    if (crc32(out) === entry.crc) return out
+  } catch (e) {
+    error = e
+  }
+  const ambiguous = ((entry.flags >> 1) & 1) !== ((entry.flags >> 2) & 1)
+  if (ambiguous) {
+    try {
+      const out = explode(packed, entry.uncompressedSize, entry.flags, true)
+      if (crc32(out) === entry.crc) return out
+    } catch {
+      // Not a PKZIP 1.01 archive either
+    }
+  }
+  if (error) throw error
+  throw new Error(`${entry.path} failed its CRC check`)
 }
 
 let crcTable: Uint32Array | null = null

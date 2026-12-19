@@ -128,6 +128,35 @@ A CPX cannot be synthesised in code — `cpxDecoder` works by emulating the UPX
 decompression stub — so this generated file is the only way to test that path
 without vendoring a GPL-2 CPX from FreeDOS (this project is MIT).
 
+## `zip/` — 2 files, ~64 KB
+
+ZIPs using the PKZIP 1.x methods Shrink (1) and Implode (6), generated **by
+this project**:
+
+```
+pnpm tsx scripts/make-legacy-zip-fixtures.ts
+```
+
+No current tool writes these methods, so the script carries its own encoders.
+To keep them from only confirming my own reading of the format, the script
+checks every archive with **Info-ZIP UnZip 6.00** (`unzip -t`, then
+`unzip -p` compared byte for byte with the input) and refuses to write it
+otherwise. UnZip is an independent decoder of both methods.
+
+The inputs are files already in this directory: `gpl-2` from `lha/lh5.lzh`,
+`cpi/sample.cpi`, and `MIXED.BIN` (part of the GPL text, 12,000 pseudo-random
+bytes and a 20,000-byte run of one byte, rebuilt in the tests).
+
+| File | Entries | Exercises |
+| --- | --- | --- |
+| `shrink.zip` | `GPL-2.TXT`, `SAMPLE.CPI`, `MIXED.BIN` | code widening to 13 bits; two partial clears in `MIXED.BIN` |
+| `implode.zip` | `GPL4K2`, `GPL8K2`, `GPL4K3`, `GPL8K3` (`.TXT`), `SAMPLE.CPI`, `MIXED.BIN` | all four window/tree combinations; length 63 + extra byte in `MIXED.BIN` |
+
+Not covered: archives written by a real PKZIP 1.x, and the PKZIP 1.01/1.02
+minimum match length quirk that the reader retries for (UnZip does not
+implement it, so it cannot check such a fixture). Genuine PKZIP 1.x archives
+would be a welcome addition.
+
 ## Adding fixtures here
 
 Keep files small (a few KB where possible), verify the licence permits

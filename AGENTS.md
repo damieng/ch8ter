@@ -79,7 +79,7 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 
 ### Container formats (`src/containers/`)
 
-LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts), plus `zip.ts` (stored/deflate via `DecompressionStream`) and `rar.ts` (node-unrar-js WASM, dynamically imported so it stays out of the main bundle). `archive.ts` puts all three behind one list-then-extract interface; the app opens an archive window (`archives` signal in `store.ts`, in memory only, not persisted) instead of a font.
+LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts), plus `zip.ts` (stored/deflate via `DecompressionStream`, PKZIP 1.x shrink/implode via `zipLegacy.ts`) and `rar.ts` (node-unrar-js WASM, dynamically imported so it stays out of the main bundle). `archive.ts` puts all three behind one list-then-extract interface; the app opens an archive window (`archives` signal in `store.ts`, in memory only, not persisted) instead of a font.
 
 ### Persistence (`persistence.ts`)
 
