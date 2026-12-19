@@ -1,11 +1,13 @@
-// Determine whether a .fnt file is Atari 8-bit, Windows FNT, or Atari ST GDOS
-// GEM format, and dispatch to the appropriate parser.
+// Determine whether a .fnt file is Atari 8-bit, Windows FNT, DOS VFONT, Atari ST
+// GDOS GEM, or a raw DOS EGA/VGA font, and dispatch to the appropriate parser.
 //
 // Detection strategy:
 //   - Atari 8-bit: exactly 1024 bytes, first 8 bytes all zero (space glyph)
 //   - Windows FNT: first 2 bytes (UInt16LE) are 0x0100, 0x0200, or 0x0300,
 //     and bytes 2-5 (UInt32LE dfSize) plausibly match the buffer length.
-//   - GDOS GEM: everything else.
+//   - DOS VFONT: "FV" 0 height, then 256 * height bytes.
+//   - GDOS GEM: everything else, unless the GDOS parser rejects it and the
+//     size is exactly 256 glyphs of 8 pixels wide (a raw DOS font dump).
 
 import { isWindowsFnt, parseWindowsFnt } from './windowsFntParser'
 import { parseGdosFont, type GdosFontParseResult } from './gdosFontParser'
@@ -60,10 +62,58 @@ function parseAtari8Bit(buffer: ArrayBuffer): Atari8BitParseResult {
   }
 }
 
+/** A 256-glyph, 8-pixel-wide DOS screen font, as loaded into EGA/VGA font RAM. */
+export interface DosFntParseResult {
+  fontData: Uint8Array
+  startChar: number
+  glyphWidth: number
+  glyphHeight: number
+  glyphMeta: null
+  meta: null
+}
+
+/** Heights a DOS EGA/VGA text font can have (VGA character cells go up to 32 rows). */
+const DOS_MIN_HEIGHT = 6
+const DOS_MAX_HEIGHT = 32
+const VFONT_HEADER = 4
+
+function dosFont(bytes: Uint8Array, offset: number, height: number): DosFntParseResult {
+  return {
+    fontData: bytes.slice(offset, offset + 256 * height),
+    startChar: 0,
+    glyphWidth: 8,
+    glyphHeight: height,
+    glyphMeta: null,
+    meta: null,
+  }
+}
+
+/**
+ * Cove Software's VFONT loader (also written by the LETTERS editor): the word
+ * "VF" (stored little-endian, so the file starts "FV"), a zero byte, the
+ * number of rows per glyph, then 256 glyphs of one byte per row.
+ */
+function vfontHeight(buffer: ArrayBuffer): number | null {
+  const b = new Uint8Array(buffer)
+  if (b.length < VFONT_HEADER || b[0] !== 0x46 || b[1] !== 0x56 || b[2] !== 0) return null
+  const height = b[3]
+  if (height < 1 || height > DOS_MAX_HEIGHT) return null
+  return b.length >= VFONT_HEADER + 256 * height ? height : null
+}
+
+/** A headerless dump of DOS font RAM: 256 glyphs, one byte per row. */
+function rawDosHeight(buffer: ArrayBuffer): number | null {
+  const n = buffer.byteLength
+  if (n % 256 !== 0) return null
+  const height = n / 256
+  return height >= DOS_MIN_HEIGHT && height <= DOS_MAX_HEIGHT ? height : null
+}
+
 export type FntParseResult =
   | (GdosFontParseResult & { source: 'gdos' })
   | (WindowsFntParseResult & { source: 'windows' })
   | (Atari8BitParseResult & { source: 'atari8bit' })
+  | (DosFntParseResult & { source: 'vfont' | 'dos' })
 
 export function openFnt(buffer: ArrayBuffer): FntParseResult {
   if (isAtari8Bit(buffer)) {
@@ -72,5 +122,17 @@ export function openFnt(buffer: ArrayBuffer): FntParseResult {
   if (isWindowsFnt(buffer)) {
     return { ...parseWindowsFnt(buffer), source: 'windows' }
   }
-  return { ...parseGdosFont(buffer), source: 'gdos' }
+  const vfont = vfontHeight(buffer)
+  if (vfont !== null) {
+    return { ...dosFont(new Uint8Array(buffer), VFONT_HEADER, vfont), source: 'vfont' }
+  }
+  try {
+    return { ...parseGdosFont(buffer), source: 'gdos' }
+  } catch (err) {
+    // GDOS has a real header, so it gets the first say; a file it cannot make
+    // sense of that is exactly 256 DOS glyphs long is a raw font dump.
+    const raw = rawDosHeight(buffer)
+    if (raw === null) throw err
+    return { ...dosFont(new Uint8Array(buffer), 0, raw), source: 'dos' }
+  }
 }

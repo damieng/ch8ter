@@ -194,7 +194,10 @@ export function loadFontFile(
       ...result, meta: result.meta ?? null,
       fontName: (result.meta as { family?: string } | null)?.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
-      detectedCharset: result.source === 'atari8bit' ? 'atari' : result.source === 'gdos' ? 'atarist' : 'iso8859_1',
+      detectedCharset: result.source === 'atari8bit' ? 'atari'
+        : result.source === 'gdos' ? 'atarist'
+        : result.source === 'vfont' || result.source === 'dos' ? 'cp437'
+        : 'iso8859_1',
       useCalcMissing: true, source: result.source,
       ascender: result.source === 'gdos' ? result.ascender : undefined,
       descender: result.source === 'gdos' ? result.descender : undefined,

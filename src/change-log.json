@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.11.0",
+    "date": "2026-12-19",
+    "changes": [
+      "Open LHA, ZIP and RAR archives in a window that lists their files; double-click an entry, or select several and press Enter, to open them",
+      "Read old PKZIP 1.x archives that use Shrink and Implode, as most early DOS font collections do",
+      "Open DOS EGA/VGA .fnt fonts, both headerless 256-glyph dumps and VFONT/LETTERS files",
+      "The unsaved marker now survives reloading the app, importing a workspace and undo",
+      "Close All Fonts can close just the fonts without unsaved changes"
+    ]
+  },
+  {
     "version": "0.10.1",
     "date": "2026-12-04",
     "changes": [

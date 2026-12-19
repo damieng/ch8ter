@@ -167,6 +167,44 @@ describe('openFnt detection', () => {
       // GDOS parser rejecting malformed data is acceptable
     }
   })
+
+  it('reads a VFONT file: "FV", 0, rows per glyph, then 256 glyphs', () => {
+    const height = 14
+    const bytes = new Uint8Array(4 + 256 * height)
+    bytes.set([0x46, 0x56, 0, height])
+    bytes[4 + 65 * height] = 0x18 // top row of 'A'
+    const result = openFnt(bytes.buffer)
+    expect(result.source).toBe('vfont')
+    expect(result.glyphWidth).toBe(8)
+    expect(result.glyphHeight).toBe(height)
+    expect(result.startChar).toBe(0)
+    expect(result.fontData.length).toBe(256 * height)
+    expect(result.fontData[65 * height]).toBe(0x18)
+  })
+
+  it('reads a headerless 256-glyph DOS font dump the GDOS parser rejects', () => {
+    for (const height of [8, 14, 16]) {
+      const bytes = new Uint8Array(256 * height)
+      // A VGA smiley in glyph 1: the space glyph is empty, as in a real dump
+      bytes.set([0x7e, 0x81, 0xa5, 0x81], height)
+      const result = openFnt(bytes.buffer)
+      expect(result.source).toBe('dos')
+      expect(result.glyphHeight).toBe(height)
+      expect(result.fontData).toEqual(bytes)
+    }
+  })
+
+  it('still reports the GDOS error for a file that is not 256 DOS glyphs', () => {
+    expect(() => openFnt(new ArrayBuffer(2000))).toThrow()
+  })
+
+  it('loads DOS fonts with the CP437 charset', () => {
+    const bytes = new Uint8Array(256 * 16)
+    const loaded = loadFontFile('VGA.FNT', bytes.buffer)
+    expect(loaded.glyphHeight).toBe(16)
+    expect(loaded.glyphCount).toBe(256)
+    expect(loaded.detectedCharset).toBe('cp437')
+  })
 })
 
 // --- .com opener detection ---

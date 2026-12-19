@@ -46,7 +46,7 @@ Pixel storage is MSBit-first packed rows: `bytesPerRow = ceil(width/8)` (use `bp
 
 `fontLoad.ts` (`loadFontFile`) is the unified entry point for all format detection and parsing. It takes a filename + ArrayBuffer and returns `FontConversionData`. The web UI (`AppPane.tsx`) and CLI (`cli.ts`) both use it. Format detection is by file extension, with magic-byte fallbacks for Amiga, BBC, and TTF SBIT formats.
 
-**Openers** (`fntOpener.ts`, `comOpener.ts`) handle ambiguous extensions that map to multiple formats — they detect which actual format and dispatch to the right parser. The `.fnt` opener distinguishes Atari 8-bit / Atari ST GDOS / Windows FNT. The `.com` opener distinguishes CP/M Plus / EGA-VGA Kvitek / PC Magazine TSR.
+**Openers** (`fntOpener.ts`, `comOpener.ts`) handle ambiguous extensions that map to multiple formats — they detect which actual format and dispatch to the right parser. The `.fnt` opener distinguishes Atari 8-bit / Atari ST GDOS / Windows FNT / DOS VFONT, and falls back to a headerless DOS EGA/VGA dump when GDOS rejects a file of exactly 256 glyphs. The `.com` opener distinguishes CP/M Plus / EGA-VGA Kvitek / PC Magazine TSR.
 
 **Parsers** live in `src/fileFormats/` and return format-specific result types. Writers also live there. Each format pair is `fooParser.ts` / `fooWriter.ts`.
 
@@ -72,13 +72,14 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 - `FontPane.tsx` — Glyph grid display for one font, keyboard navigation, selection
 - `GlyphEditor.tsx` — Pixel editor for a single glyph
 - `PreviewPane.tsx` — Text preview with color system rendering
-- `ContainerPane.tsx` — LHA archive browser
+- `ContainerPane.tsx` — Multi-font container browser (FON, CPI, TAP, GEOS, TTF strikes)
+- `ArchivePane.tsx` — LHA/ZIP/RAR file listing; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`
 - `BasePane.tsx` — Draggable/resizable window container shared by all panes
 - `Toolbar.tsx` — Save/export dropdown, glyph transforms, source export
 
 ### Container formats (`src/containers/`)
 
-LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts).
+LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts), plus `zip.ts` (stored/deflate via `DecompressionStream`, PKZIP 1.x shrink/implode via `zipLegacy.ts`) and `rar.ts` (node-unrar-js WASM, dynamically imported so it stays out of the main bundle). `archive.ts` puts all three behind one list-then-extract interface; the app opens an archive window (`archives` signal in `store.ts`, in memory only, not persisted) instead of a font.
 
 ### Persistence (`persistence.ts`)
 

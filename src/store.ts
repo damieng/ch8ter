@@ -11,6 +11,7 @@ import {
 } from './charsets'
 import { type FontInstance, type FontOptions, type SpacingMode, createFont } from './fontModel'
 import { calcMissingMetrics, recalcMetrics, glyphCount, setSavedState } from './fontOps'
+import type { Archive } from './containers/archive'
 
 // The font model lives in its own module; re-exported so the many existing
 // `from './store'` imports keep working.
@@ -323,6 +324,7 @@ export function removeAllFonts() {
 export function removeAllFontsAndContainers() {
   removeAllFonts()
   containers.value = []
+  for (const a of archives.value) removeArchive(a.id)
 }
 
 /** Close every font without unsaved changes, and every container with none open from it. */
@@ -397,6 +399,34 @@ export function createContainerId(): string {
   return `container-${nextContainerId++}`
 }
 
+// --- Archive windows ---
+// An LHA/ZIP/RAR listing the user picks files from. Kept in memory only: the
+// archive bytes are too big for localStorage, so these close on reload (fonts
+// opened from them are ordinary fonts and do persist).
+
+export interface ArchiveWindow {
+  /** Also the window id, e.g. "archive-2". */
+  id: string
+  fileName: string
+  archive: Archive
+}
+
+export const archives = signal<ArchiveWindow[]>([])
+
+let nextArchiveId = 1
+
+export function addArchive(fileName: string, archive: Archive): ArchiveWindow {
+  const win: ArchiveWindow = { id: `archive-${nextArchiveId++}`, fileName, archive }
+  archives.value = [...archives.value, win]
+  storedFocusedId.value = win.id
+  return win
+}
+
+export function removeArchive(id: string) {
+  archives.value = archives.value.filter(a => a.id !== id)
+  dropWindowLayouts(k => k === id)
+}
+
 // --- Preview windows ---
 
 export interface PreviewInstance {
@@ -420,7 +450,7 @@ export function openPreview(fontId: string, systemIdx?: number) {
 }
 
 /**
- * Arrange every visible window (containers, font grids, glyph editors,
+ * Arrange every visible window (archives, containers, font grids, glyph editors,
  * previews) below the app pane, in that order so the newest end up on top.
  * 'cascade' keeps each window's size; the tile modes resize them to fill the
  * space. Minimized windows stay put as icons and their strip stays clear.
@@ -428,6 +458,7 @@ export function openPreview(fontId: string, systemIdx?: number) {
  */
 export function arrangeWindows(mode: ArrangeMode = 'cascade') {
   const ids: string[] = []
+  for (const a of archives.value) ids.push(a.id)
   for (const c of containers.value) ids.push(`container-${c.id}`)
   for (const f of fonts.value) {
     ids.push(`grid-${f.id}`)
