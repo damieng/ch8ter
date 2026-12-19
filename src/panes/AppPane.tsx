@@ -12,6 +12,7 @@ import {
   sortedCharsets,
   removeAllFonts,
   removeAllFontsAndContainers,
+  removeUnmodified,
   exportWorkspace,
   importWorkspace,
   fonts,
@@ -174,6 +175,7 @@ export function AppPane() {
     message: string
     confirmLabel: string
     confirmClass?: string
+    alternative?: { label: string; onSelect: () => void }
     onConfirm: () => void
   } | null>(null)
 
@@ -516,11 +518,20 @@ export function AppPane() {
 
   function handleCloseAllFonts() {
     if (confirmAction) return
+    // Only worth offering when it would close some fonts and keep others
+    const isMixed = fonts.value.some(f => f.dirty.value) && fonts.value.some(f => !f.dirty.value)
     setConfirmAction({
       title: 'Close all fonts?',
       message: 'This will close all open fonts, including any unsaved changes.',
       confirmLabel: 'Close all fonts',
       confirmClass: 'px-4 py-1.5 rounded bg-red-600 text-white text-sm hover:bg-red-700',
+      alternative: isMixed ? {
+        label: 'Close unmodified fonts',
+        onSelect: () => {
+          removeUnmodified()
+          setConfirmAction(null)
+        },
+      } : undefined,
       onConfirm: () => {
         removeAllFontsAndContainers()
         setConfirmAction(null)
@@ -648,6 +659,7 @@ export function AppPane() {
             message={confirmAction.message}
             confirmLabel={confirmAction.confirmLabel}
             confirmClass={confirmAction.confirmClass}
+            alternative={confirmAction.alternative}
             onConfirm={confirmAction.onConfirm}
             onCancel={() => setConfirmAction(null)}
           />
