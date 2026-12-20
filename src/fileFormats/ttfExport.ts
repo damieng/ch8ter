@@ -1,140 +1,8 @@
-import type { FontInstance } from '../store'
-import { glyphCount, bytesPerRow, bytesPerGlyph } from '../store'
-import { getBit } from '../bitUtils'
-import { BinaryWriter, buildCmap, buildName, buildPost, assembleTtf } from './ttfUtils'
+import { variableGlyph, pixelPointCount, buildGvar } from './ttfVarExport'
+import { BinaryWriter } from './ttfUtils'
+import type { OutlineGlyph } from './openType'
 
-// --- Pixel contour tracing ---
-
-interface Pt { x: number; y: number }
-
-function getPixelBit(data: Uint8Array, gi: number, bpr: number, bpg: number, x: number, y: number): boolean {
-  return getBit(data, gi * bpg + y * bpr, x)
-}
-
-function traceGlyphContours(
-  data: Uint8Array, gi: number,
-  w: number, h: number, bpr: number, bpg: number,
-): Pt[][] {
-  const edgeMap = new Map<number, Pt[]>()
-  const stride = w + 2
-  const key = (x: number, y: number) => y * stride + x
-
-  function isOn(px: number, py: number): boolean {
-    if (px < 0 || px >= w || py < 0 || py >= h) return false
-    return getPixelBit(data, gi, bpr, bpg, px, py)
-  }
-
-  function addEdge(fx: number, fy: number, tx: number, ty: number) {
-    const k = key(fx, fy)
-    let list = edgeMap.get(k)
-    if (!list) { list = []; edgeMap.set(k, list) }
-    list.push({ x: tx, y: ty })
-  }
-
-  // Horizontal edges
-  for (let gy = 0; gy <= h; gy++) {
-    for (let gx = 0; gx < w; gx++) {
-      const above = isOn(gx, gy - 1)
-      const below = isOn(gx, gy)
-      if (above !== below) {
-        if (below) addEdge(gx, gy, gx + 1, gy)
-        else       addEdge(gx + 1, gy, gx, gy)
-      }
-    }
-  }
-
-  // Vertical edges
-  for (let gx = 0; gx <= w; gx++) {
-    for (let gy = 0; gy < h; gy++) {
-      const left = isOn(gx - 1, gy)
-      const right = isOn(gx, gy)
-      if (left !== right) {
-        if (left) addEdge(gx, gy, gx, gy + 1)
-        else      addEdge(gx, gy + 1, gx, gy)
-      }
-    }
-  }
-
-  // Trace contours, preferring right turns at ambiguous junctions
-  const contours: Pt[][] = []
-
-  while (edgeMap.size > 0) {
-    const firstKey = edgeMap.keys().next().value!
-    const firstTargets = edgeMap.get(firstKey)!
-    const start = firstTargets[0]
-    const sy = Math.floor(firstKey / stride)
-    const sx = firstKey - sy * stride
-    const contour: Pt[] = [{ x: sx, y: sy }]
-
-    let cx = sx, cy = sy
-    let prevDx = start.x - sx, prevDy = start.y - sy
-
-    firstTargets.splice(0, 1)
-    if (firstTargets.length === 0) edgeMap.delete(firstKey)
-    cx = start.x; cy = start.y
-
-    while (cx !== sx || cy !== sy) {
-      contour.push({ x: cx, y: cy })
-      const k = key(cx, cy)
-      const targets = edgeMap.get(k)
-      if (!targets || targets.length === 0) break
-
-      let bestIdx = 0
-      if (targets.length > 1) {
-        let bestScore = -1
-        for (let i = 0; i < targets.length; i++) {
-          const odx = targets[i].x - cx
-          const ody = targets[i].y - cy
-          const cross = prevDx * ody - prevDy * odx
-          const dot = prevDx * odx + prevDy * ody
-          let score: number
-          if (cross < 0) score = 3
-          else if (cross === 0 && dot > 0) score = 2
-          else if (cross > 0) score = 1
-          else score = 0
-          if (score > bestScore) { bestScore = score; bestIdx = i }
-        }
-      }
-
-      const next = targets[bestIdx]
-      targets.splice(bestIdx, 1)
-      if (targets.length === 0) edgeMap.delete(k)
-
-      prevDx = next.x - cx
-      prevDy = next.y - cy
-      cx = next.x
-      cy = next.y
-    }
-
-    if (contour.length >= 3) contours.push(contour)
-  }
-
-  // Remove collinear points
-  return contours.map(c => {
-    if (c.length < 3) return c
-    const out: Pt[] = []
-    for (let i = 0; i < c.length; i++) {
-      const prev = c[(i - 1 + c.length) % c.length]
-      const curr = c[i]
-      const next = c[(i + 1) % c.length]
-      if (curr.x - prev.x !== next.x - curr.x || curr.y - prev.y !== next.y - curr.y) {
-        out.push(curr)
-      }
-    }
-    return out.length >= 3 ? out : c
-  })
-}
-
-// --- TrueType table builders ---
-
-interface GlyphData {
-  contours: { x: number; y: number }[][]  // font coordinates
-  xMin: number; yMin: number; xMax: number; yMax: number
-  advanceWidth: number
-  lsb: number
-}
-
-function encodeGlyf(glyph: GlyphData): Uint8Array {
+function encodeGlyf(glyph: OutlineGlyph): Uint8Array {
   if (glyph.contours.length === 0) {
     // Empty glyph (e.g., space)
     return new Uint8Array(0)
@@ -229,249 +97,58 @@ function encodeGlyf(glyph: GlyphData): Uint8Array {
   return w.bytes()
 }
 
-export function exportTtf(font: FontInstance): ArrayBuffer {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  const baseline = font.baseline.value
-  const data = font.fontData.value
-  const start = font.startChar.value
-  const count = glyphCount(font)
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const enc = font.encodings.value
-
-  const scale = 100
-  const unitsPerEm = h * scale
-  const advanceWidth = w * scale
-  const ascent = baseline * scale
-  const lineGap = (h - baseline) * scale
-
-  const baseName = font.fontName.value || font.fileName.value.replace(/\.\w+$/, '')
-
-  // Build glyph data
-  const glyphs: GlyphData[] = []
-  const unicodeMap: { unicode: number; glyphId: number }[] = []
-
-  // .notdef glyph (index 0)
-  glyphs.push({
-    contours: [],
-    xMin: 0, yMin: 0, xMax: 0, yMax: 0,
-    advanceWidth,
-    lsb: 0,
+export function trueTypeTables(glyphs: OutlineGlyph[], variable: boolean, scale: number) {
+  const loca = new BinaryWriter(4 * (glyphs.length + 1))
+  let length = 0
+  let maxPoints = 0, maxContours = 0, maxComponents = 0
+  const records = glyphs.map((g, i) => {
+    loca.u32(length)
+    const points = g.contours.reduce((n, c) => n + c.length, 0)
+    maxPoints = Math.max(maxPoints, points)
+    maxContours = Math.max(maxContours, g.contours.length)
+    maxComponents = Math.max(maxComponents, g.pixels.length)
+    const bytes = variable ? variableGlyph(g, i, scale) : encodeGlyf(g)
+    length += Math.ceil(bytes.length / 4) * 4
+    return bytes
   })
-
-  // Font bounding box
-  let fontXMin = 0x7FFF, fontYMin = 0x7FFF, fontXMax = -0x7FFF, fontYMax = -0x7FFF
-  let maxPoints = 0, maxContours = 0
-
-  for (let i = 0; i < count; i++) {
-    const charCode = start + i
-    let unicode = charCode
-    if (enc && i < enc.length && enc[i] >= 0) unicode = enc[i]
-
-    const pixelContours = traceGlyphContours(data, i, w, h, bpr, bpg)
-
-    // Convert to font coordinates
-    const fontContours = pixelContours.map(c =>
-      c.map(p => ({ x: p.x * scale, y: (baseline - p.y) * scale }))
-    )
-
-    let xMin = 0, yMin = 0, xMax = 0, yMax = 0
-    if (fontContours.length > 0) {
-      const allPts = fontContours.flat()
-      xMin = Math.min(...allPts.map(p => p.x))
-      yMin = Math.min(...allPts.map(p => p.y))
-      xMax = Math.max(...allPts.map(p => p.x))
-      yMax = Math.max(...allPts.map(p => p.y))
-
-      fontXMin = Math.min(fontXMin, xMin)
-      fontYMin = Math.min(fontYMin, yMin)
-      fontXMax = Math.max(fontXMax, xMax)
-      fontYMax = Math.max(fontYMax, yMax)
-
-      const pts = allPts.length
-      const ctrs = fontContours.length
-      if (pts > maxPoints) maxPoints = pts
-      if (ctrs > maxContours) maxContours = ctrs
-    }
-
-    const glyphId = glyphs.length
-    glyphs.push({
-      contours: fontContours,
-      xMin, yMin, xMax, yMax,
-      advanceWidth,
-      lsb: fontContours.length > 0 ? xMin : 0,
-    })
-
-    unicodeMap.push({ unicode, glyphId })
+  loca.u32(length)
+  const glyf = new BinaryWriter(length)
+  for (const record of records) {
+    for (const b of record) glyf.u8(b)
+    glyf.pad(4)
   }
-
-  if (fontXMin > fontXMax) {
-    fontXMin = fontYMin = fontXMax = fontYMax = 0
+  if (variable) {
+    maxPoints = pixelPointCount
+    maxContours = 1
   }
-
-  // Encode all glyf entries and build loca
-  const glyfEntries: Uint8Array[] = []
-  const locaOffsets: number[] = []
-  let glyfOffset = 0
-
-  for (const glyph of glyphs) {
-    locaOffsets.push(glyfOffset)
-    const entry = encodeGlyf(glyph)
-    glyfEntries.push(entry)
-    glyfOffset += entry.length
-    // Pad to 4 bytes
-    const pad = (4 - (entry.length % 4)) % 4
-    if (pad > 0) {
-      glyfEntries.push(new Uint8Array(pad))
-      glyfOffset += pad
-    }
-  }
-  locaOffsets.push(glyfOffset) // sentinel
-
-  // Use long loca format (simpler)
-  const locaFormat = 1 // long format
-
-  // Build glyf table
-  const glyfTable = new Uint8Array(glyfOffset)
-  let off = 0
-  for (const entry of glyfEntries) {
-    glyfTable.set(entry, off)
-    off += entry.length
-  }
-
-  // Build loca table (long format: uint32 offsets)
-  const locaWriter = new BinaryWriter(locaOffsets.length * 4)
-  for (const o of locaOffsets) locaWriter.u32(o)
-  const locaTable = locaWriter.bytes()
-
-  // Build hmtx table
-  const hmtxWriter = new BinaryWriter(glyphs.length * 4)
-  for (const g of glyphs) {
-    hmtxWriter.u16(g.advanceWidth)
-    hmtxWriter.i16(g.lsb)
-  }
-  const hmtxTable = hmtxWriter.bytes()
-
-  // Build head table
-  const now = new Date()
-  const headWriter = new BinaryWriter(54)
-  headWriter.u16(1); headWriter.u16(0)   // majorVersion, minorVersion
-  headWriter.fixed(1.0)                   // fontRevision
-  headWriter.u32(0)                       // checksumAdjustment (filled later)
-  headWriter.u32(0x5F0F3CF5)             // magicNumber
-  headWriter.u16(0x000B)                  // flags (baseline at y=0, lsb at x=0, ppem=integer)
-  headWriter.u16(unitsPerEm)
-  headWriter.datetime(now)                // created
-  headWriter.datetime(now)                // modified
-  headWriter.i16(fontXMin)
-  headWriter.i16(fontYMin)
-  headWriter.i16(fontXMax)
-  headWriter.i16(fontYMax)
-  headWriter.u16(0)                       // macStyle (regular)
-  headWriter.u16(8)                       // lowestRecPPEM
-  headWriter.i16(2)                       // fontDirectionHint
-  headWriter.i16(locaFormat)              // indexToLocFormat
-  headWriter.i16(0)                       // glyphDataFormat
-  const headTable = headWriter.bytes()
-
-  // Build hhea table
-  const hheaWriter = new BinaryWriter(36)
-  hheaWriter.u16(1); hheaWriter.u16(0)   // majorVersion, minorVersion
-  hheaWriter.i16(ascent)                  // ascender
-  hheaWriter.i16(0)                       // descender
-  hheaWriter.i16(lineGap)                 // lineGap
-  hheaWriter.u16(advanceWidth)            // advanceWidthMax
-  hheaWriter.i16(fontXMin)               // minLeftSideBearing
-  hheaWriter.i16(advanceWidth - fontXMax) // minRightSideBearing
-  hheaWriter.i16(fontXMax)               // xMaxExtent
-  hheaWriter.i16(1)                       // caretSlopeRise
-  hheaWriter.i16(0)                       // caretSlopeRun
-  hheaWriter.i16(0)                       // caretOffset
-  hheaWriter.i16(0); hheaWriter.i16(0)   // reserved
-  hheaWriter.i16(0); hheaWriter.i16(0)   // reserved
-  hheaWriter.i16(0)                       // metricDataFormat
-  hheaWriter.u16(glyphs.length)           // numberOfHMetrics
-  const hheaTable = hheaWriter.bytes()
-
-  // Build maxp table (TrueType version)
-  const maxpWriter = new BinaryWriter(32)
-  maxpWriter.u32(0x00010000)              // version 1.0
-  maxpWriter.u16(glyphs.length)           // numGlyphs
-  maxpWriter.u16(maxPoints)               // maxPoints
-  maxpWriter.u16(maxContours)             // maxContours
-  maxpWriter.u16(0)                       // maxCompositePoints
-  maxpWriter.u16(0)                       // maxCompositeContours
-  maxpWriter.u16(1)                       // maxZones
-  maxpWriter.u16(0)                       // maxTwilightPoints
-  maxpWriter.u16(0)                       // maxStorage
-  maxpWriter.u16(0)                       // maxFunctionDefs
-  maxpWriter.u16(0)                       // maxInstructionDefs
-  maxpWriter.u16(0)                       // maxStackElements
-  maxpWriter.u16(0)                       // maxSizeOfInstructions
-  maxpWriter.u16(0)                       // maxComponentElements
-  maxpWriter.u16(0)                       // maxComponentDepth
-  const maxpTable = maxpWriter.bytes()
-
-  // Build OS/2 table (version 4)
-  const os2Writer = new BinaryWriter(96)
-  os2Writer.u16(4)                        // version
-  os2Writer.i16(Math.round(advanceWidth * 0.5)) // xAvgCharWidth
-  os2Writer.u16(400)                      // usWeightClass (Regular)
-  os2Writer.u16(5)                        // usWidthClass (Medium)
-  os2Writer.u16(0)                        // fsType
-  os2Writer.i16(Math.round(unitsPerEm * 0.6))  // ySubscriptXSize
-  os2Writer.i16(Math.round(unitsPerEm * 0.7))  // ySubscriptYSize
-  os2Writer.i16(0)                        // ySubscriptXOffset
-  os2Writer.i16(Math.round(unitsPerEm * 0.14)) // ySubscriptYOffset
-  os2Writer.i16(Math.round(unitsPerEm * 0.6))  // ySuperscriptXSize
-  os2Writer.i16(Math.round(unitsPerEm * 0.7))  // ySuperscriptYSize
-  os2Writer.i16(0)                        // ySuperscriptXOffset
-  os2Writer.i16(Math.round(unitsPerEm * 0.48)) // ySuperscriptYOffset
-  os2Writer.i16(Math.round(scale * 0.5)) // yStrikeoutSize
-  os2Writer.i16(Math.round(ascent * 0.44)) // yStrikeoutPosition
-  os2Writer.i16(0)                        // sFamilyClass
-  // panose (10 bytes)
-  const panose = [2, 0, 5, 9, 0, 0, 0, 0, 0, 0] // Latin, monospaced
-  for (const b of panose) os2Writer.u8(b)
-  // ulUnicodeRange (16 bytes) — basic Latin
-  os2Writer.u32(1); os2Writer.u32(0); os2Writer.u32(0); os2Writer.u32(0)
-  // achVendID
-  os2Writer.tag('    ')
-  os2Writer.u16(0x0040)                   // fsSelection (Regular)
-  // usFirstCharIndex, usLastCharIndex
-  const unicodes = unicodeMap.map(e => e.unicode)
-  os2Writer.u16(Math.min(...unicodes))
-  os2Writer.u16(Math.min(0xFFFF, Math.max(...unicodes)))
-  os2Writer.i16(ascent)                   // sTypoAscender
-  os2Writer.i16(0)                        // sTypoDescender
-  os2Writer.i16(lineGap)                  // sTypoLineGap
-  os2Writer.u16(ascent)                   // usWinAscent
-  os2Writer.u16(lineGap)                  // usWinDescent
-  // ulCodePageRange (8 bytes)
-  os2Writer.u32(1); os2Writer.u32(0)      // Latin 1
-  os2Writer.i16(font.xHeight.value > 0 ? font.xHeight.value * scale : Math.round(ascent * 0.7))
-  os2Writer.i16(font.capHeight.value > 0 ? font.capHeight.value * scale : ascent)
-  os2Writer.u16(0)                        // usDefaultChar
-  os2Writer.u16(0x20)                     // usBreakChar (space)
-  os2Writer.u16(1)                        // usMaxContext
-  const os2Table = os2Writer.bytes()
-
-  const cmapTable = buildCmap(unicodeMap)
-  const nameTable = buildName(baseName, 'Regular')
-  const postTable = buildPost()
-
-  // Assemble the TTF file
-  return assembleTtf([
-    { tag: 'cmap', data: cmapTable },
-    { tag: 'glyf', data: glyfTable },
-    { tag: 'head', data: headTable },
-    { tag: 'hhea', data: hheaTable },
-    { tag: 'hmtx', data: hmtxTable },
-    { tag: 'loca', data: locaTable },
-    { tag: 'maxp', data: maxpTable },
-    { tag: 'name', data: nameTable },
-    { tag: 'OS/2', data: os2Table },
-    { tag: 'post', data: postTable },
-  ])
+  if (maxPoints > 65535 || maxContours > 32767 || maxComponents * pixelPointCount > 65535)
+    throw new Error('Glyph exceeds the TrueType outline limit')
+  const maxp = new BinaryWriter(32)
+  maxp.fixed(1)
+  maxp.u16(glyphs.length)
+  maxp.u16(maxPoints)
+  maxp.u16(maxContours)
+  maxp.u16(maxComponents * pixelPointCount)
+  maxp.u16(maxComponents)
+  maxp.u16(1) // maxZones
+  maxp.u16(0) // maxTwilightPoints
+  maxp.u16(0) // maxStorage
+  maxp.u16(1) // maxFunctionDefs
+  maxp.u16(0) // maxInstructionDefs
+  maxp.u16(2) // maxStackElements
+  maxp.u16(0) // maxSizeOfInstructions (no per-glyph instructions)
+  maxp.u16(maxComponents)
+  maxp.u16(variable ? 1 : 0)
+  const tables = [
+    // The source is already grid-aligned. Without a font program FreeType
+    // may auto-hint the pixel components as if they were Latin stems.
+    // Function 0 sets INSTCTRL selector 1 (inhibit grid fitting) from prep.
+    { tag: 'fpgm', data: Uint8Array.of(0xb0, 0, 0x2c, 0xb1, 1, 1, 0x8e, 0x2d) },
+    { tag: 'prep', data: Uint8Array.of(0xb0, 0, 0x2b) }, // PUSHB 0, CALL
+    { tag: 'glyf', data: glyf.bytes() },
+    { tag: 'loca', data: loca.bytes() },
+    { tag: 'maxp', data: maxp.bytes() },
+  ]
+  if (variable) tables.push({ tag: 'gvar', data: buildGvar(glyphs.length, scale) })
+  return tables
 }

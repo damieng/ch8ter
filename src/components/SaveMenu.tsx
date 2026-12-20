@@ -11,6 +11,9 @@ const formats = {
   draw: ['Draw', '.draw'],
   yaff: ['YAFF', '.yaff'],
   ttf: ['TrueType', '.ttf'],
+  cff: ['PostScript (CFF)', '.otf'],
+  cff2: ['PostScript (CFF2)', '.otf'],
+  variableCff2: ['Variable PostScript', '.otf'],
   woff: ['WOFF', '.woff'],
   variableTtf: ['Variable TrueType', '.ttf'],
   variableWoff: ['Variable WOFF', '.woff'],
@@ -126,10 +129,15 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
         <MenuSeparator />
         <MenuItem onSelect={() => { close(); openDialog('source') }}>Source Code...</MenuItem>
       </SubMenu>
-      <SubMenu label="TrueType">
+      <SubMenu label="Outline">
         {item('ttf')}
-        {item('woff')}
+        {item('cff')}
+        {item('cff2')}
+        <MenuSeparator />
         {item('variableTtf')}
+        {item('variableCff2')}
+        <MenuSeparator />
+        {item('woff')}
         {item('variableWoff')}
       </SubMenu>
       <MenuSeparator />

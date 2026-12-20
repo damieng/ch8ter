@@ -49,6 +49,8 @@ export interface FontConversionData {
   ascender?: number
   descender?: number
   tracking?: number
+  xHeight?: number
+  capHeight?: number
 }
 
 export interface LoadOptions {

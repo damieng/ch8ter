@@ -42,6 +42,8 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse 72 and 144 dpi styles. Save the complete package or a single bitmap. |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
+| OpenType outlines | `.ttf`, `.otf` | ✗ | ✓ | TrueType, PostScript CFF and CFF2, including variable TrueType and CFF2 |
+| WOFF | `.woff` | ✗ | ✓ | Static or variable TrueType outlines |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
 | X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
@@ -63,7 +65,7 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 **Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
 
-**Save As → TrueType** offers standard and variable fonts in both TrueType (`.ttf`) and WOFF (`.woff`) in the web editor.
+**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
 
@@ -152,6 +154,23 @@ Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`
 Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
 
 Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed transparently.
+
+### OpenType and web fonts
+
+| Outlines | Static | Variable |
+|---|---|---|
+| TrueType (.ttf) | `ttf` | `variable-ttf` |
+| PostScript CFF (.otf) | `otf` or `cff` | — |
+| PostScript CFF2 (.otf) | `cff2` | `variable-cff2` |
+| WOFF (.woff) | `woff` | `variable-woff` |
+
+Without an explicit output path, static CFF2 adds `-cff2` and variable fonts add `-variable` before the extension.
+
+```sh
+pnpm convert sample.bdf otf
+pnpm convert sample.bdf cff2
+pnpm convert sample.bdf variable-cff2
+```
 
 ### Palm OS Fonts4OS5
 
