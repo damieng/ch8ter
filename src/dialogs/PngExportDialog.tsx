@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useState, useRef, useEffect, useCallback } from 'preact/hooks'
 import { Download } from 'lucide-preact'
 import { type FontInstance, bytesPerRow, glyphCount } from '../store'
@@ -7,7 +8,8 @@ import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
 import { SizeField } from '../components/SizeField'
 import { NumField } from '../components/NumField'
-import { useClickOutside } from '../hooks/useClickOutside'
+import { Dropdown } from '../components/Dropdown'
+import { ColorIcon } from '../components/ColorSwatch'
 import {
   exportLayout, exportGlyphPosition, loadExportSettings, saveExportSettings,
   type ExportSettings,
@@ -32,36 +34,11 @@ function FgBgControl({ fg, bg, bgTransparent, divisionColor, borderColor, onFg, 
   onFg: (v: string) => void; onBg: (v: string) => void; onTransparent: (v: boolean) => void
   onDivision: (v: string) => void; onBorder: (v: string) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useClickOutside(ref, () => setOpen(false))
-
   return (
-    <div class="relative" ref={ref}>
-      <button
-        class="flex items-center gap-1.5 px-2 py-1 bg-white hover:bg-blue-50 rounded border border-gray-300 text-xs font-medium"
-        onClick={() => setOpen(!open)}
-        title="Foreground / Background colors"
-      >
-        <div class="relative" style={{ width: 20, height: 16 }}>
-          {/* BG swatch (behind, offset right+down) */}
-          <div
-            class="absolute border border-gray-400 rounded-sm"
-            style={{
-              width: 14, height: 12, right: 0, bottom: 0,
-              background: bgTransparent ? checkerPattern(3) : bg,
-            }}
-          />
-          {/* FG swatch (front, offset left+up) */}
-          <div
-            class="absolute border border-gray-400 rounded-sm"
-            style={{ width: 14, height: 12, left: 0, top: 0, background: fg }}
-          />
-        </div>
-        Colors
-      </button>
-      {open && (
-        <div class="absolute top-full left-0 mt-1 bg-white border border-gray-300 rounded shadow-lg z-50 p-3 flex flex-col gap-2 min-w-[180px]">
+    <Dropdown label="Colors" title="Foreground / Background colors"
+      icon={<ColorIcon fg={fg} bg={bgTransparent ? checkerPattern(3) : bg} />}>
+      {() => (
+        <div class="px-3 py-2 flex flex-col gap-2 min-w-[180px]">
           <label class="flex items-center gap-2 text-xs">
             <input
               type="color"
@@ -111,7 +88,7 @@ function FgBgControl({ fg, bg, bgTransparent, divisionColor, borderColor, onFg, 
           </label>
         </div>
       )}
-    </div>
+    </Dropdown>
   )
 }
 
@@ -307,12 +284,7 @@ export function PngExportDialog({ font, onClose }: Props) {
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500">{effectiveCols}&times;{effectiveRows} grid, {imgW}&times;{imgH}px output, {count} glyphs</span>
           <div class="ml-auto" />
-          <button
-            class="flex items-center gap-1.5 px-3 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 text-sm"
-            onClick={handleDownload}
-          >
-            <Download size={14} /> Download PNG
-          </button>
+          <Button intent="primary" icon={<Download />} onClick={handleDownload}>Download PNG</Button>
         </div>
         </div>
       </div>

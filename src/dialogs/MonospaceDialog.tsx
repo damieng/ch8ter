@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks'
+import { Button, Choice } from '../components/Controls'
+import { useId, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { type FontInstance } from '../store'
 import { createMonospaceVariant } from '../createVariants'
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function MonospaceDialog({ font, onClose }: Props) {
+  const groupId = useId()
   const [width, setWidth] = useState(font.glyphWidth.value)
   const [anchorX, setAnchorX] = useState<'left' | 'center' | 'right'>('center')
 
@@ -34,15 +36,11 @@ export function MonospaceDialog({ font, onClose }: Props) {
               onInput={(e) => setWidth(Math.max(1, Math.min(32, parseInt((e.target as HTMLInputElement).value) || 1)))}
               class={metricInput}
             />
-            <div class="flex gap-1 ml-1">
+            <div data-surface="row" class="control-group ml-1">
               {(['left', 'center', 'right'] as const).map(v => (
-                <button
-                  key={v}
-                  class={`px-2 py-1 rounded border text-xs ${anchorX === v ? 'bg-blue-100 border-blue-400 font-medium' : 'border-gray-300 hover:bg-gray-50'}`}
-                  onClick={() => setAnchorX(v)}
-                >
+                <Choice key={v} name={groupId + 'X'} checked={anchorX === v} onChange={() => setAnchorX(v)}>
                   {v === 'left' ? 'Left' : v === 'center' ? 'Both' : 'Right'}
-                </button>
+                </Choice>
               ))}
             </div>
           </div>
@@ -52,18 +50,8 @@ export function MonospaceDialog({ font, onClose }: Props) {
         </div>
 
         <div class="flex justify-end gap-2">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-50"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600"
-            onClick={handleApply}
-          >
-            Create
-          </button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" onClick={handleApply}>Create</Button>
         </div>
         </div>
       </div>

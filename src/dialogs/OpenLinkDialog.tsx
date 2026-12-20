@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useEffect, useRef } from 'preact/hooks'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
@@ -82,12 +83,12 @@ export function OpenLinkDialog({ fileName, source, summary, onConfirm, onCancel 
           {hidden > 0 && <p class="text-xs text-gray-500">…and {hidden} more</p>}
         </div>
         <div class="flex justify-end gap-2 px-5 py-2 bg-gray-100 border-t border-gray-300 rounded-b-lg">
-          <button class="px-4 py-1.5 rounded border border-gray-300 text-sm hover:bg-gray-200" onClick={onCancel}>
+          <Button onClick={onCancel}>
             Cancel
-          </button>
-          <button class="px-4 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700" onClick={onConfirm}>
+          </Button>
+          <Button intent="primary" onClick={onConfirm}>
             Add to Workspace
-          </button>
+          </Button>
         </div>
       </div>
     </DialogOverlay>

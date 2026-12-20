@@ -1,6 +1,5 @@
-import { ChevronDown } from 'lucide-preact'
-import { CHARSETS, sortedCharsets, type Charset } from '../store'
-import { Dropdown } from './Dropdown'
+import { sortedCharsets, type Charset } from '../store'
+import { Select } from './Controls'
 
 interface Props {
   value: Charset
@@ -8,27 +7,11 @@ interface Props {
 }
 
 export function CharsetSelect({ value, onChange }: Props) {
-  const current = CHARSETS[value]
-
   return (
-    <Dropdown
-      button={<>{current.label}<ChevronDown size={12} /></>}
-      buttonClass="px-2 py-1 bg-white hover:bg-blue-50 rounded border border-gray-300 font-medium flex items-center gap-1 text-xs"
-      popupClass="w-52 max-h-64 overflow-y-auto"
-    >
-      {(close) => (
-        sortedCharsets().map(([key, def]) => (
-          <button
-            key={key}
-            class={`flex items-center gap-2 w-full px-3 py-1 text-left text-xs hover:bg-blue-50 ${
-              value === key ? 'font-bold' : ''
-            }`}
-            onClick={() => { onChange(key as Charset); close() }}
-          >
-            {def.label}
-          </button>
-        ))
-      )}
-    </Dropdown>
+    <Select label="Codepage" value={value} onChange={e => onChange(e.currentTarget.value as Charset)}>
+      {sortedCharsets().map(([key, def]) => (
+        <option key={key} value={key}>{def.label}</option>
+      ))}
+    </Select>
   )
 }

@@ -1,3 +1,4 @@
+import { Select } from '../components/Controls'
 // Compare two open fonts glyph-by-glyph: pixels only-in-A are blue,
 // pixels only-in-B are red, shared pixels dark gray. Useful for verifying
 // format round-trips and tracking down conversion differences.
@@ -118,8 +119,8 @@ function OverlayTile({ a, b, entry, scale, onPick }: {
     drawOverlay(ref.current, a, aIdx, b, Math.max(0, bIdx), scale)
   })
   return (
-    <button
-      class="flex flex-col items-center gap-0.5 p-1 rounded border border-gray-300 bg-white hover:border-blue-400"
+    <button type="button"
+      class="content-action diff-tile flex flex-col items-center gap-0.5 p-1"
       onClick={onPick}
       title={`${charLabel(entry.charCode)} — ${entry.state}`}
     >
@@ -170,23 +171,19 @@ export function FontDiffDialog({ font, onClose }: { font: FontInstance; onClose:
           <div class="flex items-center gap-3">
             <label class="text-sm text-gray-600">
               A
-              <select
-                class="ml-2 px-2 py-1 bg-white rounded border border-gray-300 text-sm"
-                value={aId}
+              <Select label="Font A" value={aId}
                 onChange={(e) => { setAId((e.target as HTMLSelectElement).value); setPicked(null) }}
               >
                 {all.map(f => <option key={f.id} value={f.id}>{f.fileName.value}</option>)}
-              </select>
+              </Select>
             </label>
             <label class="text-sm text-gray-600">
               B
-              <select
-                class="ml-2 px-2 py-1 bg-white rounded border border-gray-300 text-sm"
-                value={bId}
+              <Select label="Font B" value={bId}
                 onChange={(e) => { setBId((e.target as HTMLSelectElement).value); setPicked(null) }}
               >
                 {all.map(f => <option key={f.id} value={f.id}>{f.fileName.value}</option>)}
-              </select>
+              </Select>
             </label>
             <span class="ml-auto text-sm text-gray-600">
               {a.id === b.id

@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useRef, useEffect, useMemo } from 'preact/hooks'
 import { type FontInstance, bytesPerGlyph } from '../store'
 import { drawGlyphToCtx } from '../drawGlyph'
@@ -67,18 +68,8 @@ export function ConfirmDialog({ font, onConfirm, onCancel }: Props) {
           {changedCount} {changedCount === 1 ? 'glyph has' : 'glyphs have'} been modified since last save.
         </p>
         <div class="flex justify-end gap-2">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 text-sm hover:bg-gray-100"
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-red-600 text-white text-sm hover:bg-red-700"
-            onClick={onConfirm}
-          >
-            Close without saving
-          </button>
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button intent="danger" onClick={onConfirm}>Close without saving</Button>
         </div>
       </div>
     </DialogOverlay>

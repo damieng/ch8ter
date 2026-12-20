@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { type FontInstance } from '../store'
 import { createObliqueVariant } from '../createVariants'
@@ -115,18 +116,8 @@ export function ObliqueDialog({ font, onClose }: Props) {
         </div>
 
         <div class="flex justify-end gap-2">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-50"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600"
-            onClick={handleCreate}
-          >
-            Create
-          </button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" onClick={handleCreate}>Create</Button>
         </div>
         </div>
       </div>

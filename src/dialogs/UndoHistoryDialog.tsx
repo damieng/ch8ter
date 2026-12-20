@@ -41,12 +41,8 @@ export function UndoHistoryDialog({ font, onClose }: { font: FontInstance; onClo
                       </li>
                     )}
                     <li>
-                      <button
-                        class={`w-full flex items-center gap-2 px-2 py-1 rounded text-sm text-left ${
-                          entry.state === 'past'
-                            ? 'hover:bg-blue-50 text-gray-700'
-                            : 'hover:bg-blue-50 text-gray-400'
-                        }`}
+                      <button type="button"
+                        class={`content-action history-item w-full flex items-center gap-2 px-2 py-1 text-sm text-left ${entry.state === 'future' ? 'history-future' : ''}`}
                         onClick={() => jump(entry)}
                         title={entry.state === 'past'
                           ? `Undo ${entry.steps} step${entry.steps === 1 ? '' : 's'} to here`

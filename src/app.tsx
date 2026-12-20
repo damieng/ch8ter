@@ -5,7 +5,6 @@ import { Fragment } from 'preact'
 import { useState } from 'preact/hooks'
 import { GlyphEditor } from './panes/GlyphEditor'
 import { FontPane, FontPaneTitle } from './panes/FontPane'
-import { Toolbar } from './components/Toolbar'
 import { BasePane } from './components/BasePane'
 import { EditorTitle } from './components/EditorTitle'
 import { AppPane, AppTitle } from './panes/AppPane'
@@ -100,12 +99,7 @@ export function App() {
               onFocus={() => focusFont(ed.id, font.id)}
               onClose={() => closePinnedEditor(font, ed.id)}
             >
-              <div class="flex flex-col gap-2 p-2 h-full">
-                <div class="flex-1 min-h-0">
-                  <GlyphEditor font={font} glyph={ed.glyph} />
-                </div>
-                <Toolbar font={font} glyph={ed.glyph} />
-              </div>
+              <GlyphEditor font={font} glyph={ed.glyph} />
             </BasePane>
           ))}
 
@@ -125,12 +119,7 @@ export function App() {
               onFocus={() => focusFont(font.trackerId.value, font.id)}
               onClose={() => { font.editorOpen.value = false }}
             >
-              <div class="flex flex-col gap-2 p-2 h-full">
-                <div class="flex-1 min-h-0">
-                  <GlyphEditor font={font} />
-                </div>
-                <Toolbar font={font} />
-              </div>
+              <GlyphEditor font={font} />
             </BasePane>
           )}
 
@@ -149,7 +138,7 @@ export function App() {
             onFocus={() => focusFont(`grid-${font.id}`, font.id)}
             onClose={() => handleClose(font.id)}
           >
-            <div class="p-3 h-full flex flex-col overflow-hidden">
+            <div class="p-3 h-full">
               <FontPane font={font} />
             </div>
           </BasePane>

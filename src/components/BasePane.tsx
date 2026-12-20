@@ -1,6 +1,7 @@
+import { Button } from './Controls'
 import { useRef, useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
-import { Minus } from 'lucide-preact'
+import { Minus, X } from 'lucide-preact'
 import { findBackground, backgroundId, captionStyle } from '../backgrounds'
 import {
   windowLayouts, updateWindowLayout, storedFocusedId,
@@ -264,36 +265,27 @@ export function BasePane({
       onMouseDown={() => onFocus?.()}
     >
       <div
-        ref={titleRef}
+        ref={titleRef} data-surface="title"
         class={`flex items-center gap-2 px-3 py-1.5 border-b border-gray-300 cursor-move select-none shrink-0 ${focused ? 'bg-blue-100' : 'bg-gray-100'}`}
         onMouseDown={onTitleMouseDown}
       >
         <span class="font-bold text-sm flex-1">{title}</span>
         {windowId && (
-          <button
-            class="ml-auto w-6 h-6 flex items-center justify-center rounded-sm text-gray-500 hover:bg-gray-300/60 hover:text-gray-800"
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); minimizeWindow(windowId) }}
-            title="Minimize"
-          >
-            <Minus size={14} strokeWidth={2.5} />
-          </button>
+          <Button icon={<Minus />} label="Minimize"
+            onMouseDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); minimizeWindow(windowId) }} />
         )}
         {onClose && (
-          <button
-            class="text-gray-400 hover:text-red-500 leading-none text-lg font-bold"
-            onClick={(e) => { e.stopPropagation(); onClose() }}
-            title="Close"
-          >
-            ×
-          </button>
+          <Button icon={<X />} label="Close"
+            onMouseDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onClose() }} />
         )}
       </div>
       <div class="overflow-auto flex-1">
         {children}
       </div>
       {statusBar && (
-        <div class="flex items-center justify-between px-3 py-1 bg-gray-50 border-t border-gray-300 text-xs text-gray-500 shrink-0">
+        <div data-surface="status" class="flex flex-wrap gap-x-2 items-center justify-between px-3 py-1 bg-gray-50 border-t border-gray-300 text-xs text-gray-500 shrink-0">
           {statusBar}
         </div>
       )}

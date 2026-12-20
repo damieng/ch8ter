@@ -1,3 +1,5 @@
+import { Button } from '../components/Controls'
+import { Plus, X } from 'lucide-preact'
 import { useState } from 'preact/hooks'
 import type { FontContainer, ContainerMeta } from '../store'
 import { DialogOverlay } from '../components/DialogOverlay'
@@ -53,22 +55,18 @@ export function ContainerPropertiesDialog({ container, onClose, onSave }: Props)
             <p class="text-sm text-gray-400 italic">No properties. Add one below.</p>
           )}
           {keys.map(key => (
-            <div key={key} class="flex items-center gap-1">
+            <div key={key} data-surface="row" class="flex items-center gap-1">
               <span class="text-xs font-mono text-gray-600 w-28 shrink-0 truncate" title={key}>{key}</span>
               <input
                 class="flex-1 px-2 py-0.5 border border-gray-300 rounded text-sm font-mono min-w-0"
                 value={properties[key]}
                 onInput={(e) => updateProp(key, (e.target as HTMLInputElement).value)}
               />
-              <button
-                class="w-5 h-5 flex items-center justify-center rounded text-gray-400 hover:text-red-500 hover:bg-red-50 text-xs font-bold"
-                onClick={() => removeProp(key)}
-                title="Remove"
-              >&times;</button>
+              <Button intent="quiet" icon={<X />} label={`Remove ${key}`} onClick={() => removeProp(key)} />
             </div>
           ))}
         </div>
-        <div class="flex items-center gap-1 px-5 py-2 border-t border-gray-200 bg-white">
+        <div data-surface="row" class="flex items-center gap-1 px-5 py-2 border-t border-gray-200 bg-white">
           <input
             class="w-28 shrink-0 px-2 py-0.5 border border-gray-300 rounded text-sm font-mono"
             placeholder="KEY"
@@ -83,25 +81,11 @@ export function ContainerPropertiesDialog({ container, onClose, onSave }: Props)
             onInput={(e) => setNewVal((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => { if (e.key === 'Enter') addProp() }}
           />
-          <button
-            class="w-5 h-5 flex items-center justify-center rounded text-gray-400 hover:text-blue-500 hover:bg-blue-50 text-xs font-bold"
-            onClick={addProp}
-            title="Add property"
-          >+</button>
+          <Button icon={<Plus />} label="Add property" onClick={addProp} />
         </div>
         <div class="flex justify-end gap-2 px-5 py-2 bg-gray-100 border-t border-gray-300 rounded-b-lg">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 text-sm hover:bg-gray-100 bg-white"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700"
-            onClick={handleSave}
-          >
-            Save
-          </button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" onClick={handleSave}>Save</Button>
         </div>
       </div>
     </DialogOverlay>

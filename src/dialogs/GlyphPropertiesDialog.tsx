@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useState } from 'preact/hooks'
 import { type FontInstance, glyphCount, markDirty, markPropertiesDirty } from '../store'
 import type { GlyphMeta } from '../fileFormats/bdfParser'
@@ -145,18 +146,8 @@ export function GlyphPropertiesDialog({ font, glyphIdx, onClose }: Props) {
           {numError && <p class="text-xs text-red-500">{numError}</p>}
         </div>
         <div class="flex justify-end gap-2 px-5 py-2 bg-gray-100 border-t border-gray-300 rounded-b-lg">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 text-sm hover:bg-gray-100 bg-white"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700"
-            onClick={handleSave}
-          >
-            Save
-          </button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" onClick={handleSave}>Save</Button>
         </div>
       </div>
     </DialogOverlay>

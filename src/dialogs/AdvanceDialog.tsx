@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 // Set or offset the advance widths of the selected glyphs (or the whole
 // font) as a single undoable step.
 
@@ -84,18 +85,8 @@ export function AdvanceDialog({ font, onClose }: { font: FontInstance; onClose: 
           </p>
         </div>
         <div class="flex justify-end gap-2 px-5 py-2 bg-gray-100 border-t border-gray-300 rounded-b-lg">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 text-sm hover:bg-gray-100 bg-white"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700"
-            onClick={apply}
-          >
-            Apply
-          </button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" onClick={apply}>Apply</Button>
         </div>
       </div>
     </DialogOverlay>

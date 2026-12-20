@@ -25,6 +25,8 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 
 ## UI conventions
 
+- Use `Button`, `Choice`, `Select` and `ControlGroup` from `components/Controls.tsx`. Set the surface on the group (workspace, font, preview, glyph-tools, glyph-transforms, title, status, row, dialog or popup). Keep control dimensions, borders and state colors in `src/controls.css`.
+- Give icon-only actions a `label`. Use `pressed` for independent toggles and a unique radio group name for exclusive choices. Use `Dropdown` for panels and command lists, `MenuItem` for commands and `SubMenu` for flyouts. The shared trigger supplies the chevron. See `src/controls.test.ts` for the limited raw-button exceptions.
 - Menu labels are Title Case ("Export Workspace…", "Set Advances…", "Compare Fonts...")
 - Dialogs follow three archetypes via `DialogHeader`: form dialogs (blue title bar, no close button, Cancel/primary-action footer), viewer dialogs (blue title bar with ✕), and action dialogs (title bar with ✕ + action footer). Alerts stay plain.
 

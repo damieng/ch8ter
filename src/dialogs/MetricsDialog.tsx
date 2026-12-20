@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks'
+import { Button, Choice } from '../components/Controls'
+import { useId, useState } from 'preact/hooks'
 import { Ruler } from 'lucide-preact'
 import { type FontInstance, resizeFont, markPropertiesDirty } from '../store'
 import { DialogOverlay } from '../components/DialogOverlay'
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function MetricsDialog({ font, onClose }: Props) {
+  const groupId = useId()
   const [width, setWidth] = useState(font.glyphWidth.value)
   const [height, setHeight] = useState(font.glyphHeight.value)
   const [baseline, setBaseline] = useState(font.baseline.value)
@@ -61,18 +63,15 @@ export function MetricsDialog({ font, onClose }: Props) {
     numericHeight !== font.numericHeight.value || descender !== font.descender.value
 
   const metricInput = "w-14 px-2 py-1 border border-gray-300 rounded text-center text-sm"
-  const calcBtn = "p-1 rounded border border-gray-300 hover:bg-gray-50"
 
   function metricRow(label: string, value: number, setValue: (v: number) => void, calc: () => void, min = -1) {
     return (
-      <div class="flex items-center gap-2">
+      <div data-surface="row" class="flex items-center gap-2">
         <span class="text-sm w-24 shrink-0">{label}</span>
         <input type="number" min={min} max={height} value={value}
           onInput={(e) => { const v = parseInt((e.target as HTMLInputElement).value); setValue(isNaN(v) ? min : v) }}
           class={metricInput} />
-        <button class={calcBtn} onClick={calc} title={`Auto-detect ${label.toLowerCase()}`}>
-          <Ruler size={14} />
-        </button>
+        <Button icon={<Ruler />} onClick={calc} label={`Auto-detect ${label.toLowerCase()}`} />
       </div>
     )
   }
@@ -90,15 +89,11 @@ export function MetricsDialog({ font, onClose }: Props) {
               onInput={(e) => setHeight(Math.max(1, Math.min(32, parseInt((e.target as HTMLInputElement).value) || 1)))}
               class={metricInput}
             />
-            <div class="flex gap-1 ml-1">
+            <div data-surface="row" class="control-group ml-1">
               {(['top', 'center', 'bottom'] as const).map(v => (
-                <button
-                  key={v}
-                  class={`px-2 py-1 rounded border text-xs ${anchorY === v ? 'bg-blue-100 border-blue-400 font-medium' : 'border-gray-300 hover:bg-gray-50'}`}
-                  onClick={() => setAnchorY(v)}
-                >
+                <Choice key={v} name={groupId + 'Y'} checked={anchorY === v} onChange={() => setAnchorY(v)}>
                   {v === 'top' ? 'Top' : v === 'center' ? 'Both' : 'Bottom'}
-                </button>
+                </Choice>
               ))}
             </div>
           </div>
@@ -109,15 +104,11 @@ export function MetricsDialog({ font, onClose }: Props) {
               onInput={(e) => setWidth(Math.max(1, Math.min(32, parseInt((e.target as HTMLInputElement).value) || 1)))}
               class={metricInput}
             />
-            <div class="flex gap-1 ml-1">
+            <div data-surface="row" class="control-group ml-1">
               {(['left', 'center', 'right'] as const).map(v => (
-                <button
-                  key={v}
-                  class={`px-2 py-1 rounded border text-xs ${anchorX === v ? 'bg-blue-100 border-blue-400 font-medium' : 'border-gray-300 hover:bg-gray-50'}`}
-                  onClick={() => setAnchorX(v)}
-                >
+                <Choice key={v} name={groupId + 'X'} checked={anchorX === v} onChange={() => setAnchorX(v)}>
                   {v === 'left' ? 'Left' : v === 'center' ? 'Both' : 'Right'}
-                </button>
+                </Choice>
               ))}
             </div>
             <span class="ml-2 text-xs text-gray-500">
@@ -141,9 +132,7 @@ export function MetricsDialog({ font, onClose }: Props) {
         </div>
 
         <div class="flex items-center gap-2">
-          <button
-            class="px-3 py-1.5 rounded border border-gray-300 hover:bg-gray-50 text-sm"
-            onClick={() => {
+          <Button onClick={() => {
               setBaseline(calcAbs(calcBaseline))
               const bl = calcAbs(calcBaseline)
               setBaseline(bl)
@@ -158,15 +147,13 @@ export function MetricsDialog({ font, onClose }: Props) {
             title="Auto-detect all metrics from glyph data"
           >
             Recalculate All
-          </button>
+          </Button>
           <div class="ml-auto">
-            <button
-              class="px-4 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50"
-              onClick={handleApply}
+            <Button intent="primary" onClick={handleApply}
               disabled={!changed}
             >
               Apply
-            </button>
+            </Button>
           </div>
         </div>
         </div>

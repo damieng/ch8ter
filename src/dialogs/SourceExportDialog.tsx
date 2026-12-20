@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'preact/hooks'
+import { Button, Choice } from '../components/Controls'
+import { useId, useState, useMemo } from 'preact/hooks'
 import { Copy, Download } from 'lucide-preact'
 import { type FontInstance } from '../store'
 import { exportSource, SOURCE_FORMATS, type SourceFormat } from '../fileFormats/sourceExport'
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function SourceExportDialog({ font, onClose }: Props) {
+  const groupId = useId()
   const [format, setFormat] = useState<SourceFormat>('c')
 
   const source = useMemo(() => exportSource(font, format), [font.fontData.value, font.fileName.value, font.startChar.value, format])
@@ -44,31 +46,17 @@ export function SourceExportDialog({ font, onClose }: Props) {
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-400">{font.fileName.value}</span>
           <div class="ml-auto flex items-center gap-2">
-            <button
-              class="flex items-center gap-1.5 px-3 py-1 rounded border border-gray-300 hover:bg-gray-50 text-sm"
-              onClick={handleCopy}
-            >
-              <Copy size={14} /> Copy
-            </button>
-            <button
-              class="flex items-center gap-1.5 px-3 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 text-sm"
-              onClick={handleDownload}
-            >
-              <Download size={14} /> Download
-            </button>
+            <Button icon={<Copy />} onClick={handleCopy}>Copy</Button>
+            <Button intent="primary" icon={<Download />} onClick={handleDownload}>Download</Button>
           </div>
         </div>
 
         {/* Format selector */}
-        <div class="flex gap-1">
+        <div class="control-group" role="group" aria-label="Source format">
           {SOURCE_FORMATS.map(f => (
-            <button
-              key={f.id}
-              class={`px-3 py-1 rounded text-sm border ${format === f.id ? 'bg-blue-500 text-white border-blue-500' : 'border-gray-300 hover:bg-gray-50'}`}
-              onClick={() => setFormat(f.id)}
-            >
+            <Choice key={f.id} name={groupId} checked={format === f.id} onChange={() => setFormat(f.id)}>
               {f.label}
-            </button>
+            </Choice>
           ))}
         </div>
 

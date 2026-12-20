@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useState, useRef } from 'preact/hooks'
 import { signal } from '@preact/signals'
 import type { ArchiveWindow } from '../store'
@@ -116,6 +117,7 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
   }
 
   function handleKeyDown(e: KeyboardEvent) {
+    if ((e.target as HTMLElement).closest('button')) return
     if (e.key === 'Enter') {
       e.preventDefault()
       openEntries(sorted.filter(s => selected.has(s)))
@@ -143,10 +145,12 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
   function SortHeader({ label, col, right }: { label: string; col: SortKey; right?: boolean }) {
     return (
       <th
-        class={`${right ? 'text-right' : 'text-left'} py-1 px-1 font-medium cursor-pointer select-none hover:text-gray-600 sticky top-0 bg-white`}
-        onClick={() => handleSort(col)}
+        class={`${right ? 'text-right' : 'text-left'} py-1 px-1 font-medium sticky top-0 bg-white`}
+        aria-sort={sortKey === col ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
       >
-        {label}{sortKey === col ? arrow : ''}
+        <Button intent="quiet" onClick={() => handleSort(col)}>
+          {label}{sortKey === col ? arrow : ''}
+        </Button>
       </th>
     )
   }
@@ -157,7 +161,7 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
 
   return (
     <div class="h-full overflow-auto outline-none" tabIndex={0} onKeyDown={handleKeyDown}>
-      <table class="w-full text-xs">
+      <table data-surface="row" class="w-full text-xs">
         <thead>
           <tr class="text-gray-400 border-b border-gray-100">
             <SortHeader label="Name" col="name" />

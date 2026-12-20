@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { DialogOverlay } from '../components/DialogOverlay'
 
 interface Props {
@@ -15,12 +16,7 @@ export function ErrorDialog({ title, message, onClose }: Props) {
         </div>
         <p class="text-sm text-gray-700 whitespace-pre-line px-5 py-4">{message}</p>
         <div class="flex justify-end px-5 py-2 bg-gray-100 border-t border-gray-300 rounded-b-lg">
-          <button
-            class="px-4 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700"
-            onClick={onClose}
-          >
-            OK
-          </button>
+          <Button intent="primary" onClick={onClose}>OK</Button>
         </div>
       </div>
     </DialogOverlay>

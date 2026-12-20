@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import {
@@ -114,17 +115,19 @@ export function ContainerPane({ container }: { container: FontContainer }) {
   function SortHeader({ label, col }: { label: string; col: SortKey }) {
     return (
       <th
-        class="text-left py-1 font-medium cursor-pointer select-none hover:text-gray-600"
-        onClick={() => handleSort(col)}
+        class="text-left py-1 font-medium"
+        aria-sort={sortKey === col ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
       >
-        {label}{sortKey === col ? arrow : ''}
+        <Button intent="quiet" onClick={() => handleSort(col)}>
+          {label}{sortKey === col ? arrow : ''}
+        </Button>
       </th>
     )
   }
 
   return (
     <div class="p-3 text-sm">
-      <table class="w-full text-xs">
+      <table data-surface="row" class="w-full text-xs">
         <thead>
           <tr class="text-gray-400 border-b border-gray-100">
             {hasName && <SortHeader label="Name" col="name" />}
@@ -153,12 +156,7 @@ export function ContainerPane({ container }: { container: FontContainer }) {
               <td class="py-1.5">{cf.numChars}</td>
               <td class="py-1.5"><FontPreview cf={cf} /></td>
               <td class="py-1.5 text-right">
-                <button
-                  class="px-2 py-0.5 bg-gray-100 hover:bg-blue-100 rounded border border-gray-200 text-gray-700"
-                  onClick={() => openContainerFont(cf)}
-                >
-                  Open
-                </button>
+                <Button onClick={() => openContainerFont(cf)}>Open</Button>
               </td>
             </tr>
           ))}
@@ -183,13 +181,12 @@ export function ContainerStatusBar({ container }: { container: FontContainer }) 
       <span>
         {container.format} {'\u00B7'} {container.fonts.length} font{container.fonts.length !== 1 ? 's' : ''}
       </span>
-      <button
-        class="text-xs text-gray-500 hover:text-blue-600 cursor-pointer"
+      <Button intent="link"
         onClick={() => setPropsOpen(true)}
         title="Container properties"
       >
         {propCount} properties
-      </button>
+      </Button>
       {propsOpen && createPortal(
         <ContainerPropertiesDialog
           container={container}

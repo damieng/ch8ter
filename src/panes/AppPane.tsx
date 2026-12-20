@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
-import { FilePlus, FolderOpen, MoreVertical } from "lucide-preact"
+import { FilePlus, FolderOpen, Monitor, CircleHelp } from "lucide-preact"
 import { theme, toggleTheme } from "../theme"
 import {
   openFont,
@@ -29,7 +29,7 @@ import { parseOpenHash, summarizeLinkOffer, type OpenHashRequest, type LinkOffer
 import { OpenLinkDialog } from "../dialogs/OpenLinkDialog"
 import { parseBmFont, buildFontFromPage, isBmFontText } from "../fileFormats/bmFontParser"
 import { imageToData } from "../fileFormats/pngImport"
-import { IconBtn } from "../components/IconBtn"
+import { Button, Choice, MenuItem } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
 import { PngImportDialog } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
@@ -40,8 +40,6 @@ import { Dropdown } from "../components/Dropdown"
 import { SubMenu } from "../components/SubMenu"
 import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
-
-const ICON = 18
 
 const APP_VERSION = __APP_VERSION__
 
@@ -120,32 +118,28 @@ export function AppTitle() {
     <span class="flex items-center w-full gap-1">
       <span class="font-black tracking-tight">Ch8ter</span>
       <span class="flex-1" />
-      <button
-        class="font-normal text-xs text-gray-400 hover:text-blue-500"
+      <Button intent="quiet" expanded={showChangelog.value} controls="app-changelog"
         onMouseDown={notePress}
         onClick={(e) => {
           e.stopPropagation()
           // Dragging the window by this label isn't a click on it
-          if (wasDragged(e)) return
+          if (e.detail && wasDragged(e)) return
           showChangelog.value = !showChangelog.value
         }}
         title="Show changelog"
       >
         v{APP_VERSION}
-      </button>
+      </Button>
       <span class="flex-1" />
-      <button
-        class="font-bold text-xs text-gray-400 hover:text-blue-500 w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center"
+      <Button intent="quiet" expanded={showHotkeys.value} controls="app-help" icon={<CircleHelp />}
         onMouseDown={notePress}
         onClick={(e) => {
           e.stopPropagation()
-          if (wasDragged(e)) return
+          if (e.detail && wasDragged(e)) return
           showHotkeys.value = !showHotkeys.value
         }}
-        title="Keyboard shortcuts"
-      >
-        ?
-      </button>
+        label="Keyboard shortcuts"
+      />
     </span>
   )
 }
@@ -178,7 +172,6 @@ export function AppPane() {
     title: string
     message: string
     confirmLabel: string
-    confirmClass?: string
     alternative?: { label: string; onSelect: () => void }
     onConfirm: () => void
   } | null>(null)
@@ -558,7 +551,6 @@ export function AppPane() {
       title: 'Close all fonts?',
       message: 'This will close all open fonts, including any unsaved changes.',
       confirmLabel: 'Close all fonts',
-      confirmClass: 'px-4 py-1.5 rounded bg-red-600 text-white text-sm hover:bg-red-700',
       alternative: isMixed ? {
         label: 'Close unmodified fonts',
         onSelect: () => {
@@ -579,7 +571,6 @@ export function AppPane() {
       title: 'Reset local storage?',
       message: 'This will remove all saved fonts, layout, and container data from this browser. This cannot be undone.',
       confirmLabel: 'Reset local storage',
-      confirmClass: 'px-4 py-1.5 rounded bg-red-600 text-white text-sm hover:bg-red-700',
       onConfirm: () => {
         localStorage.clear()
         removeAllFonts()
@@ -642,22 +633,13 @@ export function AppPane() {
   }
 
   function menuItem(label: string, fn: () => void, close: () => void) {
-    return (
-      <button
-        class="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-blue-50 rounded"
-        onClick={() => { fn(); close() }}
-      >
-        {label}
-      </button>
-    )
+    return <MenuItem onSelect={() => { fn(); close() }}>{label}</MenuItem>
   }
 
   return (
     <div>
-      <div class="flex items-center gap-3 px-3 py-2">
-        <IconBtn onClick={() => setShowNewDialog(true)} title="New font">
-          <FilePlus size={ICON} />
-        </IconBtn>
+      <div data-surface="workspace" class="control-group px-3 py-2">
+        <Button onClick={() => setShowNewDialog(true)} label="New font" icon={<FilePlus />} />
         {showNewDialog && (
           <NewFontDialog onClose={() => setShowNewDialog(false)} />
         )}
@@ -692,15 +674,12 @@ export function AppPane() {
             title={confirmAction.title}
             message={confirmAction.message}
             confirmLabel={confirmAction.confirmLabel}
-            confirmClass={confirmAction.confirmClass}
             alternative={confirmAction.alternative}
             onConfirm={confirmAction.onConfirm}
             onCancel={() => setConfirmAction(null)}
           />
         )}
-        <IconBtn onClick={handleOpen} title="Open font file">
-          <FolderOpen size={ICON} />
-        </IconBtn>
+        <Button onClick={handleOpen} label="Open font file" icon={<FolderOpen />} />
         <input
           ref={workspaceInputRef}
           type="file"
@@ -708,18 +687,12 @@ export function AppPane() {
           class="hidden"
           onChange={handleImportWorkspaceInput}
         />
-        <Dropdown
-          title="More"
-          button={<MoreVertical size={ICON} />}
-          buttonClass="p-1.5 bg-white hover:bg-blue-50 rounded border border-gray-300 flex items-center justify-center"
-          popupClass="w-48"
-          align="left"
-        >
+        <Dropdown label="Workspace" icon={<Monitor />} iconOnly>
           {(close) => (
             <>
               {menuItem('Export Workspace…', handleExportWorkspace, close)}
               {menuItem('Import Workspace…', () => workspaceInputRef.current?.click(), close)}
-              <div class="border-t border-gray-200 my-1" />
+              <div class="control-separator" />
               {menuItem(theme.value === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', toggleTheme, close)}
               <SubMenu label="Arrange Windows">
                 {menuItem('Cascade', () => arrangeWindows('cascade'), close)}
@@ -728,7 +701,7 @@ export function AppPane() {
                 {menuItem('Tile Vertically', () => arrangeWindows('tile-vertical'), close)}
               </SubMenu>
               <BackgroundMenu close={close} />
-              <div class="border-t border-gray-200 my-1" />
+              <div class="control-separator" />
               {menuItem('Close All Fonts', handleCloseAllFonts, close)}
               {menuItem('Reset Local Storage', handleResetLocalStorage, close)}
             </>
@@ -747,7 +720,7 @@ export function AppPane() {
         </div>
       </div>
       {showChangelog.value && (
-        <div class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2 max-h-48 overflow-y-auto">
+        <div id="app-changelog" class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2 max-h-48 overflow-y-auto">
           {CHANGELOG.map((release) => (
             <div key={release.version} class="mb-2 last:mb-0">
               <div class="text-xs font-bold text-gray-600">
@@ -763,16 +736,14 @@ export function AppPane() {
         </div>
       )}
       {showHotkeys.value && (
-        <div class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2">
+        <div id="app-help" data-surface="row" class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2">
           <div class="flex gap-1 mb-2">
             {(['shortcuts', 'formats', 'codepages'] as const).map(tab => (
-              <button
-                key={tab}
-                class={`px-2 py-0.5 text-xs rounded ${helpTab.value === tab ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                onClick={() => { helpTab.value = tab }}
+              <Choice key={tab} name="help-section" checked={helpTab.value === tab}
+                onChange={() => { helpTab.value = tab }}
               >
                 {tab[0].toUpperCase() + tab.slice(1)}
-              </button>
+              </Choice>
             ))}
           </div>
           {helpTab.value === 'shortcuts' && (

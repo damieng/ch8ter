@@ -1,8 +1,6 @@
-import { ChevronDown, Filter } from 'lucide-preact'
+import { Filter } from 'lucide-preact'
 import { type FontInstance } from '../store'
 import { Dropdown } from './Dropdown'
-
-const ICON = 16
 
 /** Choose which glyph slots the grid hides: blank ones and/or those outside the codepage range. */
 export function FilterDropdown({ font, visibleCount }: { font: FontInstance; visibleCount: number }) {
@@ -12,7 +10,7 @@ export function FilterDropdown({ font, visibleCount }: { font: FontInstance; vis
 
   function check(label: string, checked: boolean, set: (v: boolean) => void) {
     return (
-      <label class="flex items-center gap-2 w-full px-3 py-1.5 cursor-pointer hover:bg-blue-50 rounded whitespace-nowrap">
+      <label class="control control-check">
         <input
           type="checkbox"
           checked={checked}
@@ -25,10 +23,8 @@ export function FilterDropdown({ font, visibleCount }: { font: FontInstance; vis
 
   return (
     <Dropdown
-      button={<><Filter size={ICON} />{active ? `${visibleCount} shown` : 'Filter'}<ChevronDown size={14} /></>}
-      buttonClass={`px-2 py-1 rounded border font-medium flex items-center gap-1 ${active ? 'bg-blue-100 border-blue-400 text-blue-700' : 'bg-white hover:bg-blue-50 border-gray-300'}`}
+      icon={<Filter />} label={active ? `${visibleCount} shown` : 'Filter'} applied={active}
       title="Choose which glyphs are shown"
-      popupClass="w-auto"
     >
       {() => (
         <>

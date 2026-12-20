@@ -2,6 +2,7 @@
 
 import { render, Component, type ComponentChildren } from 'preact'
 import './index.css'
+import './controls.css'
 import { App } from './app.tsx'
 
 class ErrorBoundary extends Component<{ children: ComponentChildren }, { error: Error | null }> {

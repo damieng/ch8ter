@@ -1,0 +1,193 @@
+/* Theme values live above body portals. A surface can override geometry or
+   paint independently, without changing the job of a control. */
+:root {
+  --toolbar-size: 32px;
+  --toolbar-icon: 16px;
+  --toolbar-label: 14px;
+  --control-radius: 4px;
+  --control-indicator: 14px;
+  --control-gap: 4px;
+  --control-pad: 8px;
+  --control-face: #fff;
+  --control-ink: #1e293b;
+  --control-muted: #475569;
+  --control-edge: #cbd5e1;
+  --control-hover: #eff6ff;
+  --control-down: #bfdbfe;
+  --control-selected: #2563eb;
+  --control-on-selected: #fff;
+  --control-focus: #2563eb;
+  --control-primary: #2563eb;
+  --control-primary-hover: #1d4ed8;
+  --control-danger: #dc2626;
+  --control-danger-hover: #b91c1c;
+  --control-on-fill: #fff;
+  --control-disabled: .55;
+  --popup-face: var(--control-face);
+  --popup-edge: var(--control-edge);
+}
+
+html.dark {
+  --control-face: #1e293b;
+  --control-ink: #e2e8f0;
+  --control-muted: #b6c5d8;
+  --control-edge: #526180;
+  --control-hover: #253b5b;
+  --control-down: #294e7b;
+  --control-selected: #8bbcff;
+  --control-on-selected: #0e2243;
+  --control-focus: #93c5fd;
+}
+
+[data-surface] {
+  --size: var(--toolbar-size);
+  --icon: var(--toolbar-icon);
+  --label: var(--toolbar-label);
+  --face: var(--toolbar-face, var(--control-face));
+  --edge: var(--toolbar-edge, var(--control-edge));
+  --ink: var(--control-ink);
+}
+
+[data-surface="workspace"] { --size: var(--workspace-size, var(--toolbar-size)); }
+[data-surface="font"] { --size: var(--font-toolbar-size, var(--toolbar-size)); }
+[data-surface="preview"] { --size: var(--preview-size, var(--toolbar-size)); }
+[data-surface="glyph-tools"] {
+  --size: var(--tool-size, var(--glyph-size, var(--toolbar-size)));
+  --edge: var(--tool-edge, var(--toolbar-edge, var(--control-edge)));
+  --face: var(--tool-face, var(--toolbar-face, var(--control-face)));
+}
+[data-surface="glyph-transforms"] {
+  --size: var(--transform-size, var(--glyph-size, var(--toolbar-size)));
+  --edge: var(--transform-edge, var(--toolbar-edge, var(--control-edge)));
+  --face: var(--transform-face, var(--toolbar-face, var(--control-face)));
+}
+[data-surface="dialog"], [data-surface="row"] {
+  --size: var(--dialog-size, 32px);
+  --edge: var(--control-edge);
+  --face: var(--control-face);
+}
+[data-surface="row"], [data-surface="status"], [data-surface="title"] {
+  --size: var(--compact-size, 24px);
+  --icon: 14px;
+  --label: 12px;
+}
+[data-surface="title"], [data-surface="status"], [data-surface="popup"] {
+  --edge: transparent;
+  --face: transparent;
+}
+[data-surface="popup"] { --size: var(--popup-size, 28px); }
+
+.control-group {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: var(--control-gap);
+  min-height: var(--size);
+  min-width: var(--size);
+  box-sizing: border-box;
+  padding: 2px var(--control-pad);
+  border: 1px solid var(--edge);
+  border-radius: var(--control-radius);
+  background-color: var(--face);
+  color: var(--ink);
+  font-size: var(--label);
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.control[data-square] { width: var(--size); padding-inline: 0; }
+.control-icon { display: inline-flex; align-items: center; }
+.control-icon > svg, .choice > svg { width: var(--icon); height: var(--icon); }
+.control-indicator { width: var(--control-indicator); height: var(--control-indicator); flex: none; pointer-events: none; }
+.control[data-intent="quiet"], .control[data-intent="link"] {
+  --edge: transparent;
+  --face: transparent;
+  --ink: var(--control-muted);
+  padding-inline: 2px;
+}
+.control[data-intent="link"] { text-decoration: underline; text-underline-offset: 2px; }
+.control[data-intent="primary"], .control[data-intent="danger"] {
+  --edge: transparent;
+  --ink: var(--control-on-fill);
+  --face: var(--control-primary);
+  --hover: var(--control-primary-hover);
+}
+.control[data-intent="danger"] { --face: var(--control-danger); --hover: var(--control-danger-hover); }
+
+.control:not(:disabled):hover, .control[aria-expanded="true"] {
+  background-color: var(--hover, var(--control-hover));
+}
+.control:is([aria-pressed="true"], [data-applied]), .choice:has(:checked) {
+  --face: var(--control-selected);
+  --edge: var(--control-selected);
+  --ink: var(--control-on-selected);
+  --hover: var(--control-selected);
+}
+.control[aria-expanded="true"] { outline: 1px solid var(--control-focus); outline-offset: -1px; }
+.control:not(:disabled):active { background-color: var(--hover, var(--control-down)); box-shadow: inset 0 0 0 1px currentColor; }
+.control:disabled { cursor: default; opacity: var(--control-disabled); }
+.control:focus-visible, .choice:has(:focus-visible), .content-action:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 1px;
+}
+.choice { position: relative; }
+.choice > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+
+.control-field { display: inline-flex; position: relative; min-width: 0; max-width: 100%; align-items: center; }
+.control-field[data-grow] { flex: 1; }
+.control-field select {
+  appearance: none;
+  padding-inline-end: calc(var(--control-indicator) + 12px);
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.control-field .control-indicator { position: absolute; right: 7px; color: var(--control-muted); }
+
+.control-popup {
+  background: var(--popup-face);
+  color: var(--control-ink);
+  border: 1px solid var(--popup-edge);
+  border-radius: var(--control-radius);
+  padding-block: 4px;
+  box-shadow: 0 8px 18px rgb(0 0 0 / .18);
+  max-width: calc(100vw - 16px);
+}
+.control[data-intent="menu"], .control-check {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  padding-inline: 12px;
+  gap: 8px;
+  font-weight: 400;
+  white-space: normal;
+}
+.control[data-intent="menu"] .control-indicator, .control-shortcut { margin-left: auto; }
+.control-shortcut { font-size: 12px; color: var(--control-muted); padding-left: 12px; }
+.control-separator { border-top: 1px solid var(--popup-edge); margin-block: 4px; }
+.content-action { cursor: pointer; border-radius: var(--control-radius); }
+.diff-tile { border: 1px solid var(--control-edge); background: var(--control-face); }
+.diff-tile:hover { border-color: var(--control-focus); }
+.history-item { color: var(--control-ink); }
+.history-future { color: var(--control-muted); }
+.history-item:hover { background: var(--control-hover); }
+.control-swatch { width: var(--size); height: var(--size); border: 1px solid var(--control-edge); border-radius: var(--control-radius); }
+.control-swatch[aria-pressed="true"] { outline: 2px solid var(--control-focus); outline-offset: 0; }
+
+@media (pointer: coarse) {
+  .control, .control-swatch { min-height: 44px; min-width: 44px; }
+}
+@media (forced-colors: active) {
+  .control-field select { appearance: auto; }
+  .control-field .control-indicator { display: none; }
+  .choice:has(:checked), .control[aria-pressed="true"] { border: 2px solid Highlight; }
+}

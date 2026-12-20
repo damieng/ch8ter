@@ -1,3 +1,4 @@
+import { Button, Select } from '../components/Controls'
 import { useState } from 'preact/hooks'
 import { type Charset, openFont } from '../store'
 import { bpr } from '../bitUtils'
@@ -96,31 +97,20 @@ export function NewFontDialog({ onClose }: Props) {
           </div>
           <div class="flex items-center gap-3">
             <label class="text-sm w-20 text-right">Codepage</label>
-            <select
+            <Select label="Codepage" grow
               value={codepage}
               onChange={(e) => setCodepage((e.target as HTMLSelectElement).value as Charset)}
-              class="border border-gray-300 rounded px-2 py-1 text-sm flex-1"
             >
               {CODEPAGES.map(cp => (
                 <option key={cp.value} value={cp.value}>{cp.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
 
         <div class="flex justify-end gap-2">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-50"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600"
-            onClick={handleCreate}
-          >
-            Create
-          </button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" onClick={handleCreate}>Create</Button>
         </div>
         </div>
       </div>

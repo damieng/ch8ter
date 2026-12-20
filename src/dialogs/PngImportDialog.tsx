@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'preact/hooks'
 import { autoDetect, calcGridSize, extractGlyphs, imageToData, type PngImportSettings } from '../fileFormats/pngImport'
 import { cellAt, cellTarget } from '../fileFormats/pngCellInfo'
@@ -304,15 +305,11 @@ export function PngImportDialog({ file, onClose }: Props) {
           <span class="text-xs text-gray-500">{grid.cols}&times;{grid.rows}</span>
           {detected && <span class="text-xs text-green-700">Auto-detected</span>}
           <div class="ml-auto" />
-          <button
-            class="px-3 py-1 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 text-sm"
-            onClick={onClose}
-          >Cancel</button>
-          <button
-            class="px-3 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 text-sm"
-            onClick={handleImport}
+          <Button onClick={onClose}
+          >Cancel</Button>
+          <Button intent="primary" onClick={handleImport}
             disabled={!imgData || grid.total === 0}
-          >Import {grid.total > 0 ? `${grid.total} glyphs` : ''}</button>
+          >Import {grid.total > 0 ? `${grid.total} glyphs` : ''}</Button>
         </div>
         </div>
       </div>
