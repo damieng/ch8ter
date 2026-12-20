@@ -1,3 +1,5 @@
+import { NumberField, TextField, submitFields } from '../components/Fields'
+import { Button, ControlGroup } from '../components/Controls'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'preact/hooks'
 import { autoDetect, calcGridSize, extractGlyphs, imageToData, type PngImportSettings } from '../fileFormats/pngImport'
 import { cellAt, cellTarget } from '../fileFormats/pngCellInfo'
@@ -5,8 +7,7 @@ import { openFont } from '../store'
 import { ZoomControl } from '../components/ZoomControl'
 import { SizeField } from '../components/SizeField'
 import { DialogOverlay } from '../components/DialogOverlay'
-import { DialogHeader } from '../components/DialogHeader'
-import { NumField } from '../components/NumField'
+import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { CharsetSelect } from '../components/CharsetSelect'
 import { type Charset } from '../store'
 
@@ -235,9 +236,9 @@ export function PngImportDialog({ file, onClose }: Props) {
 
   return (
     <DialogOverlay onClose={onClose} label="Import PNG">
-      <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
+      <form noValidate onSubmit={submitFields(handleImport)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
         <DialogHeader title="Import PNG" />
-        <div class="px-4 pb-4 flex flex-col gap-2 flex-1 min-h-0">
+        <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500">{file.name}{img ? ` (${img.naturalWidth}\u00d7${img.naturalHeight})` : ''}</span>
           <div class="ml-auto">
@@ -246,31 +247,17 @@ export function PngImportDialog({ file, onClose }: Props) {
         </div>
 
         {/* Settings bar */}
-        <div class="flex items-center gap-3 flex-wrap text-xs">
-          <NumField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
+        <ControlGroup surface="row" layout="settings" label="PNG import settings">
+          <NumberField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
           <SizeField label="Glyph" w={settings.glyphWidth} h={settings.glyphHeight} onW={v => update({ glyphWidth: v })} onH={v => update({ glyphHeight: v })} min={1} max={64} />
           <CharsetSelect value={codepage} onChange={setCodepage} />
           <SizeField label="Gap" w={settings.gapX} h={settings.gapY} onW={v => update({ gapX: v })} onH={v => update({ gapY: v })} />
           <SizeField label="Border" w={settings.borderX} h={settings.borderY} onW={v => update({ borderX: v })} onH={v => update({ borderY: v })} />
-        </div>
-        <div class="flex items-center gap-2 text-xs flex-wrap">
-          <label class="flex items-center gap-1.5">
-            <span class="text-gray-600">Map to text</span>
-            <input
-              class="px-2 py-1 border border-gray-300 rounded font-mono text-xs w-56"
-              value={mappingText}
-              placeholder="e.g. ABCdef123 (cells in reading order)"
-              onInput={(e) => setMappingText((e.target as HTMLInputElement).value)}
-            />
-          </label>
-          {mappingText.trim() ? (
-            <span class="text-gray-500">
-              {[...mappingText.trim()].length} char{[...mappingText.trim()].length === 1 ? '' : 's'} for the first cells; extra cells ignored; overrides codepage
-            </span>
-          ) : (
-            <span class="text-gray-400">Optional: type the characters shown in the grid, in reading order, to map cells to them</span>
-          )}
-        </div>
+        </ControlGroup>
+        <TextField technical label="Map to text" value={mappingText} onChange={setMappingText}
+          placeholder="e.g. ABCdef123" hint={mappingText.trim()
+            ? `${[...mappingText.trim()].length} characters in reading order. Extra cells are ignored. This overrides the codepage.`
+            : 'Optional. Type the characters shown in the grid in reading order.'} />
 
         {/* Canvas preview */}
         <div
@@ -299,23 +286,17 @@ export function PngImportDialog({ file, onClose }: Props) {
             </div>
           )}
         </div>
-
-        <div class="flex items-center gap-2">
+        </div>
+        <DialogActions>
           <span class="text-xs text-gray-500">{grid.cols}&times;{grid.rows}</span>
           {detected && <span class="text-xs text-green-700">Auto-detected</span>}
           <div class="ml-auto" />
-          <button
-            class="px-3 py-1 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 text-sm"
-            onClick={onClose}
-          >Cancel</button>
-          <button
-            class="px-3 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 text-sm"
-            onClick={handleImport}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" type="submit"
             disabled={!imgData || grid.total === 0}
-          >Import {grid.total > 0 ? `${grid.total} glyphs` : ''}</button>
-        </div>
-        </div>
-      </div>
+          >Import {grid.total > 0 ? `${grid.total} glyphs` : ''}</Button>
+        </DialogActions>
+      </form>
     </DialogOverlay>
   )
 }

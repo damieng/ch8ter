@@ -1,20 +1,10 @@
 import { useState } from 'preact/hooks'
-import {
-  FlipHorizontal, FlipVertical, Contrast, RotateCw, RotateCcw,
-  ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
-  Save, TypeOutline, ChevronDown
-} from 'lucide-preact'
-import { CenterHIcon } from './CenterHIcon'
-import { IconBtn } from './IconBtn'
+import { Save, TypeOutline } from 'lucide-preact'
+import { MenuItem, MenuSeparator } from './Controls'
 import {
   type FontInstance,
   saveFont, fontToConversionData
 } from '../store'
-import {
-  flipXBytes, flipYBytes, invertBytes, rotateCWBytes, rotateCCWBytes,
-  shiftUp, shiftDown, shiftLeft, shiftRight, centerHorizontalBytes,
-} from '../glyphTransforms'
-import { execTransformGlyph } from '../undoHistory'
 import { exportTtf } from '../fileFormats/ttfExport'
 import { exportVarTtf } from '../fileFormats/ttfVarExport'
 import { ttfToWoff } from '../fileFormats/woffExport'
@@ -25,8 +15,6 @@ import { Dropdown } from './Dropdown'
 import { baseName } from '../fontLoad'
 import { saveFontFile, TEXT_FORMATS } from '../fontSave'
 import { packBmFontAtlas, renderAtlasRgba, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
-
-const ICON = 18
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -57,19 +45,12 @@ export function SaveBar({ font }: { font: FontInstance }) {
   }
 
   const btn = (label: string, formatKey: string, fileExt: string, close: () => void) => (
-    <button class="flex items-center w-full px-3 py-1.5 text-left hover:bg-blue-50 text-sm" onClick={() => { saveAs(formatKey, fileExt); close() }}>
-      {label}
-    </button>
+    <MenuItem onSelect={() => { saveAs(formatKey, fileExt); close() }}>{label}</MenuItem>
   )
 
   return (
     <>
-      <Dropdown
-        button={<><Save size={ICON} /><ChevronDown size={12} /></>}
-        buttonClass="p-1.5 hover:bg-blue-50 rounded flex items-center gap-0.5"
-        title="Save"
-        popupClass="w-auto whitespace-nowrap"
-      >
+      <Dropdown icon={<Save />} label="Save" iconOnly>
         {(close) => (
           <>
             {is8x8 && btn('Save as .ch8', 'ch8', '.ch8', close)}
@@ -157,17 +138,12 @@ export function ExportBar({ font }: { font: FontInstance }) {
   }
 
   const btn = (label: string, fn: () => void, close: () => void) => (
-    <button class="flex items-center w-full px-3 py-1.5 text-left hover:bg-blue-50 text-sm" onClick={() => { fn(); close() }}>
-      {label}
-    </button>
+    <MenuItem onSelect={() => { fn(); close() }}>{label}</MenuItem>
   )
 
   return (
     <Dropdown
-      button={<><TypeOutline size={ICON} /><ChevronDown size={12} /></>}
-      buttonClass="p-1.5 hover:bg-blue-50 rounded flex items-center gap-0.5"
-      title="Export"
-      popupClass="w-auto whitespace-nowrap"
+      icon={<TypeOutline />} label="Export" iconOnly
       extra={<>
         {pngOpen && <PngExportDialog font={font} onClose={() => setPngOpen(false)} />}
         {sourceOpen && <SourceExportDialog font={font} onClose={() => setSourceOpen(false)} />}
@@ -180,31 +156,12 @@ export function ExportBar({ font }: { font: FontInstance }) {
           {btn('Export as .woff', exportWoff, close)}
           {btn('Export as .ttf (variable)', exportVarTtfFile, close)}
           {btn('Export as .woff (variable)', exportVarWoff, close)}
-          <div class="border-t border-gray-200 my-1" />
+          <MenuSeparator />
           {btn('Export PNG...', () => setPngOpen(true), close)}
           {btn('Export Source...', () => setSourceOpen(true), close)}
           {btn('Export BMFont (.fnt + .png)', () => { void exportBmFont() }, close)}
         </>
       )}
     </Dropdown>
-  )
-}
-
-export function Toolbar({ font, glyph }: { font: FontInstance; glyph?: number }) {
-  // Pinned editors operate on their own glyph; the tracker follows the selection
-  const g = () => glyph ?? font.lastClickedGlyph.value
-  return (
-    <div class="flex flex-wrap gap-1">
-      <IconBtn onClick={() => execTransformGlyph(font, g(), flipXBytes, 'Flip X')} title="Flip X"><FlipHorizontal size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), flipYBytes, 'Flip Y')} title="Flip Y"><FlipVertical size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), invertBytes, 'Invert')} title="Invert"><Contrast size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), rotateCWBytes, 'Rotate CW')} title="Rotate CW"><RotateCw size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), rotateCCWBytes, 'Rotate CCW')} title="Rotate CCW"><RotateCcw size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), shiftUp, 'Shift Up')} title="Shift up"><ArrowUp size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), shiftDown, 'Shift Down')} title="Shift down"><ArrowDown size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), shiftLeft, 'Shift Left')} title="Shift left"><ArrowLeft size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), shiftRight, 'Shift Right')} title="Shift right"><ArrowRight size={ICON} /></IconBtn>
-      <IconBtn onClick={() => execTransformGlyph(font, g(), centerHorizontalBytes, 'Center H')} title="Center horizontal"><CenterHIcon size={ICON} /></IconBtn>
-    </div>
   )
 }

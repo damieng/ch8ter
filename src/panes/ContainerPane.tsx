@@ -1,3 +1,5 @@
+import { Button } from '../components/Controls'
+import { DataRow, SortHeader, useTableSort } from '../components/TableControls'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import {
@@ -32,12 +34,7 @@ function FontPreview({ cf }: { cf: ContainerFont }) {
   return <canvas ref={canvasRef} style={{ imageRendering: 'pixelated' }} />
 }
 
-export function ContainerPaneTitle({ container }: { container: FontContainer }) {
-  return <span>Container — {container.fileName}</span>
-}
-
 type SortKey = 'name' | 'weight' | 'codepage' | 'size' | 'device' | 'chars'
-type SortDir = 'asc' | 'desc'
 
 function fontName(cf: ContainerFont): string {
   return cf.meta?.family || cf.meta?.fontName || ''
@@ -59,21 +56,11 @@ function compareFonts(a: ContainerFont, b: ContainerFont, key: SortKey): number 
 }
 
 export function ContainerPane({ container }: { container: FontContainer }) {
-  const [sortKey, setSortKey] = useState<SortKey>('codepage')
-  const [sortDir, setSortDir] = useState<SortDir>('asc')
-
-  function handleSort(key: SortKey) {
-    if (sortKey === key) {
-      setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    } else {
-      setSortKey(key)
-      setSortDir('asc')
-    }
-  }
+  const sort = useTableSort<SortKey>('codepage')
 
   const sorted = [...container.fonts].sort((a, b) => {
-    const cmp = compareFonts(a, b, sortKey)
-    return sortDir === 'asc' ? cmp : -cmp
+    const cmp = compareFonts(a, b, sort.key)
+    return sort.ascending ? cmp : -cmp
   })
 
   function openContainerFont(cf: ContainerFont) {
@@ -109,37 +96,25 @@ export function ContainerPane({ container }: { container: FontContainer }) {
   const hasWeight = container.fonts.some(f => fontWeight(f) !== '')
   const hasCodepage = container.fonts.some(f => f.codepage > 0)
   const hasDevice = container.fonts.some(f => f.deviceType === 2 || (f.deviceName && f.deviceName !== 'Unknown'))
-  const arrow = sortDir === 'asc' ? ' \u25B4' : ' \u25BE'
-
-  function SortHeader({ label, col }: { label: string; col: SortKey }) {
-    return (
-      <th
-        class="text-left py-1 font-medium cursor-pointer select-none hover:text-gray-600"
-        onClick={() => handleSort(col)}
-      >
-        {label}{sortKey === col ? arrow : ''}
-      </th>
-    )
-  }
 
   return (
     <div class="p-3 text-sm">
-      <table class="w-full text-xs">
+      <table data-surface="row" class="w-full text-xs">
         <thead>
           <tr class="text-gray-400 border-b border-gray-100">
-            {hasName && <SortHeader label="Name" col="name" />}
-            {hasCodepage && <SortHeader label="CP" col="codepage" />}
-            <SortHeader label="Size" col="size" />
-            {hasWeight && <SortHeader label="Weight" col="weight" />}
-            {hasDevice && <SortHeader label="Device" col="device" />}
-            <SortHeader label="Chars" col="chars" />
+            {hasName && <SortHeader sort={sort} label="Name" col="name" />}
+            {hasCodepage && <SortHeader sort={sort} label="CP" col="codepage" />}
+            <SortHeader sort={sort} label="Size" col="size" />
+            {hasWeight && <SortHeader sort={sort} label="Weight" col="weight" />}
+            {hasDevice && <SortHeader sort={sort} label="Device" col="device" />}
+            <SortHeader sort={sort} label="Chars" col="chars" />
             <th class="py-1 font-medium">Preview</th>
             <th class="text-right py-1 font-medium" />
           </tr>
         </thead>
         <tbody>
           {sorted.map((cf, i) => (
-            <tr key={i} class="hover:bg-blue-50 border-b border-gray-50">
+            <DataRow key={i}>
               {hasName && <td class="py-1.5">{fontName(cf)}</td>}
               {hasCodepage && <td class="py-1.5">{cf.codepage}</td>}
               <td class="py-1.5 font-mono">{cf.width}x{cf.height}</td>
@@ -153,14 +128,9 @@ export function ContainerPane({ container }: { container: FontContainer }) {
               <td class="py-1.5">{cf.numChars}</td>
               <td class="py-1.5"><FontPreview cf={cf} /></td>
               <td class="py-1.5 text-right">
-                <button
-                  class="px-2 py-0.5 bg-gray-100 hover:bg-blue-100 rounded border border-gray-200 text-gray-700"
-                  onClick={() => openContainerFont(cf)}
-                >
-                  Open
-                </button>
+                <Button onClick={() => openContainerFont(cf)}>Open</Button>
               </td>
-            </tr>
+            </DataRow>
           ))}
         </tbody>
       </table>
@@ -183,13 +153,12 @@ export function ContainerStatusBar({ container }: { container: FontContainer }) 
       <span>
         {container.format} {'\u00B7'} {container.fonts.length} font{container.fonts.length !== 1 ? 's' : ''}
       </span>
-      <button
-        class="text-xs text-gray-500 hover:text-blue-600 cursor-pointer"
+      <Button intent="link"
         onClick={() => setPropsOpen(true)}
         title="Container properties"
       >
         {propCount} properties
-      </button>
+      </Button>
       {propsOpen && createPortal(
         <ContainerPropertiesDialog
           container={container}

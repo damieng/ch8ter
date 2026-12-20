@@ -1,12 +1,14 @@
-import { type ComponentChildren } from 'preact'
+import { NumberField, RangeField, submitFields } from '../components/Fields'
+import { Button, ControlGroup, ControlDivider } from '../components/Controls'
+import { Contrast, ChartNoAxesColumn } from 'lucide-preact'
+import { Dropdown } from '../components/Dropdown'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { openFont } from '../store'
 import { CHARSETS } from '../charsets'
-import { NumField } from '../components/NumField'
 import { CharsetSelect } from '../components/CharsetSelect'
 import { ZoomControl } from '../components/ZoomControl'
 import { DialogOverlay } from '../components/DialogOverlay'
-import { DialogHeader } from '../components/DialogHeader'
+import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { type Charset } from '../store'
 
 interface Props {
@@ -182,8 +184,6 @@ export function RawImportDialog({ file, onClose }: Props) {
     startChar: 32,
   })
   const [zoom, setZoom] = useState(2)
-  const [showSkipSlider, setShowSkipSlider] = useState(false)
-  const skipSliderDragging = useRef(false)
   const [codepage, setCodepage] = useState<Charset>('iso8859_1')
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -212,7 +212,7 @@ export function RawImportDialog({ file, onClose }: Props) {
   const availableAfterSkip = result.totalGlyphs
   const activeStart = 0
   const activeEnd = activeCount
-  const maxSkip = raw ? raw.length - 1 : 0
+  const maxSkip = Math.max(0, (raw?.length ?? 0) - 1)
 
   // Draw preview
   useEffect(() => {
@@ -237,25 +237,11 @@ export function RawImportDialog({ file, onClose }: Props) {
     onClose()
   }
 
-  function ToggleBtn({ title, active, onChange, children }: { title: string; active: boolean; onChange: (v: boolean) => void; children: ComponentChildren }) {
-    return (
-      <button
-        type="button"
-        title={title}
-        class={`p-1 rounded border flex items-center justify-center ${active ? 'bg-blue-500 text-white border-blue-600' : 'bg-white text-gray-400 border-gray-300 hover:bg-gray-50'}`}
-        onClick={() => onChange(!active)}
-      >
-        {children}
-      </button>
-    )
-  }
-
-
   return (
     <DialogOverlay onClose={onClose} label="Import RAW Binary">
-      <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
+      <form noValidate onSubmit={submitFields(handleImport)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
         <DialogHeader title="Import RAW Binary" />
-        <div class="px-4 pb-4 flex flex-col gap-2 flex-1 min-h-0">
+        <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500">{file.name}{raw ? ` (${raw.length} bytes)` : ''}</span>
           <div class="ml-auto">
@@ -264,90 +250,45 @@ export function RawImportDialog({ file, onClose }: Props) {
         </div>
 
         {/* Settings */}
-        <div class="flex items-center gap-3 flex-wrap text-xs">
-          <div class="relative flex items-center gap-1">
-            <NumField label="Skip" value={settings.headerSkip} onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} min={0} max={maxSkip} />
-            <button
-              type="button"
-              title="Scrub skip offset"
-              class="p-0.5 rounded border border-gray-300 text-gray-400 hover:bg-gray-50 flex items-center justify-center"
-              onClick={() => setShowSkipSlider(v => !v)}
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-                <line x1="2" y1="12" x2="14" y2="12" />
-                <line x1="4" y1="8" x2="4" y2="12" />
-                <line x1="8" y1="4" x2="8" y2="12" />
-                <line x1="12" y1="6" x2="12" y2="12" />
-              </svg>
-            </button>
-            {showSkipSlider && (
-              <div
-                class="absolute top-full left-0 mt-1 z-50 bg-white border border-gray-300 rounded shadow-lg px-3 py-4"
-                style={{ width: 300 }}
-              >
-                <input
-                  type="range"
-                  class="w-full accent-blue-500"
-                  min={0}
-                  max={maxSkip}
-                  value={settings.headerSkip}
-                  onPointerDown={() => { skipSliderDragging.current = true }}
-                  onInput={e => {
-                    const v = parseInt((e.target as HTMLInputElement).value)
-                    if (!isNaN(v)) setSettings(s => ({ ...s, headerSkip: v }))
-                  }}
-                  onPointerUp={() => {
-                    if (skipSliderDragging.current) {
-                      skipSliderDragging.current = false
-                      setShowSkipSlider(false)
-                    }
-                  }}
-                />
-              </div>
-            )}
+        <ControlGroup surface="row" layout="settings" label="RAW import settings">
+          <div class="relative flex items-start gap-1">
+            <NumberField label="Skip" unit="bytes" value={settings.headerSkip} onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} min={0} max={maxSkip} />
+            <Dropdown label="Scrub skip offset" icon={<ChartNoAxesColumn />} iconOnly>
+              {close => (
+                <div class="px-3 py-2 w-72">
+                  <RangeField label="Skip offset" min={0} max={maxSkip} value={settings.headerSkip}
+                    formatted={`${settings.headerSkip} bytes`} onPointerUp={close}
+                    onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} />
+                </div>
+              )}
+            </Dropdown>
           </div>
           {settings.columnMajor
-            ? <NumField label="Width" value={settings.glyphWidth} onChange={v => setSettings(s => ({ ...s, glyphWidth: v }))} min={1} max={64} />
-            : <NumField label="Width" value={settings.bytesPerRow} onChange={v => setSettings(s => ({ ...s, bytesPerRow: v }))} min={1} max={8} />
+            ? <NumberField key="pixels" label="Width" unit="px" value={settings.glyphWidth} onChange={v => setSettings(s => ({ ...s, glyphWidth: v }))} min={1} max={64} />
+            : <NumberField key="bytes" label="Bytes/row" value={settings.bytesPerRow} onChange={v => setSettings(s => ({ ...s, bytesPerRow: v }))} min={1} max={8} />
           }
-          <NumField label="Height" value={settings.glyphHeight} onChange={v => setSettings(s => ({ ...s, glyphHeight: v }))} min={1} max={64} />
-          <NumField label="Start char" value={settings.startChar} onChange={v => setSettings(s => ({ ...s, startChar: v }))} min={0} max={255} />
-          <NumField label="Chars" value={settings.numChars} onChange={v => setSettings(s => ({ ...s, numChars: v }))} min={0} max={availableAfterSkip || 9999} />
-          <span class="w-px h-5 bg-gray-300" />
-          <div class="flex items-center gap-1">
-            <ToggleBtn title="Invert pixels" active={settings.invert} onChange={v => setSettings(s => ({ ...s, invert: v }))}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="8" cy="8" r="6" />
-                <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
-              </svg>
-            </ToggleBtn>
-            <button
-              type="button"
-              title={settings.lsbFirst ? "LSB first (click for MSB)" : "MSB first (click for LSB)"}
-              class="px-1 rounded border text-[10px] font-bold flex items-center justify-center bg-white border-gray-300 text-gray-500 hover:bg-gray-50"
-              style={{ height: 26 }}
+          <NumberField label="Height" unit="px" value={settings.glyphHeight} onChange={v => setSettings(s => ({ ...s, glyphHeight: v }))} min={1} max={64} />
+          <NumberField label="Start char" value={settings.startChar} onChange={v => setSettings(s => ({ ...s, startChar: v }))} min={0} max={255} />
+          <NumberField label="Chars" value={Math.min(settings.numChars, availableAfterSkip)} onChange={v => setSettings(s => ({ ...s, numChars: v }))} min={0} max={availableAfterSkip} />
+          <ControlDivider />
+          <ControlGroup label="Pixel and byte order">
+            <Button icon={<Contrast />} label="Invert pixels" pressed={settings.invert}
+              onClick={() => setSettings(s => ({ ...s, invert: !s.invert }))} />
+            <Button title={settings.lsbFirst ? "LSB first (click for MSB)" : "MSB first (click for LSB)"}
               onClick={() => setSettings(s => ({ ...s, lsbFirst: !s.lsbFirst }))}
-            >{settings.lsbFirst ? 'LSB' : 'MSB'}</button>
-            <button
-              type="button"
-              title={settings.columnMajor ? "Column-major / vertical (click for horizontal)" : "Row-major / horizontal (click for vertical)"}
-              class="px-1 rounded border text-[10px] font-bold flex items-center justify-center bg-white border-gray-300 text-gray-500 hover:bg-gray-50"
-              style={{ height: 26 }}
+            >{settings.lsbFirst ? 'LSB' : 'MSB'}</Button>
+            <Button title={settings.columnMajor ? "Column-major / vertical (click for horizontal)" : "Row-major / horizontal (click for vertical)"}
               onClick={() => setSettings(s => ({ ...s, columnMajor: !s.columnMajor }))}
-            >{settings.columnMajor ? 'VERT' : 'HORZ'}</button>
-            <button
-              type="button"
-              title={settings.columnMajor
+            >{settings.columnMajor ? 'VERT' : 'HORZ'}</Button>
+            <Button title={settings.columnMajor
                 ? (settings.bottomToTop ? "Right to left (click for left to right)" : "Left to right (click for right to left)")
                 : (settings.bottomToTop ? "Bottom to top (click for top to bottom)" : "Top to bottom (click for bottom to top)")}
-              class="px-1 rounded border text-[10px] font-bold flex items-center justify-center bg-white border-gray-300 text-gray-500 hover:bg-gray-50"
-              style={{ height: 26 }}
               onClick={() => setSettings(s => ({ ...s, bottomToTop: !s.bottomToTop }))}
-            >{settings.columnMajor ? (settings.bottomToTop ? 'RTL' : 'LTR') : (settings.bottomToTop ? 'BTT' : 'TTB')}</button>
-          </div>
-          <span class="w-px h-5 bg-gray-300" />
+            >{settings.columnMajor ? (settings.bottomToTop ? 'RTL' : 'LTR') : (settings.bottomToTop ? 'BTT' : 'TTB')}</Button>
+          </ControlGroup>
+          <ControlDivider />
           <CharsetSelect value={codepage} onChange={handleCodepageChange} />
-        </div>
+        </ControlGroup>
 
         {/* Preview */}
         <div ref={scrollRef} class="overflow-auto border border-gray-200 rounded bg-gray-100 flex-1 min-h-0">
@@ -373,25 +314,19 @@ export function RawImportDialog({ file, onClose }: Props) {
             </div>
           )}
         </div>
-
-        <div class="flex items-center gap-2">
+        </div>
+        <DialogActions>
           <span class="text-xs text-gray-500">
             {activeCount} of {result.totalGlyphs} glyphs &middot; {glyphWidth}&times;{settings.glyphHeight}px
             {raw && result.srcBytesPerGlyph > 0 && <> &middot; {raw.length - result.totalGlyphs * result.srcBytesPerGlyph} bytes unused</>}
           </span>
           <div class="ml-auto" />
-          <button
-            class="px-3 py-1 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 text-sm"
-            onClick={onClose}
-          >Cancel</button>
-          <button
-            class="px-3 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 text-sm"
-            onClick={handleImport}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" type="submit"
             disabled={activeCount === 0}
-          >Import {activeCount > 0 ? `${activeCount} glyphs` : ''}</button>
-        </div>
-        </div>
-      </div>
+          >Import {activeCount > 0 ? `${activeCount} glyphs` : ''}</Button>
+        </DialogActions>
+      </form>
     </DialogOverlay>
   )
 }

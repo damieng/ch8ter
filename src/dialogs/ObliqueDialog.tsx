@@ -1,10 +1,12 @@
+import { RangeField } from '../components/Fields'
+import { Button } from '../components/Controls'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { type FontInstance } from '../store'
 import { createObliqueVariant } from '../createVariants'
 import { shearGlyphBytes } from '../glyphTransforms'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { DialogOverlay } from '../components/DialogOverlay'
-import { DialogHeader } from '../components/DialogHeader'
+import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { bpr } from '../bitUtils'
 
 const PREVIEW_GLYPHS = [
@@ -98,37 +100,16 @@ export function ObliqueDialog({ font, onClose }: Props) {
       <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[340px]">
         <DialogHeader title="Create Oblique Variant" />
         <div class="p-5 flex flex-col gap-4">
-        <div class="flex items-center gap-3">
-          <span class="text-sm w-12 text-right">{angle}°</span>
-          <input
-            type="range"
-            min={-30}
-            max={30}
-            value={angle}
-            onInput={(e) => setAngle(parseInt((e.target as HTMLInputElement).value))}
-            class="flex-1"
-          />
-        </div>
+        <RangeField label="Angle" min={-30} max={30} value={angle} formatted={`${angle}°`} onChange={setAngle} />
 
         <div class="border border-gray-200 rounded p-3 bg-gray-50 flex justify-center">
           <PreviewGrid font={font} angle={angle} />
         </div>
-
-        <div class="flex justify-end gap-2">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-50"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600"
-            onClick={handleCreate}
-          >
-            Create
-          </button>
         </div>
-        </div>
+        <DialogActions>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" onClick={handleCreate}>Create</Button>
+        </DialogActions>
       </div>
     </DialogOverlay>
   )

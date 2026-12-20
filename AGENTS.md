@@ -19,12 +19,19 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 
 ## Commits
 
+- Use `dev` for development. Base feature branches on `dev` and target it for pull requests. Check the current branch before committing or pushing.
+- Reserve `main` for releases. Every push to `main` deploys the public GitHub Pages site. Only update it when the user explicitly requests a release or a production rollback.
+
 - Before committing, run `git status` and ensure ALL new/untracked files are staged
 - Always `git add` every new file you created during the task
 - Run `tsc`/tests/build before committing — do not amend a broken commit after the fact
 
 ## UI conventions
 
+- Use `Button`, `Choice` and `ControlGroup` from `components/Controls.tsx`. Use `Select` from `components/Dropdown.tsx` for value pickers. It shares its trigger and popup with command menus. Set the surface on the group (workspace, font, preview, glyph-tools, glyph-transforms, title, status, row, dialog or popup). Keep control dimensions, borders and state colors in `src/controls.css`.
+- Give icon-only actions a `label`. Use `pressed` for independent toggles and a unique radio group name for exclusive choices. Use `Dropdown` for panels and command lists, `MenuItem` for commands and `SubMenu` for flyouts. The shared trigger supplies the chevron. Use `Button` for content actions too, with the `tile`, `swatch` or `desktop` intent. `src/controls.test.ts` checks component usage.
+- Use the native field components in `src/components/Fields.tsx`, `SizeField` and `PropertyFields`. Give every input a name. Set `data-surface="row"` on compact groups and keep field styles in `src/fields.css`. Use `submitFields` for forms with validation.
+- Supply the pane kind, title text and optional lower-priority detail to `BasePane`. Use `DialogActions` for footer actions. Use `DialogHeader` or `AlertTitle` inside `DialogOverlay` so the visible heading names the dialog. Theme the shared title bar in `src/titles.css`.
 - Menu labels are Title Case ("Export Workspace…", "Set Advances…", "Compare Fonts...")
 - Dialogs follow three archetypes via `DialogHeader`: form dialogs (blue title bar, no close button, Cancel/primary-action footer), viewer dialogs (blue title bar with ✕), and action dialogs (title bar with ✕ + action footer). Alerts stay plain.
 

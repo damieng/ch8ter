@@ -1,5 +1,8 @@
+import { CanvasTextInput } from '../components/Fields'
+import { Button, ControlGroup } from '../components/Controls'
+import { Select } from '../components/Dropdown'
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks'
-import { Download } from 'lucide-preact'
+import { Download, TextQuote, Type } from 'lucide-preact'
 import { fonts, storedPreviews, updatePreviewSettings, glyphAdvance } from '../store'
 import { isFixedWidth } from '../unicodeRanges'
 import { glyphCodeForChar } from '../charsets'
@@ -7,10 +10,14 @@ import { sampleTexts } from '../sampleTexts'
 import { COLOR_SYSTEMS } from '../colorSystems'
 import { wrapText, wrapTextProportional, cursorPosition, selectedCells, offsetAtPoint, wordBounds as wordBoundsIn } from '../textLayout'
 import { renderText } from '../previewRenderer'
-import { useClickOutside } from '../hooks/useClickOutside'
 import { bpr } from '../bitUtils'
 import { ColorSwatch } from '../components/ColorSwatch'
 import { ZoomControl } from '../components/ZoomControl'
+
+const sampleOptions = sampleTexts.flatMap((group, gi) => group.items.map((item, ii) => ({
+  group: group.items.length === 1 && group.group === item.name ? undefined : group.group,
+  value: `${gi}-${ii}`, label: item.name,
+})))
 
 interface Props {
   previewId: string
@@ -27,11 +34,8 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
   const [systemIdx, setSystemIdx] = useState(initSysIdx)
   const [fg, setFg] = useState(stored?.fg ?? COLOR_SYSTEMS[initSysIdx >= 0 ? initSysIdx : 0].fg)
   const [bg, setBg] = useState(stored?.bg ?? COLOR_SYSTEMS[initSysIdx >= 0 ? initSysIdx : 0].bg)
-  const [colorOpen, setColorOpen] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const colorRef = useRef<HTMLDivElement>(null)
-  const colorPopupRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [focused, setFocused] = useState(false)
   const [cursorVisible, setCursorVisible] = useState(true)
@@ -110,8 +114,6 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
     setSelectionTick(t => t + 1)
   }, [])
 
-  // Click-outside for zoom and color pickers
-  useClickOutside([colorRef, colorPopupRef], () => setColorOpen(false))
 
   const selStart = textareaRef.current?.selectionStart ?? 0
   const selEnd = textareaRef.current?.selectionEnd ?? 0
@@ -321,39 +323,17 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
 
   return (
     <div class="flex flex-col h-full">
-      <div class="flex items-center gap-2 px-3 py-2 border-b border-gray-200 bg-gray-50 flex-wrap shrink-0">
-        <select
-          class="px-2 py-1 bg-white rounded border border-gray-300 text-sm"
-          value={selectedFontId}
-          onChange={(e) => setSelectedFontId((e.target as HTMLSelectElement).value)}
-        >
-          {allFonts.map(f => (
-            <option key={f.id} value={f.id}>{f.fileName.value}</option>
-          ))}
-        </select>
-        <select
-          class="px-2 py-1 bg-white rounded border border-gray-300 text-sm"
-          value={textKey}
-          onChange={(e) => setTextKey((e.target as HTMLSelectElement).value)}
-        >
-          {sampleTexts.map((group, gi) => (
-            <optgroup key={gi} label={group.group}>
-              {group.items.map((item, ii) => (
-                <option key={`${gi}-${ii}`} value={`${gi}-${ii}`}>{item.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+      <ControlGroup surface="preview" label="Preview commands">
+        <Select icon={<Type />} label="Preview font" value={font?.id ?? selectedFontId} onChange={setSelectedFontId}
+          options={allFonts.map(f => ({ value: f.id, label: f.fileName.value }))} />
+        <Select icon={<TextQuote />} label="Sample text" value={textKey} onChange={setTextKey}
+          options={sampleOptions} />
         <ColorSwatch
-          anchorRef={colorRef}
-          popupRef={colorPopupRef}
           fg={fg}
           bg={bg}
-          open={colorOpen}
           palette={system.palette}
           systems={COLOR_SYSTEMS}
           systemIdx={systemIdx}
-          onToggle={() => setColorOpen(!colorOpen)}
           onFgPick={(c) => setFg(c)}
           onBgPick={(c) => setBg(c)}
           onSystemChange={(idx) => {
@@ -362,20 +342,14 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
             setBg(COLOR_SYSTEMS[idx].bg)
           }}
         />
-        <div class="ml-auto flex items-center gap-1.5">
-          <button
-            class="p-1.5 bg-white hover:bg-blue-50 rounded border border-gray-300 flex items-center justify-center"
-            onClick={handleExportPreviewPng}
-            title="Export preview as PNG"
-          >
-            <Download size={14} />
-          </button>
+        <ControlGroup label="Export and zoom" end>
+          <Button icon={<Download />} onClick={handleExportPreviewPng} label="Export preview as PNG" />
           <ZoomControl value={zoom} onChange={setZoom} max={8} />
-        </div>
-      </div>
+        </ControlGroup>
+      </ControlGroup>
       <div
         ref={containerRef}
-        class="flex-1 overflow-auto p-3 relative"
+        class="preview-editor flex-1 overflow-auto p-3 relative"
         style={{ backgroundColor: bg }}
       >
         <canvas
@@ -384,10 +358,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
           style={{ imageRendering: 'pixelated' }}
           onMouseDown={handleCanvasMouseDown}
         />
-        <textarea
-          ref={textareaRef}
-          class="absolute opacity-0 pointer-events-none"
-          style={{ top: 0, left: 0, width: 1, height: 1 }}
+        <CanvasTextInput label="Preview text" inputRef={textareaRef}
           onInput={handleTextareaInput}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}

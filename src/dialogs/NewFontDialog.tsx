@@ -1,8 +1,11 @@
+import { Field, NumberField, submitFields } from '../components/Fields'
+import { Button } from '../components/Controls'
+import { Select } from '../components/Dropdown'
 import { useState } from 'preact/hooks'
 import { type Charset, openFont } from '../store'
 import { bpr } from '../bitUtils'
 import { DialogOverlay } from '../components/DialogOverlay'
-import { DialogHeader } from '../components/DialogHeader'
+import { DialogHeader, DialogActions } from '../components/DialogHeader'
 
 const CODEPAGES: { value: Charset; label: string; startChar: number; glyphCount: number }[] = [
   { value: 'amiga', label: 'Amiga (ISO-8859-1)', startChar: 32, glyphCount: 224 },
@@ -66,65 +69,21 @@ export function NewFontDialog({ onClose }: Props) {
 
   return (
     <DialogOverlay onClose={onClose} label="New Font">
-      <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col" style={{ width: 440 }}>
+      <form noValidate onSubmit={submitFields(handleCreate)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col" style={{ width: 440 }}>
         <DialogHeader title="New Font" />
-        <div class="p-5 flex flex-col gap-4">
-
-        <div class="flex flex-col gap-3">
-          <div class="flex items-center gap-3">
-            <label class="text-sm w-20 text-right">Width</label>
-            <input
-              type="number"
-              min={1}
-              max={32}
-              value={width}
-              onInput={(e) => setWidth(Math.max(1, Math.min(32, parseInt((e.target as HTMLInputElement).value) || 1)))}
-              class="border border-gray-300 rounded px-2 py-1 text-sm w-20"
-            />
-            <span class="text-xs text-gray-400">px</span>
-          </div>
-          <div class="flex items-center gap-3">
-            <label class="text-sm w-20 text-right">Height</label>
-            <input
-              type="number"
-              min={1}
-              max={64}
-              value={height}
-              onInput={(e) => setHeight(Math.max(1, Math.min(64, parseInt((e.target as HTMLInputElement).value) || 1)))}
-              class="border border-gray-300 rounded px-2 py-1 text-sm w-20"
-            />
-            <span class="text-xs text-gray-400">px</span>
-          </div>
-          <div class="flex items-center gap-3">
-            <label class="text-sm w-20 text-right">Codepage</label>
-            <select
-              value={codepage}
-              onChange={(e) => setCodepage((e.target as HTMLSelectElement).value as Charset)}
-              class="border border-gray-300 rounded px-2 py-1 text-sm flex-1"
-            >
-              {CODEPAGES.map(cp => (
-                <option key={cp.value} value={cp.value}>{cp.label}</option>
-              ))}
-            </select>
-          </div>
+        <div class="p-5 flex flex-col gap-3 [--label-width:5rem]">
+          <NumberField label="Width" unit="px" min={1} max={32} value={width} onChange={setWidth} />
+          <NumberField label="Height" unit="px" min={1} max={64} value={height} onChange={setHeight} />
+          <Field label="Codepage">
+            {attrs => <Select {...attrs} label="Codepage" grow value={codepage}
+              options={CODEPAGES} onChange={setCodepage} />}
+          </Field>
         </div>
-
-        <div class="flex justify-end gap-2">
-          <button
-            class="px-4 py-1.5 rounded border border-gray-300 hover:bg-gray-50"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            class="px-4 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600"
-            onClick={handleCreate}
-          >
-            Create
-          </button>
-        </div>
-        </div>
-      </div>
+        <DialogActions>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" type="submit">Create</Button>
+        </DialogActions>
+      </form>
     </DialogOverlay>
   )
 }

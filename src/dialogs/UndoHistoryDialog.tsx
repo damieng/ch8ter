@@ -4,6 +4,7 @@
 import { useState } from 'preact/hooks'
 import { type FontInstance } from '../store'
 import { type UndoHistoryEntry } from '../undoHistory'
+import { MenuItem } from '../components/Controls'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
 import { CornerDownLeft, CornerDownRight } from 'lucide-preact'
@@ -27,7 +28,7 @@ export function UndoHistoryDialog({ font, onClose }: { font: FontInstance; onClo
           {entries.length === 0 ? (
             <p class="text-sm text-gray-500 py-4 text-center">No history yet for this font.</p>
           ) : (
-            <ul class="flex flex-col gap-0.5">
+            <ul data-surface="row" class="flex flex-col gap-0.5">
               {entries.map((entry, i) => {
                 const previous = entries[i - 1]
                 const showMarker = previous && previous.state === 'past' && entry.state === 'future'
@@ -41,25 +42,12 @@ export function UndoHistoryDialog({ font, onClose }: { font: FontInstance; onClo
                       </li>
                     )}
                     <li>
-                      <button
-                        class={`w-full flex items-center gap-2 px-2 py-1 rounded text-sm text-left ${
-                          entry.state === 'past'
-                            ? 'hover:bg-blue-50 text-gray-700'
-                            : 'hover:bg-blue-50 text-gray-400'
-                        }`}
-                        onClick={() => jump(entry)}
-                        title={entry.state === 'past'
-                          ? `Undo ${entry.steps} step${entry.steps === 1 ? '' : 's'} to here`
-                          : `Redo ${entry.steps} step${entry.steps === 1 ? '' : 's'} to here`}
-                      >
-                        {entry.state === 'past'
-                          ? <CornerDownLeft size={12} class="shrink-0" />
-                          : <CornerDownRight size={12} class="shrink-0" />}
-                        <span class="flex-1">{entry.name}</span>
-                        <span class="text-[10px] font-mono text-gray-400">
-                          {entry.state === 'past' ? `-${entry.steps}` : `+${entry.steps}`}
-                        </span>
-                      </button>
+                      <MenuItem onSelect={() => jump(entry)}
+                        icon={entry.state === 'past' ? <CornerDownLeft /> : <CornerDownRight />}
+                        shortcut={`${entry.state === 'past' ? '-' : '+'}${entry.steps}`}
+                        title={`${entry.state === 'past' ? 'Undo' : 'Redo'} ${entry.steps} step${entry.steps === 1 ? '' : 's'} to here`}>
+                        <span class={entry.state === 'future' ? 'history-future' : undefined}>{entry.name}</span>
+                      </MenuItem>
                     </li>
                   </>
                 )

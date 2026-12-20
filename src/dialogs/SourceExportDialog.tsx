@@ -1,4 +1,6 @@
-import { useState, useMemo } from 'preact/hooks'
+import { CodeArea } from '../components/Fields'
+import { Button, Choice, ControlGroup } from '../components/Controls'
+import { useId, useState, useMemo } from 'preact/hooks'
 import { Copy, Download } from 'lucide-preact'
 import { type FontInstance } from '../store'
 import { exportSource, SOURCE_FORMATS, type SourceFormat } from '../fileFormats/sourceExport'
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export function SourceExportDialog({ font, onClose }: Props) {
+  const groupId = useId()
   const [format, setFormat] = useState<SourceFormat>('c')
 
   const source = useMemo(() => exportSource(font, format), [font.fontData.value, font.fileName.value, font.startChar.value, format])
@@ -43,42 +46,22 @@ export function SourceExportDialog({ font, onClose }: Props) {
         <div class="px-4 pb-4 flex flex-col gap-3 flex-1 min-h-0">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-400">{font.fileName.value}</span>
-          <div class="ml-auto flex items-center gap-2">
-            <button
-              class="flex items-center gap-1.5 px-3 py-1 rounded border border-gray-300 hover:bg-gray-50 text-sm"
-              onClick={handleCopy}
-            >
-              <Copy size={14} /> Copy
-            </button>
-            <button
-              class="flex items-center gap-1.5 px-3 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 text-sm"
-              onClick={handleDownload}
-            >
-              <Download size={14} /> Download
-            </button>
-          </div>
+          <ControlGroup label="Source actions" end>
+            <Button icon={<Copy />} onClick={handleCopy}>Copy</Button>
+            <Button intent="primary" icon={<Download />} onClick={handleDownload}>Download</Button>
+          </ControlGroup>
         </div>
 
         {/* Format selector */}
-        <div class="flex gap-1">
+        <ControlGroup label="Source format">
           {SOURCE_FORMATS.map(f => (
-            <button
-              key={f.id}
-              class={`px-3 py-1 rounded text-sm border ${format === f.id ? 'bg-blue-500 text-white border-blue-500' : 'border-gray-300 hover:bg-gray-50'}`}
-              onClick={() => setFormat(f.id)}
-            >
+            <Choice key={f.id} name={groupId} checked={format === f.id} onChange={() => setFormat(f.id)}>
               {f.label}
-            </button>
+            </Choice>
           ))}
-        </div>
+        </ControlGroup>
 
-        <textarea
-          class="flex-1 font-mono text-xs border border-gray-200 rounded p-2 resize-none bg-gray-50 focus:outline-none focus:border-blue-300"
-          value={source}
-          readOnly
-          spellcheck={false}
-          onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-        />
+        <CodeArea label="Source code" value={source} />
         </div>
       </div>
     </DialogOverlay>

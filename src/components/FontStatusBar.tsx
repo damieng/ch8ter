@@ -1,6 +1,8 @@
+import { Button } from './Controls'
+import { CharsetSelect } from './CharsetSelect'
 import { useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
-import { type FontInstance, glyphCount, switchCharset, sortedCharsets, type Charset } from '../store'
+import { type FontInstance, glyphCount, switchCharset } from '../store'
 import { FontPropertiesDialog } from '../dialogs/FontPropertiesDialog'
 
 export function FontStatusBar({ font }: { font: FontInstance }) {
@@ -16,23 +18,13 @@ export function FontStatusBar({ font }: { font: FontInstance }) {
     <>
       <span>{hint}</span>
       <span>{count} glyphs</span>
-      <button
-        class="text-xs text-gray-500 hover:text-blue-600 cursor-pointer"
+      <Button intent="link"
         onClick={() => setMetaOpen(true)}
         title="Font properties"
       >
         {`${propCount} properties`}
-      </button>
-      <select
-        class="text-xs bg-transparent border-none outline-none cursor-pointer text-gray-500"
-        value={font.charset.value}
-        onChange={(e) => { switchCharset(font, (e.target as HTMLSelectElement).value as Charset) }}
-        title="Codepage for this font"
-      >
-        {sortedCharsets().map(([key, def]) => (
-          <option key={key} value={key}>{def.label}</option>
-        ))}
-      </select>
+      </Button>
+      <CharsetSelect value={font.charset.value} onChange={v => switchCharset(font, v)} />
       {metaOpen && createPortal(
         <FontPropertiesDialog font={font} onClose={() => setMetaOpen(false)} />,
         document.body,

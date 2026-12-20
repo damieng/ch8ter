@@ -1,5 +1,7 @@
-import { useRef, useEffect } from 'preact/hooks'
-import type { ComponentChildren } from 'preact'
+import { useRef, useEffect, useId } from 'preact/hooks'
+import { createContext, type ComponentChildren } from 'preact'
+
+export const DialogTitleId = createContext('')
 
 interface Props {
   children: ComponentChildren
@@ -11,8 +13,10 @@ interface Props {
  *  react to Escape. Multiple overlays can stack (e.g. drag-drop while a
  *  dialog is open), and document listeners all receive the event. */
 const dialogStack: object[] = []
+const focusableSelector = 'button:enabled, [href], input:enabled:not([type="radio"]:not(:checked)), select:enabled, textarea:enabled, [tabindex]:not([tabindex="-1"])'
 
 export function DialogOverlay({ children, onClose, label }: Props) {
+  const titleId = useId()
   const overlayRef = useRef<HTMLDivElement>(null)
   const previousFocus = useRef<Element | null>(null)
   // Keep the callback in a ref so the mount effect runs exactly once —
@@ -30,15 +34,15 @@ export function DialogOverlay({ children, onClose, label }: Props) {
     // Focus the first focusable element inside the dialog
     const overlay = overlayRef.current
     if (overlay) {
-      const focusable = overlay.querySelector<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      )
+      // A title action should not take initial focus away from an editable field.
+      const focusable = overlay.querySelector<HTMLElement>('input.field-input:enabled, textarea:not([readonly])') ??
+        overlay.querySelector<HTMLElement>(focusableSelector)
       focusable?.focus()
     }
 
     function onKeyDown(e: KeyboardEvent) {
+      if (dialogStack[dialogStack.length - 1] !== token || e.defaultPrevented) return
       if (e.key === 'Escape') {
-        if (dialogStack[dialogStack.length - 1] !== token) return
         e.stopPropagation()
         onCloseRef.current()
         return
@@ -46,9 +50,7 @@ export function DialogOverlay({ children, onClose, label }: Props) {
 
       // Trap focus within the dialog
       if (e.key === 'Tab' && overlay) {
-        const focusables = overlay.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        )
+        const focusables = overlay.querySelectorAll<HTMLElement>(focusableSelector)
         if (focusables.length === 0) return
         const first = focusables[0]
         const last = focusables[focusables.length - 1]
@@ -78,12 +80,14 @@ export function DialogOverlay({ children, onClose, label }: Props) {
     <div
       ref={overlayRef}
       class="fixed inset-0 bg-black/40 flex items-center justify-center z-[100000]"
+      data-surface="dialog"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
       aria-label={label}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      {children}
+      <DialogTitleId.Provider value={titleId}>{children}</DialogTitleId.Provider>
     </div>
   )
 }

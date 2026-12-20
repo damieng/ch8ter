@@ -1,8 +1,10 @@
-import { useRef, useEffect, useState } from 'preact/hooks'
+import { TransformButtons } from '../components/TransformButtons'
+import { Button, Choice, ControlDivider, ControlGroup } from '../components/Controls'
+import { useId, useRef, useEffect, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { Pencil, Slash, Square, Circle, PaintBucket, Info } from 'lucide-preact'
 import { type FontInstance, getPixel, setPixel, glyphAdvance, setGlyphAdvance, completeGlyphDoubleClick } from '../store'
-import { beginPaintStroke, commitPaintStroke } from '../undoHistory'
+import { beginPaintStroke, commitPaintStroke, execTransformGlyph } from '../undoHistory'
 import { getCharMetrics, Metric } from '../charMetrics'
 import { linePixels, rectPixels, ellipsePixels, floodFill } from '../glyphShapes'
 import { GlyphPropertiesDialog } from '../dialogs/GlyphPropertiesDialog'
@@ -25,6 +27,7 @@ function shapePixels(tool: Tool, x0: number, y0: number, x1: number, y1: number,
 
 /** `glyph` pins the editor to one glyph; omitted, it tracks the font's last-clicked glyph. */
 export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: number }) {
+  const toolGroup = useId()
   const painting = useRef<boolean | null>(null)
   const draggingGuide = useRef(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -231,34 +234,24 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
   }
 
   return (
-    <div class="w-full h-full flex flex-col">
-      <div class="flex items-center gap-1 pb-2 shrink-0 flex-wrap">
-        {TOOLS.map(t => (
-          <button
-            key={t.id}
-            title={t.label}
-            class={`p-1.5 rounded border ${tool === t.id
-              ? 'bg-blue-100 border-blue-400 text-blue-700'
-              : 'bg-white hover:bg-blue-50 border-gray-300 text-gray-600'}`}
-            onClick={() => setTool(t.id)}
-          >
-            <t.icon size={14} />
-          </button>
-        ))}
-        <div class="w-px h-5 bg-gray-300 mx-1" />
-        <button
-          title="Glyph properties"
-          class="p-1.5 rounded border bg-white hover:bg-blue-50 border-gray-300 text-gray-600"
-          onClick={() => setInfoOpen(true)}
-        >
-          <Info size={14} />
-        </button>
+    <div class="w-full h-full flex flex-col p-2 gap-2">
+      <div class="shrink-0">
+        <ControlGroup surface="glyph-tools" label="Drawing tools">
+          {TOOLS.map(t => (
+            <Choice key={t.id} name={toolGroup} checked={tool === t.id} label={t.label} onChange={() => setTool(t.id)}>
+              <t.icon aria-hidden="true" />
+            </Choice>
+          ))}
+          <ControlDivider />
+          <Button label="Glyph properties" icon={<Info />} onClick={() => setInfoOpen(true)} />
+        </ControlGroup>
       </div>
       {infoOpen && createPortal(
         <GlyphPropertiesDialog font={font} glyphIdx={idx} onClose={() => setInfoOpen(false)} />,
         document.body,
       )}
-      <div ref={containerRef} class="flex-1 min-h-0 w-full flex items-center justify-center">
+      <div ref={containerRef} class="flex-1 w-full flex items-center justify-center"
+        style={{ minHeight: Math.max(64, h * (gap + 1) + gap), minWidth: w * (gap + 1) + gap }}>
         <div
           ref={gridRef}
           class="relative grid select-none"
@@ -327,6 +320,9 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
         )}
         </div>
       </div>
+      <TransformButtons apply={(transform, label) =>
+        execTransformGlyph(font, glyph ?? font.lastClickedGlyph.value, transform, label)
+      } />
     </div>
   )
 }
