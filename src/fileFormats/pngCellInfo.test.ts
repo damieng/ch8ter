@@ -15,8 +15,8 @@ describe('cellAt', () => {
   })
 
   it('allows for scale, border and gaps', () => {
-    const s = settings({ scale: 2, borderX: 4, borderY: 4, gapX: 1, gapY: 1 })
-    // Cell 17 starts at font pixel (4 + 9, 4 + 9), doubled on screen
+    const s = settings({ scale: 2, borderX: 8, borderY: 8, gapX: 2, gapY: 2 })
+    // Cell 17 starts after an 8px border, 16px scaled glyph and 2px gap.
     expect(cellAt(26, 26, s, grid)).toBe(17)
     expect(cellAt(7, 26, s, grid)).toBeNull() // border
     expect(cellAt(24.5, 26, s, grid)).toBeNull() // gap column

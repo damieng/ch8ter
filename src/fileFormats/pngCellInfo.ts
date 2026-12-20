@@ -1,6 +1,6 @@
 // What a cell of an imported PNG sheet will become, for the import preview.
 
-import { type PngImportSettings } from './pngImport'
+import { pngCellSize, type PngImportSettings } from './pngImport'
 import { cpToUnicode, type Charset } from '../charsets'
 import { unicodeName } from '../unicodeNames'
 
@@ -11,14 +11,14 @@ import { unicodeName } from '../unicodeNames'
 export function cellAt(
   x: number, y: number, s: PngImportSettings, grid: { cols: number; rows: number },
 ): number | null {
-  const gx = x / s.scale - s.borderX
-  const gy = y / s.scale - s.borderY
+  const { glyphW, glyphH, cellW, cellH } = pngCellSize(s)
+  const gx = x - s.borderX
+  const gy = y - s.borderY
   if (gx < 0 || gy < 0) return null
-  const col = Math.floor(gx / (s.glyphWidth + s.gapX))
-  const row = Math.floor(gy / (s.glyphHeight + s.gapY))
+  const col = Math.floor(gx / cellW)
+  const row = Math.floor(gy / cellH)
   if (col >= grid.cols || row >= grid.rows) return null
-  if (gx - col * (s.glyphWidth + s.gapX) >= s.glyphWidth) return null
-  if (gy - row * (s.glyphHeight + s.gapY) >= s.glyphHeight) return null
+  if (gx - col * cellW >= glyphW || gy - row * cellH >= glyphH) return null
   return row * grid.cols + col
 }
 

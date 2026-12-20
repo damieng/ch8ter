@@ -109,7 +109,13 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 
 ### PNG import & export
 
+Use **Presets → Save Preset...** in either PNG dialog to name the current settings. Choose a saved name to restore it, save under the same name to replace it, or use **Delete Preset**. Presets are shared by both dialogs in this browser.
+
+Gaps and borders use PNG pixels at every scale. Import takes glyph dimensions from the preset and calculates the grid from the image. Export uses the open font's glyph dimensions and the saved column count. Presets also remember export colors and transparency, plus the import codepage and optional mapping text. Preview zoom stays independent.
+
 **Import**: auto-detection of glyph dimensions, scale factor, gap and border sizes with live grid overlay preview; optional "map to text" field to assign cells to specific characters (screenshot → font)
+
+For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The preview shows the resulting monochrome glyphs. **Pick** samples the original image at any zoom, including colors beyond the first 256 listed. Use **Auto** to return to automatic detection. Presets remember the selected color and fall back to Auto when the new sheet lacks that color.
 
 **Export**: configurable scale, column count, gap/border sizes, foreground/background colors, transparent background, division and border colors
 
