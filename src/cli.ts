@@ -10,6 +10,7 @@ import { saveFontFile } from './fontSave'
 
 // Map format names to file extensions and internal save keys
 const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
+  bin:      { ext: '.bin',  key: 'bin' },
   ch8:      { ext: '.ch8',  key: 'ch8' },
   bdf:      { ext: '.bdf',  key: 'bdf' },
   psf:      { ext: '.psf',  key: 'psf' },
@@ -65,7 +66,7 @@ Options:
 
 Examples:
   ch8ter convert myfont.bdf psf
-  ch8ter convert myfont.ch8 bdf --width 8 --height 16
+  ch8ter convert myfont.bin bdf --width 8 --height 16
   ch8ter convert myfont.pdb yaff output.yaff
   ch8ter convert myfont.fnt atari8
 

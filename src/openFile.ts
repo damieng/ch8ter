@@ -301,6 +301,9 @@ export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome 
   const route = ROUTES.find(r => r.matches(lower, buf))
   if (route) return attempt(route.errorLabel, () => route.open(name, buf))
 
+  // Headerless bitmaps need the user's dimensions before decoding in the editor.
+  if (lower.endsWith('.bin')) return { kind: 'raw', name, buffer: buf }
+
   // Nothing specific matched: hand it to the generic loader, which detects the
   // format from the bytes, or offer the raw import dialog if it recognises none
   try {
@@ -322,7 +325,10 @@ function comResultToConversionData(result: ComSingleResult, charsetKey: Charset)
     startChar: result.startChar,
     glyphCount: bpg > 0 ? Math.floor(result.fontData.length / bpg) : 0,
     baseline: result.glyphHeight - 1,
-    meta: null,
+    meta: {
+      format: result.source === 'cpm' ? 'CP/M Plus' : result.source === 'ega' ? 'EGA/VGA' : 'PC Magazine TSR',
+      properties: {},
+    },
     encodings: null,
     glyphMeta: null,
     populated: null,

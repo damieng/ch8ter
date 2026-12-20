@@ -1,9 +1,10 @@
-import { MenuHeading, MenuItem, MenuSeparator } from './Controls'
+import { MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
 
 // The writer key identifies the format even when several share a file extension.
 const formats = {
-  ch8: ['Raw Bitmap', '.ch8'],
+  bin: ['Raw Bitmap', '.bin'],
+  bmfont: ['BMFont', '.fnt + .png'],
   bdf: ['BDF', '.bdf'],
   draw: ['Draw', '.draw'],
   yaff: ['YAFF', '.yaff'],
@@ -29,6 +30,7 @@ const formats = {
   psf1: ['Linux PSF1', '.psf'],
   pcf: ['X11 PCF', '.pcf'],
   pdb: ['Palm OS', '.pdb'],
+  ch8: ['ZX Spectrum Bitmap', '.ch8'],
   fzx: ['ZX Spectrum FZX', '.fzx'],
   tap: ['ZX Spectrum Tape', '.tap'],
   dsk: ['ZX Spectrum +3 Disk', '.dsk'],
@@ -36,59 +38,71 @@ const formats = {
 } as const
 
 type Format = keyof typeof formats
-const recentKey = 'ch8ter-recent-save-formats'
-const recentLimit = 2
 
-function readRecent(): Format[] {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(recentKey) ?? '[]')
-    if (!Array.isArray(stored)) return []
-    const valid = stored.filter((key): key is Format => typeof key === 'string' && Object.hasOwn(formats, key))
-    return [...new Set(valid)].slice(0, recentLimit)
-  } catch {
-    return []
+export function currentSaveFormat(fileName: string, charset: string, format?: string): Format | undefined {
+  // Multi-font COM files append the strike dimensions to the display name.
+  const extension = fileName.toLowerCase().replace(/ \(\d+×\d+\)$/, '').match(/\.\w+$/)?.[0]
+  if (format === 'BMFont' || format === 'AngelCode BMFont') return 'bmfont'
+  if (format === 'Amiga NFNT') return 'amiga'
+  switch (extension) {
+    case '.raw': return 'bin'
+    case '.psf':
+    case '.psfu': return format === 'PSF1' ? 'psf1' : 'psf'
+    case '.com':
+      if (format === 'PC Magazine TSR') return undefined
+      if (format === 'CP/M Plus') return 'com'
+      if (format === 'EGA/VGA') return 'ega'
+      return charset === 'cpm' ? 'com' : 'ega'
+    case '.dsk':
+      if (format === 'Amstrad CPC DSK') return 'cpcdsk'
+      if (format === 'ZX Spectrum +3 DSK') return 'dsk'
+      return charset === 'cpc' ? 'cpcdsk' : 'dsk'
+    case '.fnt':
+      if (format?.startsWith('Windows FNT')) return 'windows'
+      if (format === 'Atari 8-Bit') return 'atari8'
+      if (format === 'Atari ST GDOS') return 'fnt'
+      // Older workspaces only recorded the codepage for these formats.
+      if (charset === 'atari') return 'atari8'
+      if (charset === 'atarist') return 'fnt'
+      return undefined
+    default:
+      return (Object.keys(formats) as Format[]).find(key => formats[key][1] === extension)
   }
 }
 
-function remember(key: Format) {
-  const next = [key, ...readRecent().filter(other => other !== key)].slice(0, recentLimit)
-  try {
-    localStorage.setItem(recentKey, JSON.stringify(next))
-  } catch {
-    // A storage failure must not turn a completed download into an error.
-  }
-}
-
-export function SaveMenu({ is8x8, saveAs, close }: {
+export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
   is8x8: boolean
-  saveAs: (format: Format, extension: string) => Promise<boolean>
+  current?: Format
+  saveAs: (format: Format, extension: string) => void
+  openDialog: (dialog: 'source' | 'png') => void
   close: () => void
 }) {
-  const available = readRecent().filter(key => key !== 'ch8' || is8x8)
-
   function item(key: Format) {
     const [name, extension] = formats[key]
-    async function select() {
-      const saved = saveAs(key, extension)
+    function select() {
       close()
-      if (await saved) remember(key)
+      saveAs(key, extension)
     }
     return <MenuItem key={key} shortcut={extension} onSelect={select}>{name}</MenuItem>
   }
 
   return (
     <>
-      {available.length > 0 && <>
-        <MenuHeading>Recently Used</MenuHeading>
-        {available.map(item)}
+      {current && (current !== 'ch8' || is8x8) && <>
+        {item(current)}
         <MenuSeparator />
       </>}
-      <MenuHeading>Generic</MenuHeading>
-      {is8x8 && item('ch8')}
-      <SubMenu label="Textual">
+      <SubMenu label="Image">
+        {item('bin')}
+        <MenuItem shortcut=".png" onSelect={() => { close(); openDialog('png') }}>PNG...</MenuItem>
+        {item('bmfont')}
+      </SubMenu>
+      <SubMenu label="Text">
         {item('bdf')}
         {item('draw')}
         {item('yaff')}
+        <MenuSeparator />
+        <MenuItem onSelect={() => { close(); openDialog('source') }}>Source Code...</MenuItem>
       </SubMenu>
       <SubMenu label="TrueType">
         {item('ttf')}
@@ -97,7 +111,6 @@ export function SaveMenu({ is8x8, saveAs, close }: {
         {item('variableWoff')}
       </SubMenu>
       <MenuSeparator />
-      <MenuHeading>Platform Specific</MenuHeading>
       <SubMenu label="Amstrad">
         {item('bas')}
         {item('cpcdsk')}
@@ -130,10 +143,11 @@ export function SaveMenu({ is8x8, saveAs, close }: {
       {item('pdb')}
       <SubMenu label="ZX Spectrum">
         {item('dsk')}
-        {item('com')}
+        {is8x8 && item('ch8')}
         {item('fzx')}
         {item('mgt')}
         {item('tap')}
+        {item('com')}
       </SubMenu>
     </>
   )

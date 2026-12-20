@@ -35,9 +35,14 @@ export function SubMenu({ label, children }: { label: string; children: Componen
 
   return (
     <div
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={e => {
-        if (!e.currentTarget.contains(document.activeElement)) setOpen(false)
+      onMouseEnter={() => {
+        // Move focus out of any sibling flyout when switching rows by mouse.
+        trigger.current?.focus({ preventScroll: true })
+        setOpen(true)
+      }}
+      onMouseLeave={() => {
+        // Only keyboard focus inside the flyout should keep it open.
+        if (!flyoutRef.current?.contains(document.activeElement)) setOpen(false)
       }}
       onFocusOut={e => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)

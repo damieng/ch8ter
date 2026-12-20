@@ -52,7 +52,12 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
   const e = ext.toLowerCase().replace(/^\./, '')
 
   switch (e) {
-    case 'ch8':   return new Uint8Array(data.fontData)
+    case 'bin':   return new Uint8Array(data.fontData)
+    case 'ch8':
+      if (data.glyphWidth !== 8 || data.glyphHeight !== 8) {
+        throw new Error('ZX Spectrum CH8 export requires 8x8 fonts. Use .bin for other glyph sizes.')
+      }
+      return new Uint8Array(data.fontData)
     case 'bdf':   return writeBdf(data)
     case 'psf':   return writePsf(data)
     case 'yaff':  return writeYaff(data)

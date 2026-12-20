@@ -200,15 +200,12 @@ export function PngExportDialog({ font, onClose }: Props) {
   const imgW = settings.borderX * 2 + effectiveCols * (gw * settings.scale + settings.gapX) - settings.gapX
   const imgH = settings.borderY * 2 + effectiveRows * (gh * settings.scale + settings.gapY) - settings.gapY
 
+  const title = `Download as PNG - ${font.fileName.value}`
   return (
-    <DialogOverlay onClose={onClose} label="Export PNG">
+    <DialogOverlay onClose={onClose} label={title}>
       <form noValidate onSubmit={submitFields(handleDownload)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
-        <DialogHeader title="Export PNG" onClose={onClose} />
+        <DialogHeader title={title} onClose={onClose} />
         <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-gray-500">{font.fileName.value}</span>
-        </div>
-
         {/* Settings */}
         <ControlGroup surface="row" layout="settings" label="PNG export settings">
           <NumberField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />

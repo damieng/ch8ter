@@ -153,6 +153,13 @@ export function loadFontFile(
   const w = options?.width ?? 8
   const h = options?.height ?? 8
 
+  if (lower.endsWith('.bin')) {
+    return makeResult({
+      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
+      startChar: options?.startChar ?? 0, fontName: name,
+    })
+  }
+
   if (lower.endsWith('.draw')) {
     const result = parseDraw(new TextDecoder().decode(buf))
     return makeResult({
@@ -183,6 +190,7 @@ export function loadFontFile(
     const layout = layoutPsfGlyphs(result)
     return makeResult({
       fontData: layout.fontData, glyphWidth: result.glyphWidth, glyphHeight: result.glyphHeight,
+      meta: { format: `PSF${result.version}`, properties: {} },
       startChar: layout.startChar, populated: layout.populated, fontName: name,
     })
   }
@@ -196,8 +204,11 @@ export function loadFontFile(
 
   if (lower.endsWith('.fnt')) {
     const result = openFnt(buf)
+    const meta = result.source === 'atari8bit' ? { format: 'Atari 8-Bit', properties: {} }
+      : result.source === 'gdos' ? { ...result.meta, format: 'Atari ST GDOS' }
+      : result.meta
     return makeResult({
-      ...result, meta: result.meta ?? null,
+      ...result, meta,
       fontName: (result.meta as { family?: string } | null)?.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
       detectedCharset: result.source === 'atari8bit' ? 'atari'
@@ -350,7 +361,7 @@ export function loadFontFile(
   // Raw .ch8 format
   if (lower.endsWith('.ch8')) {
     return makeResult({
-      fontData: parseCh8(buf, h), glyphWidth: w, glyphHeight: h,
+      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 32, fontName: name,
       detectedCharset: 'zx',
     })

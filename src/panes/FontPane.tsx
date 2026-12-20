@@ -9,7 +9,7 @@ import { visibleGlyphIndices } from '../glyphVisibility'
 import { execClearGlyph, execDeleteSelection, execPasteGlyph, execTransformGlyph, undo, redo } from '../undoHistory'
 import { COLOR_SYSTEMS } from '../colorSystems'
 import { GlyphTile } from '../components/GlyphTile'
-import { SaveBar, ExportBar } from '../components/Toolbar'
+import { SaveBar } from '../components/Toolbar'
 import { ToolsDropdown } from '../components/ToolsDropdown'
 import { SelectDropdown } from '../components/SelectDropdown'
 import { FilterDropdown } from '../components/FilterDropdown'
@@ -332,7 +332,6 @@ export function FontPane({ font }: Props) {
       <div class="mb-3 shrink-0">
         <ControlGroup surface="font" label="Font commands">
           <SaveBar font={font} />
-          <ExportBar font={font} />
           <ControlGroup label="Selections and tools">
             <SelectDropdown font={font} />
             <ToolsDropdown font={font} />

@@ -31,7 +31,8 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | BBC Micro | `.bbc` | ✓ | ✓ | Also detected by magic bytes |
 | BBC Micro DFS | `.ssd` | ✓ | ✓ | VDU 23 fonts on a single-sided disk |
 | C64 GEOS | `.cvt` | ✓ | ✓ | One point size per VLIR record; opens as container |
-| Ch8 | `.ch8` | ✓ | ✓ | Configurable dimensions, default 8x8 |
+| Raw Bitmap | `.bin` | ✓ | ✓ | Headerless packed glyphs, configurable dimensions |
+| ZX Spectrum Bitmap | `.ch8` | ✓ | ✓ | Saving requires 8×8 glyphs |
 | Commodore 64 | `.64c` | ✓ | ✓ | |
 | Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
@@ -51,15 +52,13 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
 | Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
 
-**Save As → Generic → TrueType** offers standard and variable fonts in both TrueType (`.ttf`) and WOFF (`.woff`) in the web editor.
+**Save As** repeats the open font's format at the top when a matching save option is available.
 
-**Export**
+**Save As → Image** offers **Raw Bitmap** (`.bin`) for any glyph size, **PNG...** for a configurable tile sheet and **BMFont** for an AngelCode descriptor (`.fnt`) and its texture atlas (`.png`). For 8×8 glyphs, **Save As → ZX Spectrum** also offers **ZX Spectrum Bitmap** (`.ch8`).
 
-| Format | Extension |
-|--------|-----------|
-| AngelCode BMFont | `.fnt` + `.png` |
-| PNG tile sheet | `.png` |
-| Source code | `.h`, `.cs`, `.rs`, `.ts`, `.bas`, `.z80.asm`, `.6502.asm`, `.68000.asm`, `.x86.asm` |
+**Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
+
+**Save As → TrueType** offers standard and variable fonts in both TrueType (`.ttf`) and WOFF (`.woff`) in the web editor.
 
 ### Glyph editing
 
@@ -137,7 +136,7 @@ Batch convert fonts from the command line:
 ch8ter convert <input-file> <format> [output-file] [options]
 ```
 
-Output formats include `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
+Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
 
 Options: `--width`, `--height`, `--start-char`, `--name`, `--baseline`
 
