@@ -1,0 +1,202 @@
+import { containerFormats, type ContainerFormat } from '../containerSave'
+import type { FontContainer } from '../store'
+import { MenuItem, MenuSeparator } from './Controls'
+import { SubMenu } from './SubMenu'
+import { C64_ROM, MSX_FONT } from '../fileFormats/screenFontParser'
+
+// The writer key identifies the format even when several share a file extension.
+const formats = {
+  bin: ['Raw Bitmap', '.bin'],
+  bmfont: ['BMFont', '.fnt + .png'],
+  bdf: ['BDF', '.bdf'],
+  draw: ['Draw', '.draw'],
+  yaff: ['YAFF', '.yaff'],
+  ttf: ['TrueType', '.ttf'],
+  cff: ['PostScript (CFF)', '.otf'],
+  cff2: ['PostScript (CFF2)', '.otf'],
+  ufo: ['UFO', '.ufoz'],
+  glyphs: ['Glyphs 3', '.glyphs'],
+  variableCff2: ['Variable PostScript', '.otf'],
+  woff: ['WOFF', '.woff'],
+  variableTtf: ['Variable TrueType', '.ttf'],
+  variableWoff: ['Variable WOFF', '.woff'],
+  bas: ['Amstrad CPC BASIC', '.bas'],
+  cpcdsk: ['Amstrad CPC Disk', '.dsk'],
+  com: ['Amstrad CP/M Plus', '.com'],
+  atari8: ['Atari 8-Bit', '.fnt'],
+  fnt: ['Atari ST', '.fnt'],
+  bbc: ['BBC Micro VDU 23', '.bbc'],
+  ssd: ['BBC Micro DFS Disk', '.ssd'],
+  amiga: ['Amiga Font', '.lha'],
+  c64mixed: ['C64 Mixed Case', '.64c'],
+  c64upper: ['C64 Uppercase / Graphics', '.64c'],
+  c64rom: ['C64 Character ROM', '.bin'],
+  msx: ['MSX International', '.fnt'],
+  geos: ['C64 GEOS', '.cvt'],
+  cpi: ['DOS Code Page', '.cpi'],
+  ega: ['EGA/VGA', '.com'],
+  windows: ['Windows Font', '.fnt'],
+  fon: ['Windows Library', '.fon'],
+  psf: ['Linux PSF2', '.psf'],
+  psf1: ['Linux PSF1', '.psf'],
+  pcf: ['X11 PCF', '.pcf'],
+  pdb: ['Palm OS Bitmap', '.pdb'],
+  prc: ['Fonts4OS5', '.prc'],
+  ch8: ['ZX Spectrum Bitmap', '.ch8'],
+  fzx: ['ZX Spectrum FZX', '.fzx'],
+  tap: ['ZX Spectrum Tape', '.tap'],
+  dsk: ['ZX Spectrum +3 Disk', '.dsk'],
+  mgt: ['ZX Spectrum MGT Disk', '.mgt'],
+} as const
+
+type Format = keyof typeof formats
+
+export function currentSaveFormat(fileName: string, charset: string, format?: string): Format | undefined {
+  // Multi-font COM files append the strike dimensions to the display name.
+  const extension = fileName.toLowerCase().replace(/ \(\d+×\d+\)$/, '').match(/\.\w+$/)?.[0]
+  if (format === 'BMFont' || format === 'AngelCode BMFont') return 'bmfont'
+  if (format === 'Amiga NFNT') return 'amiga'
+  if (format === C64_ROM) return 'c64rom'
+  if (format === MSX_FONT || extension === '.msx') return 'msx'
+  switch (extension) {
+    case '.64c': return charset === 'c64upper' ? 'c64upper' : 'c64mixed'
+    case '.raw': return 'bin'
+    case '.psf':
+    case '.psfu': return format === 'PSF1' ? 'psf1' : 'psf'
+    case '.com':
+      if (format === 'PC Magazine TSR') return undefined
+      if (format === 'CP/M Plus') return 'com'
+      if (format === 'EGA/VGA') return 'ega'
+      return charset === 'cpm' ? 'com' : 'ega'
+    case '.dsk':
+      if (format === 'Amstrad CPC DSK') return 'cpcdsk'
+      if (format === 'ZX Spectrum +3 DSK') return 'dsk'
+      return charset === 'cpc' ? 'cpcdsk' : 'dsk'
+    case '.fnt':
+      if (format?.startsWith('Windows FNT')) return 'windows'
+      if (format === 'Atari 8-Bit') return 'atari8'
+      if (format === 'Atari ST GDOS') return 'fnt'
+      // Older workspaces only recorded the codepage for these formats.
+      if (charset === 'atari') return 'atari8'
+      if (charset === 'atarist') return 'fnt'
+      if (charset === 'msx') return 'msx'
+      return undefined
+    default:
+      return (Object.keys(formats) as Format[]).find(key => formats[key][1] === extension)
+  }
+}
+
+export function ContainerSaveMenu({ container, saveAs, close }: {
+  container: FontContainer
+  saveAs: (format: ContainerFormat, extension: string) => void
+  close: () => void
+}) {
+  const keys = containerFormats(container)
+  const current = currentSaveFormat(container.fileName, container.fonts[0]?.charsetKey ?? '', container.format)
+  const first = keys.find(key => key === current)
+  if (first) keys.unshift(...keys.splice(keys.indexOf(first), 1))
+  if (!keys.length) return <div class="px-3 py-2 text-xs text-gray-500">No compatible container formats</div>
+  return <>{keys.map(key => {
+    const [name, extension] = formats[key]
+    return <MenuItem key={key} shortcut={extension} onSelect={() => {
+      close()
+      saveAs(key, extension)
+    }}>{name}</MenuItem>
+  })}</>
+}
+
+export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
+  is8x8: boolean
+  current?: Format
+  saveAs: (format: Format, extension: string) => void
+  openDialog: (dialog: 'source' | 'png') => void
+  close: () => void
+}) {
+  function item(key: Format) {
+    const [name, extension] = formats[key]
+    function select() {
+      close()
+      saveAs(key, extension)
+    }
+    return <MenuItem key={key} shortcut={extension} onSelect={select}>{name}</MenuItem>
+  }
+
+  return (
+    <>
+      {current && (is8x8 || !['ch8', 'msx', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
+        {item(current)}
+        <MenuSeparator />
+      </>}
+      <SubMenu label="Image">
+        {item('bin')}
+        <MenuItem shortcut=".png" onSelect={() => { close(); openDialog('png') }}>PNG...</MenuItem>
+        {item('bmfont')}
+      </SubMenu>
+      <SubMenu label="Text">
+        {item('bdf')}
+        {item('draw')}
+        {item('yaff')}
+        <MenuSeparator />
+        <MenuItem onSelect={() => { close(); openDialog('source') }}>Source Code...</MenuItem>
+      </SubMenu>
+      <SubMenu label="Outline">
+        {item('ttf')}
+        {item('cff')}
+        {item('cff2')}
+        {item('ufo')}
+        {item('glyphs')}
+        <MenuSeparator />
+        {item('variableTtf')}
+        {item('variableCff2')}
+        <MenuSeparator />
+        {item('woff')}
+        {item('variableWoff')}
+      </SubMenu>
+      <MenuSeparator />
+      <SubMenu label="Amstrad">
+        {item('bas')}
+        {item('cpcdsk')}
+        {item('com')}
+      </SubMenu>
+      <SubMenu label="Atari">
+        {item('atari8')}
+        {item('fnt')}
+      </SubMenu>
+      <SubMenu label="BBC Micro">
+        {item('bbc')}
+        {item('ssd')}
+      </SubMenu>
+      <SubMenu label="Commodore & Amiga">
+        {item('amiga')}
+        {is8x8 && item('c64mixed')}
+        {is8x8 && item('c64upper')}
+        {is8x8 && item('c64rom')}
+        {item('geos')}
+      </SubMenu>
+      <SubMenu label="DOS & Windows">
+        {item('cpi')}
+        {item('ega')}
+        {item('windows')}
+        {item('fon')}
+      </SubMenu>
+      <SubMenu label="Linux & X11">
+        {item('psf')}
+        {item('psf1')}
+        {item('pcf')}
+      </SubMenu>
+      {is8x8 && item('msx')}
+      <SubMenu label="Palm OS">
+        {item('pdb')}
+        {item('prc')}
+      </SubMenu>
+      <SubMenu label="ZX Spectrum">
+        {item('dsk')}
+        {is8x8 && item('ch8')}
+        {item('fzx')}
+        {item('mgt')}
+        {item('tap')}
+        {item('com')}
+      </SubMenu>
+    </>
+  )
+}

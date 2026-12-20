@@ -361,6 +361,8 @@ export interface ContainerMeta {
 
 export interface FontContainer {
   id: string
+  /** Complete source database, including grayscale resources outside the bitmap editor. */
+  originalPrc?: Uint8Array
   fileName: string
   format: string
   meta: ContainerMeta | null

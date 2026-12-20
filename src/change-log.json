@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.12.0",
+    "date": "2026-12-20",
+    "changes": [
+      "Use Tools → Fill Special to add missing symbols or replace selected glyphs from 10 character sets, with a preview and one-step undo",
+      "Find all downloads under Save As, grouped by platform or by Image, Text and Outline, with the current format first when available",
+      "Share named presets between PNG import and export, and pick the ink colour directly from a multicolour image",
+      "Export TrueType, PostScript and WOFF outlines, including variable fonts with adjustable roundness and pixel size",
+      "Export editable outlines as a Glyphs 3 file (.glyphs) or UFO 3 package (.ufoz) from Save As → Outline or the command line",
+      "Open and save BBC Micro DFS (.ssd), ZX Spectrum +3 (.dsk) and DISCiPLE or +D (.mgt) font disks",
+      "Read and write Amstrad CPC fonts as BASIC SYMBOL definitions (.bas) or on CPC disk images (.dsk)",
+      "Edit both Commodore 64 character banks in a single ROM, or open and save mixed-case and uppercase/graphics fonts separately",
+      "Open and save MSX International fonts (.fnt and .msx) with their own character map",
+      "Browse Palm OS Fonts4OS5 packages (.prc) at 72 and 144 dpi and save individual fonts or the complete package",
+      "Use Save Container As to download a whole font collection in one file",
+      "Save raw bitmaps of any glyph size as .bin and 8×8 ZX Spectrum bitmaps as .ch8",
+      "Convert the new font and disk formats and export outline fonts from the command line"
+    ]
+  },
+  {
+    "version": "0.11.1",
+    "date": "2026-12-20",
+    "changes": [
+      "Create fonts with the Tandy CoCo 3 (GIME) codepage and preview them with its 64-colour RGB palette",
+      "Buttons, dropdowns, text fields and checkboxes now look consistent across windows and dialogs, with a solid fill for selected buttons",
+      "Open the Workspace menu from the monitor icon with a down arrow",
+      "Use the arrow keys or type to find a dropdown option, then press Enter to select it or Escape to close the list",
+      "Windows and dialogs now use compact title bars, with room for controls even when titles are long",
+      "Close Font Properties, Glyph Properties and Container Properties with the X to discard edits",
+      "Number fields show errors beside invalid values and keep the last valid preview while you type",
+      "Set Advances now requires whole pixels, and Glyph Properties checks SWIDTH, DWIDTH, BBX and INDEX before saving"
+    ]
+  },
+  {
     "version": "0.11.0",
     "date": "2026-12-19",
     "changes": [

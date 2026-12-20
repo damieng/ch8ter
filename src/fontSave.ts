@@ -19,6 +19,8 @@ export interface FontWriteData {
   descender?: number
   tracking?: number
   detectedCharset?: string
+  encodings?: number[] | null
+  c64Rom?: Uint8Array
 }
 
 import { writeBdf } from './fileFormats/bdfWriter'
@@ -33,24 +35,56 @@ import { writeBbc } from './fileFormats/bbcWriter'
 import { writeEgaCom } from './fileFormats/egaComWriter'
 import { writeAtari8Bit } from './fileFormats/atari8BitWriter'
 import { writePdbFont } from './fileFormats/pdbFontWriter'
+import { writeOpenType } from './fileFormats/openType'
+import { writeUfo } from './fileFormats/ufoWriter'
+import { writeGlyphs } from './fileFormats/glyphsWriter'
+import { ttfToWoff } from './fileFormats/woffExport'
+import { writeFonts4OS5 } from './fileFormats/fonts4os5Writer'
 import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
 import { writeCpi } from './fileFormats/cpiWriter'
 import { writeFon } from './fileFormats/fonWriter'
 import { writeGeosCvt } from './fileFormats/geosWriter'
 import { write64c } from './fileFormats/c64Writer'
+import { screenBitmap, writeC64Rom } from './fileFormats/screenFontWriter'
 import { writeTap } from './fileFormats/tapWriter'
+import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
+import { writeCpcBasic } from './fileFormats/cpcBasicWriter'
 import { writePsf1 } from './fileFormats/psfWriter'
 import { writeLhaArchive } from './containers/lhaWriter'
 import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 
 /** Formats whose output is text (useful for setting Blob MIME type). */
-export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw'])
+export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
+
+// WOFF compression is asynchronous in the browser and Node.
+export async function saveFontFileAsync(ext: string, data: FontConversionData): Promise<Uint8Array | string> {
+  const key = ext.toLowerCase().replace(/^\./, '')
+  if (key === 'woff' || key === 'variablewoff') {
+    const ttf = writeOpenType(data, key === 'woff' ? 'ttf' : 'variableTtf')
+    return new Uint8Array(await ttfToWoff(ttf))
+  }
+  return saveFontFile(ext, data)
+}
 
 export function saveFontFile(ext: string, data: FontConversionData): Uint8Array | string {
   const e = ext.toLowerCase().replace(/^\./, '')
 
   switch (e) {
-    case 'ch8':   return new Uint8Array(data.fontData)
+    case 'glyphs': return writeGlyphs(data)
+    case 'ufo':
+    case 'ufoz': return writeUfo(data)
+    case 'otf': return new Uint8Array(writeOpenType(data, 'cff'))
+    case 'ttf':
+    case 'cff':
+    case 'cff2': return new Uint8Array(writeOpenType(data, e))
+    case 'variablettf': return new Uint8Array(writeOpenType(data, 'variableTtf'))
+    case 'variablecff2': return new Uint8Array(writeOpenType(data, 'variableCff2'))
+    case 'bin':   return new Uint8Array(data.fontData)
+    case 'ch8':
+      if (data.glyphWidth !== 8 || data.glyphHeight !== 8) {
+        throw new Error('ZX Spectrum CH8 export requires 8x8 fonts. Use .bin for other glyph sizes.')
+      }
+      return new Uint8Array(data.fontData)
     case 'bdf':   return writeBdf(data)
     case 'psf':   return writePsf(data)
     case 'yaff':  return writeYaff(data)
@@ -60,6 +94,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'windows': return writeWindowsFnt(data)
     case 'pcf':   return writePcf(data)
     case 'pdb':   return writePdbFont(data)
+    case 'prc':   return writeFonts4OS5(data)
     case 'amiga': {
       // Full Amiga installation as an LHA archive: the .font directory file
       // plus the size-suffixed hunk font in the standard FONTS: layout
@@ -68,11 +103,20 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'atari8': return writeAtari8Bit(data)
     case 'ega':   return writeEgaCom(data)
     case 'bbc':   return writeBbc(data)
+    case 'ssd':   return writeSsd(data)
+    case 'bas':   return writeCpcBasic(data)
+    case 'cpcdsk': return writeDsk(data, 'cpc')
+    case 'dsk':   return writeDsk(data, 'plus3')
+    case 'mgt':   return writeMgt(data)
     case 'com':   return exportCpm(data)
     case 'cpi':   return writeCpi(data)
     case 'fon':   return writeFon(data)
     case 'geos':  return writeGeosCvt(data)
     case '64c':   return write64c(data)
+    case 'c64mixed': return write64c(data, 'c64')
+    case 'c64upper': return write64c(data, 'c64upper')
+    case 'c64rom': return writeC64Rom(data)
+    case 'msx': return screenBitmap(data, 'msx')
     case 'tap':   return writeTap(data)
     case 'psf1':  return writePsf1(data)
     default:

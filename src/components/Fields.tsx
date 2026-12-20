@@ -16,9 +16,10 @@ interface LabelProps {
   hideLabel?: boolean
   unit?: string
   hint?: string
+  hintAsTooltip?: boolean
 }
 
-export function Field({ label, hideLabel, unit, hint, error, children }: LabelProps & {
+export function Field({ label, hideLabel, unit, hint, hintAsTooltip, error, children }: LabelProps & {
   error?: string
   children: (props: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) => ComponentChildren
 }) {
@@ -32,7 +33,7 @@ export function Field({ label, hideLabel, unit, hint, error, children }: LabelPr
           {children({ id, 'aria-describedby': describedBy || undefined, 'aria-invalid': error ? true : undefined })}
           {unit && <span class="field-unit" id={id + '-unit'}>{unit}</span>}
         </div>
-        {hint && <div class="field-hint" id={id + '-hint'}>{hint}</div>}
+        {hint && <div class="field-hint" role={hintAsTooltip ? 'tooltip' : undefined} id={id + '-hint'}>{hint}</div>}
         {error && <div class="field-error" role="alert" id={id + '-error'}>{error}</div>}
       </div>
     </div>

@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { createFont } from '../fontModel'
-import { setPixel } from '../fontOps'
-import { exportTtf } from './ttfExport'
-import { exportVarTtf } from './ttfVarExport'
+import { fontToConversionData, setPixel } from '../fontOps'
+import { writeOpenType } from './openType'
+import { saveFontFile, saveFontFileAsync } from '../fontSave'
 import { ttfToWoff } from './woffExport'
 import { calcChecksum, assembleTtf } from './ttfUtils'
+
+const exportTtf = (f: ReturnType<typeof createFont>) => writeOpenType(fontToConversionData(f), 'ttf')
+const exportVarTtf = (f: ReturnType<typeof createFont>) => writeOpenType(fontToConversionData(f), 'variableTtf')
 
 /** 8x8 font with a few inked glyphs, enough for a real glyf/loca table. */
 function makeFont(w = 8, h = 8, count = 96, start = 32) {
@@ -161,11 +164,102 @@ describe('exportVarTtf', () => {
     expect(dir.has('glyf')).toBe(true)
     expect(dir.has('fvar')).toBe(true)
     expect(dir.has('gvar')).toBe(true)
+    expect(dir.has('fpgm')).toBe(true)
+    expect(dir.has('prep')).toBe(true)
   })
 
   it('is deterministic for the same font', () => {
     const f = makeFont()
     expect([...new Uint8Array(exportVarTtf(f))]).toEqual([...new Uint8Array(exportVarTtf(f))])
+  })
+})
+
+describe('OpenType outlines', () => {
+  it.each(['cff', 'cff2', 'variableCff2'] as const)('writes %s in an OTTO container', format => {
+    const f = fontToConversionData(makeFont(11, 13))
+    const buf = writeOpenType(f, format)
+    const v = new DataView(buf)
+    const dir = tables(buf)
+    const cff = dir.get(format === 'cff' ? 'CFF ' : 'CFF2')!
+    expect(v.getUint32(0)).toBe(0x4f54544f)
+    expect(v.getUint8(cff.offset)).toBe(format === 'cff' ? 1 : 2)
+    expect(dir.has('glyf')).toBe(false)
+    expect(dir.has('loca')).toBe(false)
+    expect(dir.has('gvar')).toBe(false)
+    expect(dir.get('maxp')!.length).toBe(6)
+    expect(v.getUint32(dir.get('maxp')!.offset)).toBe(0x5000)
+    expect(v.getUint16(dir.get('maxp')!.offset + 4)).toBe(f.glyphCount + 1)
+    expect(calcChecksum(new Uint8Array(buf))).toBe(0xb1b0afba)
+    for (const tag of ['STAT', 'fvar', 'HVAR']) expect(dir.has(tag)).toBe(format === 'variableCff2')
+    if (format === 'variableCff2') {
+      const axes = dir.get('fvar')!.offset + 16
+      expect(v.getUint32(axes)).toBe(0x524f4e44) // ROND
+      expect(v.getUint32(axes + 20)).toBe(0x5049584c) // PIXL
+    }
+  })
+
+  it.each(['ttf', 'variableTtf', 'cff', 'cff2', 'variableCff2'] as const)(
+    'shares the baseline, advances and supplementary Unicode mapping in %s', format => {
+      const f = fontToConversionData(makeFont())
+      f.baseline = 5
+      f.spacingMode = 'proportional'
+      f.glyphMeta = [{ dwidth: [3, 0] }, { bbx: [5, 8, 0, 0] }]
+      f.encodings = [32, 0x1fb00]
+      const buf = writeOpenType(f, format)
+      const dir = tables(buf)
+      const v = new DataView(buf)
+      const first = format === 'variableTtf' ? 2 : 1
+      const hmtx = dir.get('hmtx')!.offset + first * 4
+      expect(v.getUint16(hmtx)).toBe(300)
+      expect(v.getUint16(hmtx + 4)).toBe(500)
+      expect(v.getUint16(hmtx + 8)).toBe(800)
+      expect(v.getUint32(dir.get('post')!.offset + 12)).toBe(0)
+      expect(v.getInt16(dir.get('hhea')!.offset + 4)).toBe(600)
+      expect(v.getInt16(dir.get('hhea')!.offset + 6)).toBe(-200)
+      const cmap = dir.get('cmap')!.offset
+      const full = cmap + v.getUint32(cmap + 16)
+      expect(v.getUint16(full)).toBe(12)
+      const last = full + v.getUint32(full + 4) - 12
+      expect(v.getUint32(last)).toBe(0x1fb00)
+      expect(v.getUint32(last + 8)).toBe(first + 1)
+    })
+
+  it('encodes an isolated pixel in the second byte and keeps the blank .notdef', () => {
+    const font = createFont(new Uint8Array(4), 'dot.bin', 65, 10, 2)
+    setPixel(font, 0, 9, 1, true)
+    const data = fontToConversionData(font)
+    data.baseline = 1
+    const buf = writeOpenType(data, 'cff2')
+    const cff = tables(buf).get('CFF2')!
+    const v = new DataView(buf, cff.offset, cff.length)
+    // Static CFF2 Top DICT ends in a long offset followed by CharStrings (17).
+    const topEnd = 5 + v.getUint16(3)
+    expect(v.getUint8(topEnd - 1)).toBe(17)
+    const index = v.getUint32(topEnd - 5)
+    expect(v.getUint32(index)).toBe(2)
+    expect(v.getUint8(index + 4)).toBe(1)
+    expect(v.getUint8(index + 5)).toBe(v.getUint8(index + 6))
+    const start = index + 8
+    const length = v.getUint8(index + 7) - 1
+    // Move to (900, 0), then trace right, up and left. Closure is implicit.
+    expect([...new Uint8Array(buf, cff.offset + start, length)]).toEqual([250, 24, 139, 21, 239, 6, 239, 7, 39, 6])
+  })
+
+  it('supports the CLI alias and both compressed web fonts', async () => {
+    const f = fontToConversionData(makeFont())
+    expect(saveFontFile('.otf', f)).toEqual(saveFontFile('cff', f))
+    for (const key of ['woff', 'variableWoff']) {
+      const bytes = await saveFontFileAsync(key, f) as Uint8Array
+      expect(String.fromCharCode(...bytes.subarray(0, 4))).toBe('wOFF')
+    }
+  })
+
+  it('rejects out-of-range advances and glyph counts before they wrap', () => {
+    const f = fontToConversionData(makeFont())
+    f.spacingMode = 'proportional'
+    f.glyphMeta = [{ dwidth: [900, 0] }]
+    expect(() => writeOpenType(f, 'cff')).toThrow(/advance/)
+    expect(() => writeOpenType({ ...f, glyphCount: 65535 }, 'ttf')).toThrow(/glyphs/)
   })
 })
 

@@ -18,11 +18,15 @@ import { openFnt } from './fileFormats/fntOpener'
 import { openCom } from './fileFormats/comOpener'
 import { parsePcf } from './fileFormats/pcfParser'
 import { parsePdbFont } from './fileFormats/pdbFontParser'
+import { parseFonts4OS5 } from './fileFormats/fonts4os5Parser'
 import { parseCh8 } from './fileFormats/ch8Format'
+import { parse64c, parseC64Rom, parseMsxFont, screenFormat, type ScreenFormat } from './fileFormats/screenFontParser'
 import { parseAmigaFont, isAmigaHunk } from './fileFormats/amigaFontParser'
 import { parseBbc, isBbcFont } from './fileFormats/bbcParser'
 import { parseSbit, isSbitFont } from './fileFormats/sbitParser'
 import { pickTapFont } from './fileFormats/tapParser'
+import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
+import { parseCpcBasic } from './fileFormats/cpcBasicParser'
 import { parseGeosCvt } from './fileFormats/geosParser'
 import { bdfCharsetMap } from './charsets'
 import { bpr } from './bitUtils'
@@ -46,12 +50,19 @@ export interface FontConversionData {
   ascender?: number
   descender?: number
   tracking?: number
+  xHeight?: number
+  capHeight?: number
+  c64Rom?: Uint8Array
 }
 
 export interface LoadOptions {
   width?: number
   height?: number
   startChar?: number
+  diskFont?: number
+  prcFont?: number
+  inputFormat?: ScreenFormat | 'bin'
+  c64Bank?: 'upper' | 'mixed'
 }
 
 export function baseName(filename: string): string {
@@ -135,6 +146,14 @@ function makeResult(
   }
 }
 
+export function loadPrcFonts(buf: ArrayBuffer): FontConversionData[] {
+  return parseFonts4OS5(buf).map(font => makeResult({
+    ...font,
+    spacingMode: detectPropSpacing(font.glyphMeta, font.glyphWidth) ? 'proportional' : 'monospace',
+    detectedCharset: 'palmos', useCalcMissing: true,
+  }))
+}
+
 // --- Main loader ---
 
 export function loadFontFile(
@@ -144,8 +163,38 @@ export function loadFontFile(
 ): FontConversionData {
   const lower = filename.toLowerCase()
   const name = baseName(filename)
+  if (options?.diskFont !== undefined && !isFontDisk(lower)) {
+    throw new Error('--disk-font requires an SSD, DSK or MGT image')
+  }
+  if (options?.prcFont !== undefined && !lower.endsWith('.prc'))
+    throw new Error('--prc-font requires a Fonts4OS5 PRC file')
+  if (lower.endsWith('.prc')) {
+    const fonts = loadPrcFonts(buf)
+    const selected = fonts[(options?.prcFont ?? 1) - 1]
+    if (!selected) throw new Error(`Choose --prc-font from 1 to ${fonts.length}`)
+    return selected
+  }
   const w = options?.width ?? 8
   const h = options?.height ?? 8
+
+  const input = options?.inputFormat ?? screenFormat(lower, buf)
+  if (options?.c64Bank && input !== 'c64rom') throw new Error('--c64-bank requires a C64 character ROM')
+  if (input === 'c64rom') {
+    const banks = parseC64Rom(buf)
+    const selected = banks.find(f => f.detectedCharset === (options?.c64Bank === 'mixed' ? 'c64' : 'c64upper'))!
+    return makeResult({ ...selected, fontName: name, c64Rom: new Uint8Array(buf) })
+  }
+  if (input === 'c64mixed' || input === 'c64upper') {
+    const result = parse64c(buf, input === 'c64upper' ? 'c64upper' : 'c64')
+    return makeResult({ ...result, fontName: name })
+  }
+  if (input === 'msx') return makeResult({ ...parseMsxFont(buf), fontName: name })
+  if (input === 'bin' || lower.endsWith('.bin')) {
+    return makeResult({
+      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
+      startChar: options?.startChar ?? 0, fontName: name,
+    })
+  }
 
   if (lower.endsWith('.draw')) {
     const result = parseDraw(new TextDecoder().decode(buf))
@@ -177,6 +226,7 @@ export function loadFontFile(
     const layout = layoutPsfGlyphs(result)
     return makeResult({
       fontData: layout.fontData, glyphWidth: result.glyphWidth, glyphHeight: result.glyphHeight,
+      meta: { format: `PSF${result.version}`, properties: {} },
       startChar: layout.startChar, populated: layout.populated, fontName: name,
     })
   }
@@ -190,8 +240,11 @@ export function loadFontFile(
 
   if (lower.endsWith('.fnt')) {
     const result = openFnt(buf)
+    const meta = result.source === 'atari8bit' ? { format: 'Atari 8-Bit', properties: {} }
+      : result.source === 'gdos' ? { ...result.meta, format: 'Atari ST GDOS' }
+      : result.meta
     return makeResult({
-      ...result, meta: result.meta ?? null,
+      ...result, meta,
       fontName: (result.meta as { family?: string } | null)?.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
       detectedCharset: result.source === 'atari8bit' ? 'atari'
@@ -249,6 +302,24 @@ export function loadFontFile(
     })
   }
 
+  if (isFontDisk(lower)) {
+    const { fonts } = parseFontDisk(filename, buf)
+    const best = options?.diskFont === undefined
+      ? fonts.reduce((a, b) => a.fontData.length >= b.fontData.length ? a : b)
+      : fonts[options.diskFont - 1]
+    if (!best) throw new Error(`Disk font index out of range (1-${fonts.length})`)
+    return makeResult({
+      ...best, glyphWidth: 8, glyphHeight: 8, baseline: best.detectedCharset === 'bbc' ? 6 : 7,
+    })
+  }
+
+  if (lower.endsWith('.bas')) {
+    return makeResult({
+      ...parseCpcBasic(new Uint8Array(buf)), glyphWidth: 8, glyphHeight: 8,
+      fontName: name, detectedCharset: 'cpc',
+    })
+  }
+
   if (lower.endsWith('.bbc')) {
     const result = parseBbc(buf)
     return makeResult({
@@ -281,16 +352,6 @@ export function loadFontFile(
         detectedCharset: 'bbc',
       })
     }
-  }
-
-  if (lower.endsWith('.64c')) {
-    // Full C64 character sets are 2048 bytes (256 chars x 8 rows)
-    const dataLen = Math.max(0, Math.min(256 * 8, buf.byteLength - 2))
-    return makeResult({
-      fontData: new Uint8Array(buf.slice(2, 2 + dataLen)), glyphWidth: 8, glyphHeight: 8,
-      startChar: 0, baseline: 6, fontName: name,
-      detectedCharset: 'c64',
-    })
   }
 
   // ZX Spectrum TAP — largest font-sized CODE block (multiple fonts open as
@@ -326,7 +387,7 @@ export function loadFontFile(
   // Raw .ch8 format
   if (lower.endsWith('.ch8')) {
     return makeResult({
-      fontData: parseCh8(buf, h), glyphWidth: w, glyphHeight: h,
+      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 32, fontName: name,
       detectedCharset: 'zx',
     })

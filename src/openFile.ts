@@ -7,14 +7,16 @@
 // descriptor; the component only applies the result.
 
 import type { FontConversionData } from './fontLoad'
-import { loadFontFile, UnknownFormatError } from './fontLoad'
-import type { ContainerFont, ContainerMeta } from './store'
+import { loadFontFile, loadPrcFonts, UnknownFormatError } from './fontLoad'
+import type { ContainerFont, ContainerMeta, FontContainer } from './store'
 import type { Charset } from './charsets'
 import type { ComSingleResult } from './fileFormats/comOpener'
 import { parseFon } from './fileFormats/fonParser'
+import { C64_ROM, parseC64Rom, screenFormat } from './fileFormats/screenFontParser'
 import { parseCpi } from './fileFormats/cpiParser'
 import { decompressCpx } from './fileFormats/cpxDecoder'
 import { extractTapFonts } from './fileFormats/tapParser'
+import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
 import { openCom } from './fileFormats/comOpener'
@@ -28,14 +30,7 @@ export interface FontDescriptor {
   result: FontConversionData
 }
 
-export interface ContainerDescriptor {
-  /** File name to record on the container. */
-  fileName: string
-  /** Short format label, e.g. "CPI (FONT)" or "ZX Spectrum TAP". */
-  format: string
-  meta: ContainerMeta | null
-  fonts: ContainerFont[]
-}
+export type ContainerDescriptor = Omit<FontContainer, 'id'>
 
 /** What opening a file produced: fonts, a container, a raw-import prompt, or an error. */
 export type OpenOutcome =
@@ -147,6 +142,56 @@ function openCpi(name: string, buf: ArrayBuffer): OpenOutcome {
     fontData: f.fontData,
   }))
   return container(name, `CPI (${result.variant})`, fonts, { properties: result.properties })
+}
+
+function openPrc(name: string, buf: ArrayBuffer): OpenOutcome {
+  const fonts = loadPrcFonts(buf)
+  if (fonts.length === 1) return { kind: 'font', descriptor: { name, result: fonts[0] } }
+  const entries: ContainerFont[] = fonts.map(f => {
+    const properties = f.meta!.properties
+    const label = `${properties.PALM_STYLE} (${properties.PALM_DENSITY} dpi)`
+    return {
+      ...EMPTY_DEVICE,
+      label, codepage: 0, charsetKey: 'palmos',
+      width: f.glyphWidth, height: f.glyphHeight, startChar: f.startChar, numChars: f.glyphCount,
+      fontData: f.fontData, glyphMeta: f.glyphMeta, populated: f.populated,
+      baseline: f.baseline, spacingMode: f.spacingMode,
+      meta: f.meta,
+    }
+  })
+  return {
+    kind: 'container',
+    descriptor: {
+      fileName: name, format: 'Palm OS Fonts4OS5', meta: null, fonts: entries,
+      originalPrc: new Uint8Array(buf.slice(0)),
+    },
+  }
+}
+
+function openC64Rom(name: string, buf: ArrayBuffer): OpenOutcome {
+  return container(name, C64_ROM, parseC64Rom(buf).map(bank => ({
+    ...EMPTY_DEVICE, label: bank.meta.family, codepage: 0, charsetKey: bank.detectedCharset,
+    width: 8, height: 8, startChar: 0, numChars: 256, baseline: bank.baseline,
+    fontData: bank.fontData, meta: bank.meta,
+  })))
+}
+
+function openDisk(name: string, buf: ArrayBuffer): OpenOutcome {
+  const { format, fonts } = parseFontDisk(name, buf)
+  return container(name, format, fonts.map(f => ({
+    ...EMPTY_DEVICE,
+    label: f.fontName,
+    meta: { family: f.fontName, properties: {} },
+    codepage: 0,
+    width: 8,
+    height: 8,
+    startChar: f.startChar,
+    numChars: f.fontData.length / 8,
+    fontData: f.fontData,
+    populated: f.populated,
+    baseline: f.detectedCharset === 'bbc' ? 6 : 7,
+    charsetKey: f.detectedCharset,
+  })))
 }
 
 /** .tap: ZX Spectrum tape images; font-sized CODE blocks. */
@@ -261,6 +306,8 @@ interface FormatRoute {
 }
 
 const ROUTES: FormatRoute[] = [
+  { errorLabel: 'Failed to open Fonts4OS5 font', matches: n => n.endsWith('.prc'), open: openPrc },
+  { errorLabel: 'Failed to open disk image', matches: isFontDisk, open: openDisk },
   { errorLabel: 'Failed to open FON', matches: n => n.endsWith('.fon'), open: openFon },
   { errorLabel: 'Failed to decompress CPX', matches: n => n.endsWith('.cpx'), open: openCpx },
   { errorLabel: 'Failed to open CPI', matches: n => n.endsWith('.cpi'), open: openCpi },
@@ -278,8 +325,13 @@ const ROUTES: FormatRoute[] = [
  */
 export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome {
   const lower = name.toLowerCase()
+  const screen = screenFormat(lower, buf)
+  if (screen === 'c64rom') return attempt('Failed to open C64 character ROM', () => openC64Rom(name, buf))
   const route = ROUTES.find(r => r.matches(lower, buf))
   if (route) return attempt(route.errorLabel, () => route.open(name, buf))
+
+  // Headerless bitmaps need the user's dimensions before decoding in the editor.
+  if (!screen && lower.endsWith('.bin')) return { kind: 'raw', name, buffer: buf }
 
   // Nothing specific matched: hand it to the generic loader, which detects the
   // format from the bytes, or offer the raw import dialog if it recognises none
@@ -302,7 +354,10 @@ function comResultToConversionData(result: ComSingleResult, charsetKey: Charset)
     startChar: result.startChar,
     glyphCount: bpg > 0 ? Math.floor(result.fontData.length / bpg) : 0,
     baseline: result.glyphHeight - 1,
-    meta: null,
+    meta: {
+      format: result.source === 'cpm' ? 'CP/M Plus' : result.source === 'ega' ? 'EGA/VGA' : 'PC Magazine TSR',
+      properties: {},
+    },
     encodings: null,
     glyphMeta: null,
     populated: null,

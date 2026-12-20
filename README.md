@@ -24,42 +24,57 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 |--------|-----------|:----:|:----:|-------|
 | Acorn Draw | `.draw` | ✓ | ✓ | |
 | Amiga hunk | _(any)_ → `.lha` | ✓ | ✓ | Save = LHA archive with `.font` index + hunk font |
+| Amstrad CPC | `.bas`, `.dsk` | ✓ | ✓ | Locomotive BASIC SYMBOL definitions, standalone or on a CPC DATA disk |
 | AngelCode BMFont | `.fnt` + `.png` | ✓ | ✓ | Text descriptor + PNG atlas; drop descriptor and pages together |
 | Atari 8-bit | `.fnt` | ✓ | ✓ | |
 | Atari ST GDOS | `.fnt` | ✓ | ✓ | Source auto-detected |
 | BBC Micro | `.bbc` | ✓ | ✓ | Also detected by magic bytes |
+| BBC Micro DFS | `.ssd` | ✓ | ✓ | VDU 23 fonts on a single-sided disk |
 | C64 GEOS | `.cvt` | ✓ | ✓ | One point size per VLIR record; opens as container |
-| Ch8 | `.ch8` | ✓ | ✓ | Configurable dimensions, default 8x8 |
-| Commodore 64 | `.64c` | ✓ | ✓ | |
-| CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Source auto-detected; multi-font support |
+| Raw Bitmap | `.bin` | ✓ | ✓ | Headerless packed glyphs, configurable dimensions |
+| ZX Spectrum Bitmap | `.ch8` | ✓ | ✓ | Saving requires 8×8 glyphs |
+| Commodore 64 | `.64c` | ✓ | ✓ | Mixed case or uppercase/graphics, with a two-byte load address |
+| C64 Character ROM | `.bin`, `.rom` | ✓ | ✓ | Both character banks in a 4 KB image |
+| MSX International | `.fnt`, `.msx` | ✓ | ✓ | 256 8×8 characters, 2 KB without a header |
+| Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
 | DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
+| [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse 72 and 144 dpi styles. Save the complete package or a single bitmap. |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
+| OpenType outlines | `.ttf`, `.otf` | ✗ | ✓ | TrueType, PostScript CFF and CFF2, including variable TrueType and CFF2 |
+| WOFF | `.woff` | ✗ | ✓ | Static or variable TrueType outlines |
+| Unified Font Object | `.ufoz` | ✗ | ✓ | Editable UFO 3 package with static outlines |
+| Glyphs 3 | `.glyphs` | ✗ | ✓ | Editable outlines in a single file with one Regular master |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
 | X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
 | X11 PCF | `.pcf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
 | Yaff | `.yaff` | ✓ | ✓ | |
 | ZX Spectrum FZX | `.fzx` | ✓ | ✓ | Proportional spacing |
+| ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
 | Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
 
-**Export**:
+**Save Container As** (the download icon above a collection) saves every listed font in one file. The menu puts the source format first when available. Depending on the collection, you can choose Windows FON, DOS CPI, Fonts4OS5 PRC, GEOS CVT, Spectrum TAP or a disk image. Opening a row makes an independent copy. Edits to that copy stay in its font window.
 
-| Format | Extension |
-|--------|-----------|
-| TrueType | `.ttf` |
-| WOFF | `.woff` |
-| TrueType (variable) | `.ttf` |
-| WOFF (variable) | `.woff` |
-| PNG tile sheet | `.png` |
-| Source code | `.h`, `.cs`, `.rs`, `.ts`, `.bas`, `.z80.asm`, `.6502.asm`, `.68000.asm`, `.x86.asm` |
+For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original file, including grayscale resources. Use the original PRC when opening a collection for the first time in this version. Older workspace snapshots only contain the monochrome bitmaps.
+
+**Save As** repeats the open font's format at the top when a matching save option is available.
+
+**Save As → Image** offers **Raw Bitmap** (`.bin`) for any glyph size, **PNG...** for a configurable tile sheet and **BMFont** for an AngelCode descriptor (`.fnt`) and its texture atlas (`.png`). For 8×8 glyphs, **Save As → ZX Spectrum** also offers **ZX Spectrum Bitmap** (`.ch8`).
+
+**Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
+
+**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
+
+- **Tools → Fill Special...** starts with the font’s current charset and selects empty slots. Choose a system to preview its special characters at their native slot numbers. Use **All**, **Missing**, **Invert**, or **None** in the **Select** row, or toggle individual glyphs. An asterisk marks existing artwork. The preview flags selected slots that overlap letters or digits. Original 8×8 glyphs are centered in larger cells and reduced only in dimensions smaller than eight pixels. Undo restores the whole fill in one step.
+- The built-in tables cover ZX Spectrum, SAM Coupé, BBC Micro, Atari 8-bit, both C64 banks, CoCo 3, MSX International, Amstrad CPC and Amstrad CP/M Plus. The [Atari](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/atari/8-bit/atari-classic.yaff) and [SAM](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/sinclair/sam_coupe.draw) patterns are based on the Hoard of Bitfonts references.
 
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
@@ -108,7 +123,13 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 
 ### PNG import & export
 
+Use **Presets → Save Preset...** in either PNG dialog to name the current settings. Choose a saved name to restore it, save under the same name to replace it, or use **Delete Preset**. Presets are shared by both dialogs in this browser.
+
+Gaps and borders use PNG pixels at every scale. Import takes glyph dimensions from the preset and calculates the grid from the image. Export uses the open font's glyph dimensions and the saved column count. Presets also remember export colors and transparency, plus the import codepage and optional mapping text. Preview zoom stays independent.
+
 **Import**: auto-detection of glyph dimensions, scale factor, gap and border sizes with live grid overlay preview; optional "map to text" field to assign cells to specific characters (screenshot → font)
+
+For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The preview shows the resulting monochrome glyphs. **Pick** samples the original image at any zoom, including colors beyond the first 256 listed. Use **Auto** to return to automatic detection. Presets remember the selected color and fall back to Auto when the new sheet lacks that color.
 
 **Export**: configurable scale, column count, gap/border sizes, foreground/background colors, transparent background, division and border colors
 
@@ -135,11 +156,85 @@ Batch convert fonts from the command line:
 ch8ter convert <input-file> <format> [output-file] [options]
 ```
 
-Output formats: `ch8`, `bdf`, `psf`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`
+Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
 
-Options: `--width`, `--height`, `--start-char`, `--name`, `--baseline`
+Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
 
 Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed transparently.
+
+### Commodore 64 and MSX
+
+These formats require 8×8 glyphs. Conversions map characters by their Unicode equivalents and leave missing symbols blank. No template files are needed.
+
+| CLI format | Default filename | Contents |
+|---|---|---|
+| `c64upper` | `name.upper.64c` | Uppercase and graphics |
+| `c64mixed` | `name.both.64c` | Uppercase and lowercase |
+| `c64rom` | `name-c64.bin` | Both banks, uppercase/graphics first for new ROMs |
+| `msx` | `name-msx.fnt` | MSX International |
+
+The editor opens a C64 ROM as a two-bank container. Saving the ROM includes edits from both open banks and preserves the original bank order. Ch8ter generates missing reverse-video characters and keeps custom reverse slots in native fonts. For plain `.64c` files the default is mixed case. Use `.upper.64c` or `--input-format c64upper` for uppercase/graphics.
+
+For a ROM with custom graphics in the reverse slots, use `.rom`, `-c64.bin` or `--input-format c64rom`. Use `--input-format bin` to force raw input. The CLI selects uppercase/graphics by default, or mixed case for `c64mixed` output. Use `--c64-bank upper` or `--c64-bank mixed` to choose explicitly.
+
+For an unmarked 2 KB bitmap with a `.fnt` extension, the editor offers DOS and MSX. The CLI defaults to DOS. Use `--input-format msx` or name the file `name-msx.fnt` or `name.msx` to select MSX directly.
+
+```sh
+pnpm convert sample.ch8 c64rom
+pnpm convert sample-c64.bin c64mixed
+pnpm convert sample-c64.bin bdf capitals.bdf --c64-bank upper
+pnpm convert sample.ch8 msx
+pnpm convert original.fnt bdf --input-format msx
+```
+
+### Outline fonts
+
+| Outlines | Static | Variable |
+|---|---|---|
+| TrueType (.ttf) | `ttf` | `variable-ttf` |
+| PostScript CFF (.otf) | `otf` or `cff` | — |
+| PostScript CFF2 (.otf) | `cff2` | `variable-cff2` |
+| WOFF (.woff) | `woff` | `variable-woff` |
+| UFO 3 (.ufoz) | `ufo` or `ufoz` | — |
+| Glyphs 3 (.glyphs) | `glyphs` | — |
+
+**Save As → Outline → UFO** downloads a [UFO 3 ZIP](https://unifiedfontobject.org/versions/ufo3/) with one editable layer. Open the `.ufoz` in a compatible font editor, or unzip it and open the enclosed `.ufo` folder. The CLI produces the same package.
+
+**Save As → Outline → Glyphs 3** downloads a single [Glyphs 3 source file](https://github.com/schriftgestalt/GlyphsSDK/blob/Glyphs3/GlyphsFileFormat/GlyphsFileFormatv3.md) with one Regular master. Open the `.glyphs` file in Glyphs to edit the traced outlines, names, Unicode assignments and spacing.
+
+Without an explicit output path, static CFF2 adds `-cff2` and variable fonts add `-variable` before the extension.
+
+```sh
+pnpm convert sample.bdf otf
+pnpm convert sample.bdf cff2
+pnpm convert sample.bdf variable-cff2
+pnpm convert sample.bdf ufo
+pnpm convert sample.bdf glyphs
+```
+
+### Palm OS Fonts4OS5
+
+For Fonts4OS5 packages, `--prc-font N` selects a bitmap starting at 1. The CLI orders styles by Standard, Bold, Large and Large Bold, then by increasing density within each style. It defaults to the first available bitmap. CLI export as `prc` (alias `fonts4os5`) creates a package containing only the selected 1-bit bitmap. Grayscale antialiasing data is omitted.
+
+```sh
+pnpm convert collection.prc bdf second.bdf --prc-font 2
+pnpm convert myfont.bdf prc myfont.prc
+```
+
+### Disk images and CPC BASIC
+
+Open a disk in the editor to browse its fonts. The CLI picks the largest matching font by default. Pass `--disk-font 2` to select the second font in directory order. CLI and individual font exports create a fresh disk with one 8×8 font. Container exports write one file per listed font to a fresh disk.
+
+```sh
+pnpm convert sample.ch8 ssd      bbc.ssd
+pnpm convert sample.ch8 dsk      plus3.dsk
+pnpm convert sample.ch8 mgt      plusd.mgt
+pnpm convert sample.ch8 cpcdsk   amstrad.dsk
+pnpm convert sample.ch8 bas      amstrad.bas
+pnpm convert collection.dsk bdf second.bdf --disk-font 2
+```
+
+Both DSK variants use the same extension. The reader detects the platform from the disk layout. See [disk formats and loading conventions](docs/formats/Font-Disks.md).
 
 ## Getting Started
 

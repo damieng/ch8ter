@@ -102,6 +102,10 @@ export interface CharsetDef {
 
 // --- Data Tables ---
 
+function codeRow(start: number, symbols: string): Record<number, string> {
+  return Object.fromEntries(Array.from(symbols, (ch, index) => [start + index, ch]))
+}
+
 const CHARSETS_RAW = {
   amiga: { label: 'Amiga (ISO-8859-1)', extends: 'iso8859_1', range: [32, 255] as [number, number], overrides: {
     0x7F: '\u2302', // ⌂
@@ -132,25 +136,10 @@ const CHARSETS_RAW = {
     0xB4: '\u03B5', 0xB5: '\u03B8', 0xB6: '\u03BB', 0xB7: '\u03BC',
     0xB8: '\u03C0', 0xB9: '\u03C3', 0xBA: '\u03C6', 0xBB: '\u03C8',
     0xBC: '\u03C7', 0xBD: '\u03C9', 0xBE: '\u03A3', 0xBF: '\u03A9',
-    0xC0: '\uD83E\uDEA0', 0xC1: '\uD83E\uDEA1', 0xC2: '\uD83E\uDEA3',
-    0xC3: '\uD83E\uDEA2', 0xC4: '\uD83E\uDEA7', 0xC5: '\uD83E\uDEA5',
-    0xC6: '\uD83E\uDEA6', 0xC7: '\uD83E\uDEA4', 0xC8: '\uD83E\uDEA8',
-    0xC9: '\uD83E\uDEA9', 0xCA: '\uD83E\uDEAE', 0xCB: '\u2573',
-    0xCC: '\u2571', 0xCD: '\u2572', 0xCE: '\uD83E\uDE95', 0xCF: '\u2592',
-    0xD0: '\u2594', 0xD1: '\u2595', 0xD2: '\u2581', 0xD3: '\u258F',
-    0xD4: '\u25E4', 0xD5: '\u25E5', 0xD6: '\u25E2', 0xD7: '\u25E3',
-    0xD8: '\uD83E\uDE8E', 0xD9: '\uD83E\uDE8D', 0xDA: '\uD83E\uDE8F',
-    0xDB: '\uD83E\uDE8C', 0xDC: '\uD83E\uDE9C', 0xDD: '\uD83E\uDE9D',
-    0xDE: '\uD83E\uDE9E', 0xDF: '\uD83E\uDE9F',
-    0xE0: '\u263A', 0xE1: '\u2639', 0xE2: '\u2663', 0xE3: '\u2666',
-    0xE4: '\u2665', 0xE5: '\u2660', 0xE6: '\u25CB', 0xE7: '\u25CF',
-    0xE8: '\u25A1', 0xE9: '\u25A0', 0xEA: '\u2642', 0xEB: '\u2640',
-    0xEC: '\u2669', 0xED: '\u266A', 0xEE: '\u263C', 0xEF: '\uD807\uDC57',
-    0xF0: '\u2B61', 0xF1: '\u2B63', 0xF2: '\u2B60', 0xF3: '\u2B62',
-    0xF4: '\u25B2', 0xF5: '\u25BC', 0xF6: '\u25B6', 0xF7: '\u25C0',
-    0xF8: '\uD83E\uDFC6', 0xF9: '\uD83E\uDFC5', 0xFA: '\uD83E\uDFC7',
-    0xFB: '\uD83E\uDFC8', 0xFC: '\uD807\uDC63', 0xFD: '\uD807\uDC64',
-    0xFE: '\u2B65', 0xFF: '\u2B64',
+    ...codeRow(0xC0, '🮠🮡🮣🮢🮧🮥🮦🮤🮨🮩🮮╳╱╲🮕▒'),
+    ...codeRow(0xD0, '▔▕▁▏◤◥◢◣🮎🮍🮏🮌🮜🮝🮞🮟'),
+    ...codeRow(0xE0, '☺☹♣♦♥♠○●□■♂♀♩♪☼𜱗'),
+    ...codeRow(0xF0, '⭡⭣⭠⭢▲▼▶◀🯆🯅🯇🯈𜱣𜱤⭥⭤'),
   }},
   cp437: { label: 'DOS (CP437 US)', range: [0, 255] as [number, number], overrides: {
     0x00: '\u0000', 0x01: '\u263A', 0x02: '\u263B', 0x03: '\u2665',
@@ -422,55 +411,48 @@ const CHARSETS_RAW = {
     0x60: '\u2666', 0x7B: '\u2660', 0x7D: '\u25D8', 0x7E: '\u25C0', 0x7F: '\u25B6',
   }},
   bbc: { label: 'BBC Micro', range: [32, 127] as [number, number], colorSystem: 'Acorn BBC Micro', overrides: {
-    0x60: '\u00A3', 0x7F: '\u00A9',
+    0x60: '\u00A3', 0x7F: '\u2588',
   }},
-  c64: { label: 'Commodore 64', range: [0, 127] as [number, number], colorSystem: 'Commodore 64', overrides: {
-    0: '\u0040',
-    1: '\u0061', 2: '\u0062', 3: '\u0063', 4: '\u0064', 5: '\u0065',
-    6: '\u0066', 7: '\u0067', 8: '\u0068', 9: '\u0069', 10: '\u006A',
-    11: '\u006B', 12: '\u006C', 13: '\u006D', 14: '\u006E', 15: '\u006F',
-    16: '\u0070', 17: '\u0071', 18: '\u0072', 19: '\u0073', 20: '\u0074',
-    21: '\u0075', 22: '\u0076', 23: '\u0077', 24: '\u0078', 25: '\u0079',
-    26: '\u007A', 27: '\u005B', 28: '\u00A3', 29: '\u005D', 30: '\u2191', 31: '\u2190',
-    64: '\u2500',
-    91: '\u253C', 92: '\u2502', 93: '\u2502', 94: '\u2571', 95: '\u2572',
-    96: '\u2573', 97: '\u258C', 98: '\u2584', 99: '\u2594', 100: '\u2581',
-    101: '\u258E', 102: '\u2592', 103: '\u25E4', 104: '\u25E5', 105: '\u25E3',
-    106: '\u25E2', 107: '\u251C', 108: '\u2597', 109: '\u2514', 110: '\u2510',
-    111: '\u2582', 112: '\u250C', 113: '\u2534', 114: '\u252C', 115: '\u2524',
-    116: '\u259E', 117: '\u258D', 118: '\u2595', 119: '\u2586', 120: '\u2585',
-    121: '\u2583', 122: '\u2713', 123: '\u2596', 124: '\u259D', 125: '\u2518',
-    126: '\u2598', 127: '\u259A',
+  // Screen codes. Both banks share punctuation and block graphics.
+  // Codes 128-255 are reverse video copies.
+  c64: { label: 'Commodore 64 Mixed Case', range: [0, 127] as [number, number], colorSystem: 'Commodore 64', overrides: {
+    ...codeRow(0, '@abcdefghijklmnopqrstuvwxyz[£]↑←'),
+    ...codeRow(64, '─ABCDEFGHIJKLMNOPQRSTUVWXYZ┼🮌│🮕🮘'),
+    ...codeRow(96, '\u00a0▌▄▔▁▏▒▕🮏🮙🮇├▗└┐▂┌┴┬┤▎▍🮈🮂🮃▃✓▖▝┘▘▚'),
+  }},
+  c64upper: { label: 'Commodore 64 Uppercase / Graphics', extends: 'c64', range: [0, 127] as [number, number], colorSystem: 'Commodore 64', overrides: {
+    ...codeRow(1, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+    ...codeRow(64, '─♠🭲🭸🭷🭶🭺🭱🭴╮╰╯🭼╲╱🭽🭾•🭻♥🭰╭╳○♣🭵♦┼🮌│π◥'),
+    105: '◤', 122: '🭿',
+  }},
+  // GIME hi-res text font (WIDTH 40/80): 128 glyphs of 8x8. 0x00-0x1F hold the
+  // accented letters, which BASIC prints as CHR$(128-159). The ROM keeps the
+  // The font keeps the MC6847's arrows at 0x5E/0x5F and moves the caret and
+  // underscore to 0x60 and 0x7F.
+  coco3: { label: 'Tandy CoCo 3 (GIME)', range: [0, 127] as [number, number], colorSystem: 'Tandy CoCo 3', overrides: {
+    0x00: '\u00C7', 0x01: '\u00FC', 0x02: '\u00E9', 0x03: '\u00E2',
+    0x04: '\u00E4', 0x05: '\u00E0', 0x06: '\u00E5', 0x07: '\u00E7',
+    0x08: '\u00EA', 0x09: '\u00EB', 0x0A: '\u00E8', 0x0B: '\u00EF',
+    0x0C: '\u00EE', 0x0D: '\u00DF', 0x0E: '\u00C4', 0x0F: '\u00C5',
+    0x10: '\u00F3', 0x11: '\u00E6', 0x12: '\u00C6', 0x13: '\u00F4',
+    0x14: '\u00F6', 0x15: '\u00F8', 0x16: '\u00FB', 0x17: '\u00F9',
+    0x18: '\u00D8', 0x19: '\u00D6', 0x1A: '\u00DC', 0x1B: '\u00A7',
+    0x1C: '\u00A3', 0x1D: '\u00B1', 0x1E: '\u00B0', 0x1F: '\u0192',
+    0x5E: '\u2191', 0x5F: '\u2190', 0x60: '\u005E', 0x7C: '\u00A6', 0x7F: '\u005F',
   }},
   ...standardCodepages,
+  // The first 32 bitmap slots hold GRAPH symbols, even though the
+  // corresponding byte values have control functions in text.
   msx: { label: 'MSX International', extends: 'cp437', range: [0, 255] as [number, number], colorSystem: 'MSX (TMS9918)', overrides: {
-    0x00: '\u0000', 0x01: '\u0001', 0x02: '\u0002', 0x03: '\u0003',
-    0x04: '\u0004', 0x05: '\u0005', 0x06: '\u0008', 0x07: '\u0009',
-    0x08: '\u000A', 0x09: '\u000B', 0x0A: '\u000C', 0x0B: '\u000D',
-    0x0C: '\u000E', 0x0D: '\u000F', 0x0E: '\u0010', 0x0F: '\u001B',
-    0x10: '\u0011', 0x11: '\u0012', 0x12: '\u0013', 0x13: '\u0014',
-    0x14: '\u0015', 0x15: '\u0016', 0x16: '\u0017', 0x17: '\u0018',
-    0x18: '\u0019', 0x19: '\u001A', 0x1A: '\u001B', 0x1B: '\u001C',
-    0x1C: '\u001D', 0x1D: '\u001E', 0x1E: '\u001F', 0x1F: '\u007F',
-    0x7F: '\u25B6',
-    0xB0: '\u00C3', 0xB1: '\u00E3', 0xB2: '\u0128', 0xB3: '\u0129',
-    0xB4: '\u00D5', 0xB5: '\u00F5', 0xB6: '\u0170', 0xB7: '\u0171',
-    0xB8: '\u0132', 0xB9: '\u0133', 0xBA: '\u00BE', 0xBB: '\u223D',
-    0xBC: '\u25CA', 0xBD: '\u2030', 0xBE: '\u00B6', 0xBF: '\u00A7',
-    0xC0: '\u2582', 0xC1: '\u259A', 0xC2: '\u2586', 0xC3: '\uD83E\uDEA2',
-    0xC4: '\u25AC', 0xC5: '\uD83E\uDEA5', 0xC6: '\u258E', 0xC7: '\u259E',
-    0xC8: '\u258A', 0xC9: '\uD83E\uDEA7', 0xCA: '\uD83E\uDEAA',
-    0xCB: '\uD83E\uDEB9', 0xCC: '\uD83E\uDEB8',
-    0xCD: '\uD83E\uDE6D', 0xCE: '\uD83E\uDE6F',
-    0xCF: '\uD83E\uDE6C', 0xD0: '\uD83E\uDE6E',
-    0xD1: '\uD83E\uDEBA', 0xD2: '\uD83E\uDEBB',
-    0xD3: '\u2598', 0xD4: '\u2597', 0xD5: '\u259D', 0xD6: '\u2596',
-    0xD7: '\uD83E\uDEB6',
-    0xD8: '\u0394', 0xD9: '\u2021', 0xDA: '\u03C9',
-    0xED: '\u2300', 0xEE: '\u2208', 0xFF: '\u2588',
+    0x00: '\u00a0', 0x7F: '▵',
+    ...codeRow(0x10, '⟊┴┬┤├┼│─┌┐└┘╳╱╲🮯'),
+    ...codeRow(0xB0, 'ÃãĨĩÕõŰűĲĳ¾∽◊‰¶§'),
+    ...codeRow(0xC0, '▂▚▆🮂▬🮅▎▞▊🮇🮊🮙🮘🭭🭯🭬'),
+    ...codeRow(0xD0, '🭮🮚🮛▘▗▝▖🮖Δ‡ω█▄▌▐▀'),
+    0xED: '⌀', 0xEE: '∈', 0xFF: '█',
   }},
   sam: { label: 'SAM Coupe', range: [32, 127] as [number, number], colorSystem: 'SAM Coup\u00e9', overrides: {
-    0x60: '\u00A3', 0x7F: '\u00A9',
+    0x5E: '\u2191', 0x60: '\u00A3', 0x7F: '\u00A9',
   }},
   zx: { label: 'ZX Spectrum', range: [32, 127] as [number, number], colorSystem: 'Sinclair ZX Spectrum', overrides: {
     0x5E: '\u2191', 0x60: '\u00A3', 0x7F: '\u00A9',
@@ -604,7 +586,7 @@ function hexLabel(charCode: number): string {
 export function charLabel(charCode: number, cs: Charset): string {
   if (charCode === 32) return '\u2423'
   const ch = cpToUnicode(charCode, cs)
-  if (ch.length === 1 && ch.codePointAt(0)! >= 33 && ch.codePointAt(0)! < 0xFFFD) return ch
+  if (ch.codePointAt(0)! >= 33 && ch !== '\uFFFD') return ch
   if (charCode >= 33 && charCode <= 126) return String.fromCharCode(charCode)
   if (charCode >= 160 && charCode <= 255) return String.fromCharCode(charCode)
   return hexLabel(charCode)
@@ -627,10 +609,12 @@ function reverseMap(cs: Charset): Map<string, number> {
  * else keeps its own code, so ASCII and Unicode-indexed fonts are unaffected.
  */
 export function glyphCodeForChar(ch: string, cs: Charset): number {
+  if (cs === 'c64upper' && /^[a-z]$/.test(ch)) ch = ch.toUpperCase()
   return reverseMap(cs).get(ch) ?? ch.codePointAt(0)!
 }
 
 export function charCodeFromKey(ch: string, cs: Charset): number | null {
+  if (cs === 'c64upper' && /^[a-z]$/.test(ch)) ch = ch.toUpperCase()
   const codepoints = [...ch]
   if (codepoints.length !== 1) return null
   const mapped = reverseMap(cs).get(ch)

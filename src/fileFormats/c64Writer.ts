@@ -6,23 +6,16 @@
 // (character code * 8 bytes each).
 
 import type { FontWriteData } from '../fontSave'
+import type { C64Charset } from './screenFontParser'
+import { screenBitmap } from './screenFontWriter'
 
 /** Default load address: the C64 character ROM ($D000). */
 const LOAD_ADDRESS = 0xD000
 
-export function write64c({ fontData, glyphWidth, glyphHeight, startChar, glyphCount }: FontWriteData): Uint8Array {
-  if (glyphWidth !== 8 || glyphHeight !== 8) {
-    throw new Error('C64 .64c export requires 8x8 fonts')
-  }
-
+export function write64c(font: FontWriteData, target: C64Charset = font.detectedCharset === 'c64upper' ? 'c64upper' : 'c64'): Uint8Array {
   const out = new Uint8Array(2 + 256 * 8)
-  out[0] = LOAD_ADDRESS & 0xFF
-  out[1] = LOAD_ADDRESS >> 8
-
-  for (let i = 0; i < glyphCount; i++) {
-    const charCode = startChar + i
-    if (charCode < 0 || charCode > 255) continue
-    out.set(fontData.subarray(i * 8, i * 8 + 8), 2 + charCode * 8)
-  }
+  const address = Number(font.meta?.properties.C64_LOAD_ADDRESS ?? LOAD_ADDRESS)
+  new DataView(out.buffer).setUint16(0, address, true)
+  out.set(screenBitmap(font, target), 2)
   return out
 }

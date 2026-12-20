@@ -19,6 +19,9 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 
 ## Commits
 
+- Use `dev` for development. Base feature branches on `dev` and target it for pull requests. Check the current branch before committing or pushing.
+- Reserve `main` for releases. Every push to `main` deploys the public GitHub Pages site. Only update it when the user explicitly requests a release or a production rollback.
+
 - Before committing, run `git status` and ensure ALL new/untracked files are staged
 - Always `git add` every new file you created during the task
 - Run `tsc`/tests/build before committing — do not amend a broken commit after the fact

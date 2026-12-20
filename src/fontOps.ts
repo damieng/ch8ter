@@ -291,5 +291,7 @@ export function fontToConversionData(font: FontInstance): FontConversionData {
     ascender: font.ascender.value >= 0 ? font.ascender.value : undefined,
     descender: font.descender.value >= 0 ? font.descender.value : undefined,
     tracking: font.tracking.value,
+    xHeight: font.xHeight.value,
+    capHeight: font.capHeight.value,
   }
 }

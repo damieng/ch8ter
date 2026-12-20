@@ -5,7 +5,7 @@
 // analysis and extraction logic is testable with a plain stub, no jsdom.
 
 import { describe, it, expect } from 'vitest'
-import { autoDetect, calcGridSize, extractGlyphs, type PngImportSettings } from './pngImport'
+import { autoDetect, calcGridSize, extractGlyphs, hasPngColor, pngColorAt, pngPalette, type PngImportSettings } from './pngImport'
 
 interface StubImageData {
   width: number
@@ -42,6 +42,44 @@ function asImageData(img: StubImageData): ImageData {
 function settings(over: Partial<PngImportSettings> = {}): PngImportSettings {
   return { scale: 1, glyphWidth: 8, glyphHeight: 8, gapX: 0, gapY: 0, borderX: 0, borderY: 0, ...over }
 }
+
+describe('PNG ink colors', () => {
+  const red: [number, number, number, number] = [255, 0, 0, 255]
+  const sheet = asImageData(makeImage(16, 8, x => x === 0 ? red : x === 1 ? BLACK : x === 2 ? CLEAR : WHITE))
+
+  it('hides the menu for two colors or a single color on transparency', () => {
+    expect(pngPalette(asImageData(makeImage(8, 8, x => x ? WHITE : BLACK)))).toEqual([])
+    expect(pngPalette(asImageData(makeImage(8, 8, x => x === 0 ? BLACK : [x, 0, 0, 0])))).toEqual([])
+    expect(pngPalette(asImageData(makeImage(8, 8, x => x === 0 ? red : x === 1 ? BLACK : CLEAR)))).toEqual([0xff0000, 0])
+    expect(pngPalette(asImageData(makeImage(8, 8, x => x === 0 ? red : x === 1 ? BLACK : WHITE)))).toEqual([0xff0000, 0, 0xffffff])
+  })
+
+  it('samples original pixels and ignores transparent and off-sheet coordinates', () => {
+    expect(pngColorAt(sheet, 0.99, 4.5)).toBe(0xff0000)
+    expect(pngColorAt(sheet, 1, 0)).toBe(0)
+    expect(pngColorAt(sheet, 2, 0)).toBeNull()
+    expect(pngColorAt(sheet, -1, 0)).toBeNull()
+    expect(pngColorAt(sheet, 16, 0)).toBeNull()
+    expect(hasPngColor(sheet, 0x0000ff)).toBe(false)
+  })
+
+  it('uses only the selected RGB for glyphs, blank detection and mapping', () => {
+    const result = extractGlyphs(sheet, settings(), undefined, 0)
+    expect([...result.populated]).toEqual([0])
+    expect(result.fontData[0]).toBe(0x40)
+    expect(result.startChar).toBe(31)
+    expect(extractGlyphs(sheet, settings(), 'BA', 0xff0000).fontData[8]).toBe(0x80)
+    expect(extractGlyphs(sheet, settings(), undefined, 0xffffff).fontData[0]).toBe(0x1f)
+    expect(extractGlyphs(sheet, settings(), undefined, null).fontData[0]).toBe(0xc0)
+  })
+
+  it('can pick a rare color beyond the menu limit', () => {
+    const image = asImageData(makeImage(300, 1, x => [0, Math.floor(x / 256), x % 256, 255]))
+    expect(pngPalette(image)).toHaveLength(256)
+    expect(pngColorAt(image, 299, 0)).toBe(299)
+    expect(hasPngColor(image, 299)).toBe(true)
+  })
+})
 
 describe('autoDetect', () => {
   it('produces settings with a usable scale', () => {

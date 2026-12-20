@@ -6,9 +6,7 @@
 // (flag $FF). Glyphs are 8x8, placed at their character codes.
 
 import type { FontWriteData } from '../fontSave'
-
-/** Default load address for the CODE block (safe upper RAM). */
-const START_ADDRESS = 32768
+import { SPECTRUM_LOAD_ADDRESS, spectrumFontBytes } from './spectrumCode'
 
 interface TapBlock { flag: number; payload: number[] }
 
@@ -22,29 +20,19 @@ function makeTap(blocks: TapBlock[]): Uint8Array {
   return new Uint8Array(parts.flat())
 }
 
-export function writeTap({ fontData, glyphWidth, glyphHeight, startChar, glyphCount, fontName }: FontWriteData): Uint8Array {
-  if (glyphWidth !== 8 || glyphHeight !== 8) {
-    throw new Error('ZX Spectrum TAP export requires 8x8 fonts')
-  }
-
-  // Character dumps cover codes 0..N; blank out the leading codes the font
-  // doesn't define so the block stays a conventional full charset.
-  const numChars = Math.max(96, Math.min(256, startChar + glyphCount))
-  const fontBytes = new Uint8Array(numChars * 8)
-  for (let i = 0; i < glyphCount; i++) {
-    const charCode = startChar + i
-    if (charCode < 0 || charCode > 255) continue
-    fontBytes.set(fontData.subarray(i * 8, i * 8 + 8), charCode * 8)
-  }
-
-  const name = (fontName || 'FONT').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10)
+export function writeTap(font: FontWriteData): Uint8Array {
+  // TAP readers only recognise CODE lengths of 96, 128 or 256 characters.
+  const bitmap = spectrumFontBytes(font, 'TAP')
+  const fontBytes = new Uint8Array(bitmap.length <= 768 ? 768 : bitmap.length <= 1024 ? 1024 : 2048)
+  fontBytes.set(bitmap)
+  const name = (font.fontName || 'FONT').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10)
   const header: TapBlock = {
     flag: 0x00,
     payload: [
       3, // CODE
       ...Array.from({ length: 10 }, (_, i) => i < name.length ? name.charCodeAt(i) : 0x20),
       fontBytes.length & 0xFF, (fontBytes.length >> 8) & 0xFF,
-      START_ADDRESS & 0xFF, (START_ADDRESS >> 8) & 0xFF,
+      SPECTRUM_LOAD_ADDRESS & 0xFF, (SPECTRUM_LOAD_ADDRESS >> 8) & 0xFF,
       0x80, 0x00, // param2 (unused for CODE)
     ],
   }

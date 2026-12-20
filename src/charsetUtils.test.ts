@@ -12,6 +12,14 @@ describe('cpToUnicode', () => {
     expect(cpToUnicode(0x7F, 'cpm')).toBe('0')
   })
 
+  it('maps the CoCo 3 GIME accented letters and relocated ASCII', () => {
+    expect(cpToUnicode(0x00, 'coco3')).toBe('\u00C7')
+    expect(cpToUnicode(0x1F, 'coco3')).toBe('\u0192')
+    expect(cpToUnicode(0x5E, 'coco3')).toBe('\u2191')
+    expect(cpToUnicode(0x7F, 'coco3')).toBe('_')
+    expect(glyphCodeForChar('^', 'coco3')).toBe(0x60)
+  })
+
   it('falls back to the codepoint itself when there is no override', () => {
     expect(cpToUnicode(0x41, 'zx')).toBe('A')
     expect(cpToUnicode(0x30, 'cp437')).toBe('0')

@@ -5,6 +5,8 @@ import { Download } from 'lucide-preact'
 import { type FontInstance, bytesPerRow, glyphCount } from '../store'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { ZoomControl } from '../components/ZoomControl'
+import { PngPresets } from '../components/PngPresets'
+import { applyExportPreset, exportPreset } from '../pngPresets'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { SizeField } from '../components/SizeField'
@@ -200,15 +202,12 @@ export function PngExportDialog({ font, onClose }: Props) {
   const imgW = settings.borderX * 2 + effectiveCols * (gw * settings.scale + settings.gapX) - settings.gapX
   const imgH = settings.borderY * 2 + effectiveRows * (gh * settings.scale + settings.gapY) - settings.gapY
 
+  const title = `Download as PNG - ${font.fileName.value}`
   return (
-    <DialogOverlay onClose={onClose} label="Export PNG">
+    <DialogOverlay onClose={onClose} label={title}>
       <form noValidate onSubmit={submitFields(handleDownload)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
-        <DialogHeader title="Export PNG" onClose={onClose} />
+        <DialogHeader title={title} onClose={onClose} />
         <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-gray-500">{font.fileName.value}</span>
-        </div>
-
         {/* Settings */}
         <ControlGroup surface="row" layout="settings" label="PNG export settings">
           <NumberField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
@@ -222,7 +221,9 @@ export function PngExportDialog({ font, onClose }: Props) {
           <NumberField label="Cols" value={effectiveCols} onChange={v => update({ cols: v })} min={1} max={count} />
           <SizeField label="Gap" w={settings.gapX} h={settings.gapY} onW={v => update({ gapX: v })} onH={v => update({ gapY: v })} />
           <SizeField label="Border" w={settings.borderX} h={settings.borderY} onW={v => update({ borderX: v })} onH={v => update({ borderY: v })} />
-          <div class="ml-auto">
+          <div class="ml-auto flex gap-1">
+            <PngPresets settings={exportPreset(settings, gw, gh, font.charset.value)}
+              onApply={preset => update(applyExportPreset(settings, preset))} />
             <ZoomControl value={zoom} onChange={setZoom} />
           </div>
         </ControlGroup>
