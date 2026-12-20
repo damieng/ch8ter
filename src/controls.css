@@ -232,6 +232,25 @@ html.dark {
 .data-row[data-muted] { color: var(--control-muted); }
 .data-row:hover { background: var(--control-hover); }
 .data-row[aria-selected="true"] { background: var(--control-selected); color: var(--control-on-selected); }
+.container-list {
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+}
+.container-list .sort-header {
+  padding-inline: 8px;
+  background: color-mix(in srgb, var(--control-face) 68%, var(--control-edge));
+  color: var(--control-muted);
+  box-shadow: inset 0 -1px var(--control-edge);
+}
+.container-list .data-row { cursor: pointer; user-select: none; }
+.container-list .data-row:last-child { border-bottom: none; }
+.container-list td { padding: 7px 10px; }
+.container-list td:first-child {
+  background: color-mix(in srgb, var(--control-edge) 16%, transparent);
+  border-right: 1px solid var(--control-edge);
+  font-weight: 500;
+}
+.container-list .data-row:focus-visible,
 .archive-list:focus-visible { outline: 2px solid var(--control-focus); outline-offset: -2px; }
 
 .history-future { color: var(--control-muted); }

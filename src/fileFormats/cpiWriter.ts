@@ -1,14 +1,18 @@
 // Write CPI (Code Page Information) font files.
 //
-// Emits the classic FONT variant (MS-DOS / PC-DOS / Windows 9x) with a single
-// screen-font codepage entry — the simplest and most widely accepted form.
+// Classic FONT variant with one entry per device and code page.
 // CPI screen fonts are indexed from character code 0, so a font that starts
 // higher is padded with blank glyphs and each glyph lands on its character code.
 
 import type { FontWriteData } from '../fontSave'
 import { bpr } from '../bitUtils'
 
-export function writeCpi({ fontData, glyphWidth, glyphHeight, startChar, glyphCount, fontName, detectedCharset }: FontWriteData): Uint8Array {
+export function writeCpi(font: FontWriteData): Uint8Array {
+  const cp = /^cp(\d{3,4})$/.exec(font.detectedCharset ?? '')
+  return writeCpiCollection([{ ...font, codepage: cp ? Number(cp[1]) : 437, deviceName: 'EGA' }])
+}
+
+function screenFont({ fontData, glyphWidth, glyphHeight, startChar, glyphCount }: FontWriteData) {
   if (glyphCount < 1 || glyphCount > 256) {
     throw new Error(`CPI fonts hold 1..256 characters (got ${glyphCount})`)
   }
@@ -22,66 +26,67 @@ export function writeCpi({ fontData, glyphWidth, glyphHeight, startChar, glyphCo
   }
   const numChars = lastCode + 1 // codes 0..lastCode, the ones below startChar left blank
 
-  // Derive the codepage number from the detected charset (cp437 -> 437)
-  const cpMatch = /^cp(\d{3,4})$/.exec(detectedCharset ?? '')
-  const codepage = cpMatch ? parseInt(cpMatch[1], 10) : 437
-
   const bytesPerRow = bpr(glyphWidth)
   const bytesPerGlyph = glyphHeight * bytesPerRow
   const bitmapSize = numChars * bytesPerGlyph
 
-  // --- Layout ---
-  // 0x00 FontFileHeader (23 bytes)
-  // 0x17 FontInfoHeader (2 bytes)
-  // 0x19 CodePageEntryHeader (28 bytes — pointer field ends at +0x1B)
-  // 0x35 CodePageInfoHeader (6 bytes)
-  // 0x3B ScreenFontHeader (6 bytes) + bitmap
-  const fihOffset = 0x17
-  const cpehOffset = 0x19
-  const cpihOffset = cpehOffset + 0x1C
-  const sfhOffset = cpihOffset + 6
-  const bitmapOffset = sfhOffset + 6
+  if (bitmapSize + 6 > 65535) throw new Error('CPI screen font exceeds 64K')
+  const bytes = new Uint8Array(bitmapSize + 6)
+  bytes[0] = glyphHeight
+  bytes[1] = glyphWidth
+  new DataView(bytes.buffer).setUint16(4, numChars, true)
+  bytes.set(fontData.subarray(0, glyphCount * bytesPerGlyph), 6 + startChar * bytesPerGlyph)
+  return bytes
+}
 
-  const copyright = '\r\nCreated with Ch8ter\x1A'
-  const totalSize = bitmapOffset + bitmapSize + copyright.length
-  const out = new Uint8Array(totalSize)
+type CpiFont = FontWriteData & { codepage: number; deviceName: string }
+type Page = { codepage: number; device: string; strikes: Uint8Array[]; size: number }
+
+export function writeCpiCollection(fonts: CpiFont[], notice = 'Created with Ch8ter'): Uint8Array {
+  const pages = new Map<string, Page>()
+  for (const font of fonts) {
+    const codepage = font.codepage || 437
+    const device = (font.deviceName || 'EGA').slice(0, 8).padEnd(8)
+    const key = codepage + ':' + device
+    const page: Page = pages.get(key) ?? { codepage, device, strikes: [], size: 0 }
+    const strike = screenFont(font)
+    page.strikes.push(strike)
+    page.size += strike.length
+    if (page.size > 65535) throw new Error('CPI code page ' + codepage + ' exceeds 64K')
+    pages.set(key, page)
+  }
+  if (!pages.size || pages.size > 65535) throw new Error('Invalid CPI code page count')
+  const encoder = new TextEncoder()
+  const copyright = encoder.encode('\r\n' + notice + '\x1A')
+  const end = [...pages.values()].reduce((n, page) => n + 28 + 6 + page.size, 25)
+  const out = new Uint8Array(end + copyright.length)
   const view = new DataView(out.buffer)
-
-  // --- FontFileHeader ---
-  out[0] = 0xFF
-  out.set(new TextEncoder().encode('FONT   '), 1)    // 7-byte id, space-padded; 0x08..0x0F stay zero
-  view.setUint16(0x10, 1, true)                      // pnum: pointer count
-  out[0x12] = 1                                      // ptyp: pointer type
-  view.setUint32(0x13, fihOffset, true)
-
-  // --- FontInfoHeader ---
-  view.setUint16(fihOffset, 1, true) // numCodepages
-
-  // --- CodePageEntryHeader ---
-  view.setUint16(cpehOffset + 0x00, 0x1C, true)    // cpeh_size
-  view.setUint32(cpehOffset + 0x02, 0, true)       // next_cpeh_offset: none (last entry)
-  view.setUint16(cpehOffset + 0x06, 1, true)       // device type: screen
-  out.set(new TextEncoder().encode('EGA     '), cpehOffset + 0x08)
-  view.setUint16(cpehOffset + 0x10, codepage, true)
-  view.setUint32(cpehOffset + 0x18, cpihOffset, true)
-
-  // --- CodePageInfoHeader ---
-  view.setUint16(cpihOffset + 0x00, 1, true)       // version-ish reserved word
-  view.setUint16(cpihOffset + 0x02, 1, true)       // numFonts
-  view.setUint16(cpihOffset + 0x04, 6 + bitmapSize, true) // size: ScreenFontHeader + bitmap
-
-  // --- ScreenFontHeader ---
-  out[sfhOffset + 0] = glyphHeight
-  out[sfhOffset + 1] = glyphWidth
-  // bytes 2-3 (yaspect/xaspect) are unused and stay zero
-  view.setUint16(sfhOffset + 4, numChars, true)
-
-  // --- Bitmap (already MSBit-first packed rows, same as internal format) ---
-  out.set(fontData.subarray(0, glyphCount * bytesPerGlyph), bitmapOffset + startChar * bytesPerGlyph)
-
-  // --- Trailing copyright notice ---
-  out.set(new TextEncoder().encode(copyright), bitmapOffset + bitmapSize)
-
-  void fontName
+  out[0] = 0xff
+  out.set(encoder.encode('FONT   '), 1)
+  view.setUint16(16, 1, true)
+  out[18] = 1
+  view.setUint32(19, 23, true)
+  view.setUint16(23, pages.size, true)
+  let p = 25
+  for (const page of pages.values()) {
+    // CodePageEntryHeader with absolute offsets to the next page and its font data.
+    const next = p + 28 + 6 + page.size
+    view.setUint16(p, 28, true)
+    if (next < end) view.setUint32(p + 2, next, true)
+    view.setUint16(p + 6, 1, true) // screen
+    out.set(encoder.encode(page.device.replace(/[^ -~]/g, '?')), p + 8)
+    view.setUint16(p + 16, page.codepage, true)
+    view.setUint32(p + 24, p + 28, true)
+    p += 28
+    view.setUint16(p, 1, true)
+    view.setUint16(p + 2, page.strikes.length, true)
+    view.setUint16(p + 4, page.size, true)
+    p += 6
+    for (const strike of page.strikes) {
+      out.set(strike, p)
+      p += strike.length
+    }
+  }
+  out.set(copyright, p)
   return out
 }

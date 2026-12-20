@@ -39,7 +39,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
-| [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse styles at 72 and 144 dpi. Save the active 1-bit bitmap. |
+| [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse 72 and 144 dpi styles. Save the complete package or a single bitmap. |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
@@ -52,6 +52,10 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
 | Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
+
+**Save Container As** (the download icon above a collection) saves every listed font in one file. The menu puts the source format first when available. Depending on the collection, you can choose Windows FON, DOS CPI, Fonts4OS5 PRC, GEOS CVT, Spectrum TAP or a disk image. Opening a row makes an independent copy. Edits to that copy stay in its font window.
+
+For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original file, including grayscale resources. Use the original PRC when opening a collection for the first time in this version. Older workspace snapshots only contain the monochrome bitmaps.
 
 **Save As** repeats the open font's format at the top when a matching save option is available.
 
@@ -151,7 +155,7 @@ Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed t
 
 ### Palm OS Fonts4OS5
 
-For Fonts4OS5 packages, `--prc-font N` selects a bitmap starting at 1. The CLI orders styles by Standard, Bold, Large and Large Bold, then by increasing density within each style. It defaults to the first available bitmap. Saving as `prc` (alias `fonts4os5`) creates a package containing only the selected 1-bit bitmap. Grayscale antialiasing data is omitted.
+For Fonts4OS5 packages, `--prc-font N` selects a bitmap starting at 1. The CLI orders styles by Standard, Bold, Large and Large Bold, then by increasing density within each style. It defaults to the first available bitmap. CLI export as `prc` (alias `fonts4os5`) creates a package containing only the selected 1-bit bitmap. Grayscale antialiasing data is omitted.
 
 ```sh
 pnpm convert collection.prc bdf second.bdf --prc-font 2
@@ -160,7 +164,7 @@ pnpm convert myfont.bdf prc myfont.prc
 
 ### Disk images and CPC BASIC
 
-Open a disk in the editor to browse its fonts. The CLI picks the largest matching font by default. Pass `--disk-font 2` to select the second font in directory order. Each disk save creates a fresh image containing one 8×8 font.
+Open a disk in the editor to browse its fonts. The CLI picks the largest matching font by default. Pass `--disk-font 2` to select the second font in directory order. CLI and individual font exports create a fresh disk with one 8×8 font. Container exports write one file per listed font to a fresh disk.
 
 ```sh
 pnpm convert sample.ch8 ssd      bbc.ssd

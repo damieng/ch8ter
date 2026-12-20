@@ -443,6 +443,7 @@ export interface StoredContainerFont {
 }
 
 export interface StoredContainer {
+  originalPrc?: string // base64
   id: string
   fileName: string
   format: string
@@ -456,6 +457,7 @@ export function containerFromStored(sc: StoredContainer): FontContainer {
     id: sc.id,
     fileName: sc.fileName,
     format: sc.format,
+    originalPrc: sc.originalPrc ? fromBase64(sc.originalPrc) : undefined,
     meta: sc.meta ?? null,
     fonts: sc.fonts.map(sf => ({
       label: sf.label,
@@ -496,6 +498,7 @@ export function toStoredContainers(containerList: FontContainer[]): StoredContai
     id: c.id,
     fileName: c.fileName,
     format: c.format,
+    originalPrc: c.originalPrc ? toBase64(c.originalPrc) : undefined,
     meta: c.meta,
     fonts: c.fonts.map(f => ({
       label: f.label,

@@ -175,8 +175,8 @@ export function App() {
           windowId={`container-${c.id}`}
           initialX={200 + i * 30}
           initialY={80 + i * 30}
-          initialW={420}
-          initialH={300}
+          initialW={Math.min(640, window.innerWidth - 24)}
+          initialH={Math.min(460, window.innerHeight - 24)}
           resizable
           statusBar={<ContainerStatusBar container={c} />}
           zIndex={getZIndex(`container-${c.id}`)}

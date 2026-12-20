@@ -8,7 +8,7 @@
 
 import type { FontConversionData } from './fontLoad'
 import { loadFontFile, loadPrcFonts, UnknownFormatError } from './fontLoad'
-import type { ContainerFont, ContainerMeta } from './store'
+import type { ContainerFont, ContainerMeta, FontContainer } from './store'
 import type { Charset } from './charsets'
 import type { ComSingleResult } from './fileFormats/comOpener'
 import { parseFon } from './fileFormats/fonParser'
@@ -29,14 +29,7 @@ export interface FontDescriptor {
   result: FontConversionData
 }
 
-export interface ContainerDescriptor {
-  /** File name to record on the container. */
-  fileName: string
-  /** Short format label, e.g. "CPI (FONT)" or "ZX Spectrum TAP". */
-  format: string
-  meta: ContainerMeta | null
-  fonts: ContainerFont[]
-}
+export type ContainerDescriptor = Omit<FontContainer, 'id'>
 
 /** What opening a file produced: fonts, a container, a raw-import prompt, or an error. */
 export type OpenOutcome =
@@ -153,7 +146,7 @@ function openCpi(name: string, buf: ArrayBuffer): OpenOutcome {
 function openPrc(name: string, buf: ArrayBuffer): OpenOutcome {
   const fonts = loadPrcFonts(buf)
   if (fonts.length === 1) return { kind: 'font', descriptor: { name, result: fonts[0] } }
-  return container(name, 'Palm OS Fonts4OS5', fonts.map(f => {
+  const entries: ContainerFont[] = fonts.map(f => {
     const properties = f.meta!.properties
     const label = `${properties.PALM_STYLE} (${properties.PALM_DENSITY} dpi)`
     return {
@@ -164,7 +157,14 @@ function openPrc(name: string, buf: ArrayBuffer): OpenOutcome {
       baseline: f.baseline, spacingMode: f.spacingMode,
       meta: f.meta,
     }
-  }))
+  })
+  return {
+    kind: 'container',
+    descriptor: {
+      fileName: name, format: 'Palm OS Fonts4OS5', meta: null, fonts: entries,
+      originalPrc: new Uint8Array(buf.slice(0)),
+    },
+  }
 }
 
 function openDisk(name: string, buf: ArrayBuffer): OpenOutcome {

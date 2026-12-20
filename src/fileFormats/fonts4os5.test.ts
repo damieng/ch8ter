@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { loadFontFile, loadPrcFonts } from '../fontLoad'
 import { describeOpenedFile } from '../openFile'
+import { containerFromStored, toStoredContainers } from '../persistence'
+import { saveContainerFile } from '../containerSave'
 import { saveFontFile } from '../fontSave'
 import { openContainerFont } from '../panes/ContainerPane'
 import { fontToConversionData, removeFont } from '../store'
@@ -77,6 +79,35 @@ describe('Palm OS Fonts4OS5', () => {
       expect(saved[0].fontData).toEqual(selected.fontData)
     } finally {
       removeFont(font.id)
+    }
+  })
+
+  it('preserves every resource and header byte when downloading an unchanged container, even after restore', () => {
+    const buf = fixture()
+    new Uint8Array(buf).set([0xab, 0xcd], 274) // GrFf payload
+    const opened = describeOpenedFile('Demo.PRC', buf)
+    if (opened.kind !== 'container') throw new Error('Expected a font container')
+    const container = { ...opened.descriptor, id: 'demo' }
+    const restored = containerFromStored(JSON.parse(JSON.stringify(toStoredContainers([container])))[0])
+    for (const c of [container, restored]) {
+      const bytes = saveContainerFile('prc', c)
+      expect(bytes).toEqual(new Uint8Array(buf))
+      bytes[274] = 0
+      expect(saveContainerFile('prc', c)[274]).toBe(0xab)
+    }
+  })
+
+  it('rebuilds changed PRC strikes without stale grayscale resources and supports older workspaces', () => {
+    const opened = describeOpenedFile('Demo.PRC', fixture())
+    if (opened.kind !== 'container') throw new Error('Expected a font container')
+    const container = { ...opened.descriptor, id: 'demo' }
+    container.fonts[0].fontData[0] ^= 0x80
+    for (const originalPrc of [container.originalPrc, undefined]) {
+      const bytes = saveContainerFile('prc', { ...container, originalPrc })
+      expect(new DataView(bytes.buffer).getUint16(76)).toBe(2)
+      const saved = describeOpenedFile('Demo.PRC', bytes.buffer as ArrayBuffer)
+      if (saved.kind !== 'container') throw new Error('Expected a font container')
+      expect(saved.descriptor.fonts).toEqual(container.fonts)
     }
   })
 

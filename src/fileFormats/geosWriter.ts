@@ -1,7 +1,6 @@
 // Write C64 GEOS font files (.cvt VLIR container).
 //
-// Emits a single point size as VLIR record #pointSize (record number = point
-// size, following the convention that a font's height is its point size).
+// Each point size has its own VLIR record, numbered by point size.
 // The record layout matches the format documented in Bits'N'Picas'
 // "GEOS Font Format": an 8-byte header, a 97-word x-coordinate table
 // ($20-$7F plus final end), and a bitmap with all glyphs concatenated
@@ -26,14 +25,15 @@ function petasciiName(name: string): Uint8Array {
 }
 
 export function writeGeosCvt(data: FontWriteData): Uint8Array {
-  const { fontData, glyphWidth, glyphHeight, startChar, glyphCount, glyphMeta, baseline, fontName } = data
+  return writeGeosCollection([{ ...data, pointSize: Math.max(1, Math.min(47, data.glyphHeight)) }], data.fontName)
+}
+
+function writeRecord(data: FontWriteData) {
+  const { fontData, glyphWidth, glyphHeight, startChar, glyphCount, glyphMeta, baseline } = data
 
   if (glyphCount < 1) throw new Error('GEOS export requires at least one glyph')
   if (glyphHeight < 1 || glyphHeight > 255) throw new Error('GEOS height must be 1..255')
   if (baseline < 0 || baseline > 255) throw new Error('GEOS baseline must be 0..255')
-
-  // Point size == VLIR record number; keep clear of the mega-font range
-  const pointSize = Math.max(1, Math.min(47, glyphHeight))
 
   // Per-character advances; only chars $20-$7F can be stored
   const widths: number[] = []
@@ -94,6 +94,13 @@ export function writeGeosCvt(data: FontWriteData): Uint8Array {
   }
   view.setUint16(xTableOff + NUM_CHARS * 2, x, true) // final end position
 
+  return record
+}
+
+export function writeGeosCollection(fonts: (FontWriteData & { pointSize: number })[], fontName: string) {
+  if (!fonts.length || fonts.length > 15) throw new Error('GEOS supports up to 15 point sizes')
+  const records = [...fonts].sort((a, b) => a.pointSize - b.pointSize)
+    .map(font => ({ size: font.pointSize, bytes: writeRecord(font) }))
   // --- CVT container ---
   const sigBlock = new Uint8Array(BLOCK_SIZE)
   const name = petasciiName(fontName)
@@ -107,24 +114,26 @@ export function writeGeosCvt(data: FontWriteData): Uint8Array {
   const infoView = new DataView(infoBlock.buffer)
   infoView.setUint16(0, 0x40, true)        // pointer to directory entry copy
   infoBlock.set(sigBlock.subarray(0, 30), 0x40)
-  infoView.setUint16(0x61, recordLen, true) // record lengths ($61.., zero terminated)
-  infoView.setUint16(0x80, 1023, true)      // font id (unassigned)
-  infoView.setUint16(0x82, 1023 * 64 + pointSize, true)
-
+  infoView.setUint16(0x80, 1023, true) // unassigned font ID
   const indexBlock = new Uint8Array(BLOCK_SIZE)
-  // Sparse index: records below ours are marked non-existent ($00 $FF)
-  for (let rec = 1; rec < pointSize; rec++) {
-    indexBlock[rec * 2 + 1] = 0xFF
+  const out = new Uint8Array(records.reduce((n, r) => n + r.bytes.length, 3 * BLOCK_SIZE))
+  let offset = 3 * BLOCK_SIZE
+  let next = 1
+  for (const [i, { size, bytes }] of records.entries()) {
+    if (size < next || size > 47) throw new Error('GEOS needs distinct point sizes from 1 to 47')
+    while (next < size) indexBlock[2 * next++ + 1] = 0xff
+    next = size + 1
+    const count = Math.ceil(bytes.length / BLOCK_SIZE)
+    if (count > 255) throw new Error('GEOS record exceeds 255 blocks')
+    infoView.setUint16(0x61 + 2 * i, bytes.length, true)
+    infoView.setUint16(0x82 + 2 * i, 1023 * 64 + size, true)
+    indexBlock[size * 2] = count
+    indexBlock[size * 2 + 1] = bytes.length - (count - 1) * BLOCK_SIZE
+    out.set(bytes, offset)
+    offset += bytes.length
   }
-  const count = Math.ceil(recordLen / BLOCK_SIZE)
-  indexBlock[pointSize * 2] = count
-  indexBlock[pointSize * 2 + 1] = recordLen - (count - 1) * BLOCK_SIZE
-  // $00 $00 terminator after the last written entry
-
-  const out = new Uint8Array(3 * BLOCK_SIZE + recordLen)
   out.set(sigBlock, 0)
   out.set(infoBlock, BLOCK_SIZE)
   out.set(indexBlock, 2 * BLOCK_SIZE)
-  out.set(record, 3 * BLOCK_SIZE)
   return out
 }
