@@ -22,6 +22,8 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   pcf:      { ext: '.pcf',  key: 'pcf' },
   pdb:      { ext: '.pdb',  key: 'pdb' },
   palm:     { ext: '.pdb',  key: 'pdb' },
+  prc:      { ext: '.prc',  key: 'prc' },
+  fonts4os5: { ext: '.prc', key: 'prc' },
   atari8:   { ext: '.fnt',  key: 'atari8' },
   amiga:    { ext: '.lha',   key: 'amiga' },
   ega:      { ext: '.com',  key: 'ega' },
@@ -55,6 +57,7 @@ Output formats: ${FORMAT_NAMES}
 Disk images: ssd (BBC Micro), dsk (Spectrum +3), mgt (Spectrum +D),
              cpcdsk (Amstrad CPC). Use bas for CPC BASIC source.
 Disk input selects the largest supported font unless --disk-font is set.
+Fonts4OS5 PRC input defaults to the first style at its lowest density.
 
 Options:
   --width <N>       Glyph width for raw formats (default: 8)
@@ -62,12 +65,14 @@ Options:
   --start-char <N>  Starting character code override
   --name <string>   Font name override
   --disk-font <N>   Select a font by directory order (1-based) in a disk image
+  --prc-font <N>    Select a Fonts4OS5 bitmap by style then density (1-based)
   --baseline <N>    Baseline row from top (0-indexed) override
 
 Examples:
   ch8ter convert myfont.bdf psf
   ch8ter convert myfont.bin bdf --width 8 --height 16
   ch8ter convert myfont.pdb yaff output.yaff
+  ch8ter convert collection.prc bdf bold.bdf --prc-font 3
   ch8ter convert myfont.fnt atari8
 
 Gzip-compressed inputs (.gz suffix) are decompressed transparently.
@@ -112,6 +117,7 @@ function main() {
   let startChar: number | undefined
   let fontName: string | undefined
   let diskFont: number | undefined
+  let prcFont: number | undefined
   let baselineOverride: number | undefined
 
   const positional: string[] = []
@@ -125,9 +131,11 @@ function main() {
       startChar = parseIntOption(args[++i], arg, 0)
     } else if (arg === '--name' && i + 1 < args.length) {
       fontName = args[++i]
-    } else if (arg === '--disk-font' && i + 1 < args.length) {
-      diskFont = Number(args[++i])
-      if (!Number.isSafeInteger(diskFont) || diskFont < 1) die('--disk-font must be a positive integer')
+    } else if ((arg === '--disk-font' || arg === '--prc-font') && i + 1 < args.length) {
+      const index = Number(args[++i])
+      if (!Number.isSafeInteger(index) || index < 1) die(`${arg} must be a positive integer`)
+      if (arg === '--disk-font') diskFont = index
+      else prcFont = index
     } else if (arg === '--baseline' && i + 1 < args.length) {
       baselineOverride = parseIntOption(args[++i], arg, 0)
     } else if (arg.startsWith('-')) {
@@ -154,8 +162,8 @@ function main() {
     outputFile = positional[2]
   } else {
     const base = inputBaseName(inputFile)
-    // Repacking a disk writes one font and must not replace the original collection.
-    const repacking = ['.dsk', '.ssd', '.mgt'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
+    // Repacking writes one font and must not replace the original collection.
+    const repacking = ['.dsk', '.ssd', '.mgt', '.prc'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
     outputFile = join(dirname(inputFile), base + (repacking ? '-' + formatName : '') + format.ext)
   }
 
@@ -184,7 +192,7 @@ function main() {
   let fontData: FontConversionData
   try {
     const ab = inputBuf.buffer.slice(inputBuf.byteOffset, inputBuf.byteOffset + inputBuf.byteLength) as ArrayBuffer
-    fontData = loadFontFile(inputName, ab, { width, height, startChar, diskFont })
+    fontData = loadFontFile(inputName, ab, { width, height, startChar, diskFont, prcFont })
   } catch (e) {
     die(`Failed to parse input: ${(e as Error).message}`)
   }

@@ -39,7 +39,9 @@ describe('Save As menu', () => {
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(32)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(33)
+    expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
+    expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
     for (const key of ['atari8', 'fnt', 'windows']) expect(saveAs).toHaveBeenCalledWith(key, '.fnt')
     for (const key of ['psf', 'psf1']) expect(saveAs).toHaveBeenCalledWith(key, '.psf')
@@ -126,6 +128,7 @@ describe('Save As menu', () => {
     ['font.com', 'cp437', 'PC Magazine TSR', undefined],
     ['font.dsk', 'zx', 'Amstrad CPC DSK', 'cpcdsk'],
     ['font.dsk', 'cpc', 'ZX Spectrum +3 DSK', 'dsk'],
+    ['font.PRC', 'palmos', 'Fonts4OS5', 'prc'],
   ])('selects the right writer for %s (%s, %s)', (name, charset, format, expected) => {
     expect(currentSaveFormat(name, charset, format)).toBe(expected)
   })

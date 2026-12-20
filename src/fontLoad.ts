@@ -18,6 +18,7 @@ import { openFnt } from './fileFormats/fntOpener'
 import { openCom } from './fileFormats/comOpener'
 import { parsePcf } from './fileFormats/pcfParser'
 import { parsePdbFont } from './fileFormats/pdbFontParser'
+import { parseFonts4OS5 } from './fileFormats/fonts4os5Parser'
 import { parseCh8 } from './fileFormats/ch8Format'
 import { parseAmigaFont, isAmigaHunk } from './fileFormats/amigaFontParser'
 import { parseBbc, isBbcFont } from './fileFormats/bbcParser'
@@ -55,6 +56,7 @@ export interface LoadOptions {
   height?: number
   startChar?: number
   diskFont?: number
+  prcFont?: number
 }
 
 export function baseName(filename: string): string {
@@ -138,6 +140,14 @@ function makeResult(
   }
 }
 
+export function loadPrcFonts(buf: ArrayBuffer): FontConversionData[] {
+  return parseFonts4OS5(buf).map(font => makeResult({
+    ...font,
+    spacingMode: detectPropSpacing(font.glyphMeta, font.glyphWidth) ? 'proportional' : 'monospace',
+    detectedCharset: 'palmos', useCalcMissing: true,
+  }))
+}
+
 // --- Main loader ---
 
 export function loadFontFile(
@@ -149,6 +159,14 @@ export function loadFontFile(
   const name = baseName(filename)
   if (options?.diskFont !== undefined && !isFontDisk(lower)) {
     throw new Error('--disk-font requires an SSD, DSK or MGT image')
+  }
+  if (options?.prcFont !== undefined && !lower.endsWith('.prc'))
+    throw new Error('--prc-font requires a Fonts4OS5 PRC file')
+  if (lower.endsWith('.prc')) {
+    const fonts = loadPrcFonts(buf)
+    const selected = fonts[(options?.prcFont ?? 1) - 1]
+    if (!selected) throw new Error(`Choose --prc-font from 1 to ${fonts.length}`)
+    return selected
   }
   const w = options?.width ?? 8
   const h = options?.height ?? 8

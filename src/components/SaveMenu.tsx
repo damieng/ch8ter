@@ -29,7 +29,8 @@ const formats = {
   psf: ['Linux PSF2', '.psf'],
   psf1: ['Linux PSF1', '.psf'],
   pcf: ['X11 PCF', '.pcf'],
-  pdb: ['Palm OS', '.pdb'],
+  pdb: ['Palm OS Bitmap', '.pdb'],
+  prc: ['Fonts4OS5', '.prc'],
   ch8: ['ZX Spectrum Bitmap', '.ch8'],
   fzx: ['ZX Spectrum FZX', '.fzx'],
   tap: ['ZX Spectrum Tape', '.tap'],
@@ -140,7 +141,10 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
         {item('psf1')}
         {item('pcf')}
       </SubMenu>
-      {item('pdb')}
+      <SubMenu label="Palm OS">
+        {item('pdb')}
+        {item('prc')}
+      </SubMenu>
       <SubMenu label="ZX Spectrum">
         {item('dsk')}
         {is8x8 && item('ch8')}

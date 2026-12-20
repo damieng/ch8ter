@@ -37,6 +37,7 @@ function FontPreview({ cf }: { cf: ContainerFont }) {
 type SortKey = 'name' | 'weight' | 'codepage' | 'size' | 'device' | 'chars'
 
 function fontName(cf: ContainerFont): string {
+  if (cf.meta?.format === 'Fonts4OS5') return cf.label
   return cf.meta?.family || cf.meta?.fontName || ''
 }
 
@@ -55,6 +56,40 @@ function compareFonts(a: ContainerFont, b: ContainerFont, key: SortKey): number 
   }
 }
 
+export function openContainerFont(container: FontContainer, cf: ContainerFont) {
+  const parts: string[] = []
+  if (cf.codepage > 0) parts.push(String(cf.codepage))
+  parts.push(`${cf.width}x${cf.height}`)
+  const w = fontWeight(cf).toLowerCase()
+  if (w && w !== 'medium') parts.push(w)
+  const isPalm = cf.meta?.format === 'Fonts4OS5'
+  const fileName = isPalm
+    ? container.fileName.replace(/\.prc$/i, '') + ' - ' + cf.label + '.prc'
+    : container.fileName + ` (${parts.join('-')})`
+  const meta = cf.meta ? { ...cf.meta } : { properties: {} as Record<string, string> }
+  if (cf.deviceName) meta.properties.CPI_DEVICE = cf.deviceName
+  if (cf.deviceType === 2) meta.properties.CPI_DEVICE_TYPE = 'printer'
+  const cpKey = cf.charsetKey ?? `cp${cf.codepage}`
+  return openFont(
+    // Copy: createFont stores the buffer by reference and pixel edits
+    // mutate it in place, so sharing would corrupt the container's copy
+    // (and any other instance opened from the same entry).
+    new Uint8Array(cf.fontData), fileName, cf.startChar,
+    cf.width, cf.height,
+    {
+      meta,
+      baseline: cf.baseline,
+      // Palm stores the ascent in 72 dpi units. Inferring it from ink can lose that alignment.
+      useCalcMissing: isPalm,
+      glyphMeta: cf.glyphMeta ? [...cf.glyphMeta] : undefined,
+      spacing: cf.spacingMode ?? 'monospace',
+      charset: isCharset(cpKey) ? cpKey : undefined,
+      populated: cf.populated,
+      sourceContainerId: container.id,
+    },
+  )
+}
+
 export function ContainerPane({ container }: { container: FontContainer }) {
   const sort = useTableSort<SortKey>('codepage')
 
@@ -62,35 +97,6 @@ export function ContainerPane({ container }: { container: FontContainer }) {
     const cmp = compareFonts(a, b, sort.key)
     return sort.ascending ? cmp : -cmp
   })
-
-  function openContainerFont(cf: ContainerFont) {
-    const parts: string[] = []
-    if (cf.codepage > 0) parts.push(String(cf.codepage))
-    parts.push(`${cf.width}x${cf.height}`)
-    const w = fontWeight(cf).toLowerCase()
-    if (w && w !== 'medium') parts.push(w)
-    const suffix = ` (${parts.join('-')})`
-    const meta = cf.meta ? { ...cf.meta } : { properties: {} as Record<string, string> }
-    if (cf.deviceName) meta.properties.CPI_DEVICE = cf.deviceName
-    if (cf.deviceType === 2) meta.properties.CPI_DEVICE_TYPE = 'printer'
-    const cpKey = cf.charsetKey ?? `cp${cf.codepage}`
-    openFont(
-      // Copy: createFont stores the buffer by reference and pixel edits
-      // mutate it in place, so sharing would corrupt the container's copy
-      // (and any other instance opened from the same entry).
-      new Uint8Array(cf.fontData), container.fileName + suffix, cf.startChar,
-      cf.width, cf.height,
-      {
-        meta,
-        baseline: cf.baseline,
-        glyphMeta: cf.glyphMeta ? [...cf.glyphMeta] : undefined,
-        spacing: cf.spacingMode ?? 'monospace',
-        charset: isCharset(cpKey) ? cpKey : undefined,
-        populated: cf.populated,
-        sourceContainerId: container.id,
-      },
-    )
-  }
 
   const hasName = container.fonts.some(f => fontName(f) !== '')
   const hasWeight = container.fonts.some(f => fontWeight(f) !== '')
@@ -128,7 +134,7 @@ export function ContainerPane({ container }: { container: FontContainer }) {
               <td class="py-1.5">{cf.numChars}</td>
               <td class="py-1.5"><FontPreview cf={cf} /></td>
               <td class="py-1.5 text-right">
-                <Button onClick={() => openContainerFont(cf)}>Open</Button>
+                <Button onClick={() => openContainerFont(container, cf)}>Open</Button>
               </td>
             </DataRow>
           ))}
