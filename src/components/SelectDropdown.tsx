@@ -1,4 +1,4 @@
-import { MenuItem } from './Controls'
+import { MenuItem, MenuSeparator } from './Controls'
 import { MousePointer } from 'lucide-preact'
 import { type FontInstance } from '../store'
 import { selectAll, selectNone, selectNumbers, selectUppercase, selectLowercase, selectSymbols, invertSelection } from '../selection'
@@ -18,7 +18,7 @@ export function SelectDropdown({ font }: { font: FontInstance }) {
           {item('Uppercase A-Z', () => selectUppercase(font), undefined, close)}
           {item('Lowercase a-z', () => selectLowercase(font), undefined, close)}
           {item('Symbols', () => selectSymbols(font), undefined, close)}
-          <div class="control-separator" />
+          <MenuSeparator />
           {item('Invert Selection', () => invertSelection(font), undefined, close)}
           {item('None', () => selectNone(font), undefined, close)}
         </>

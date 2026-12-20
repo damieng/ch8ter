@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "preact/hooks"
+import { pickFile } from "../components/Fields"
+import { useEffect, useState, useId } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
 import { FilePlus, FolderOpen, Monitor, CircleHelp } from "lucide-preact"
@@ -29,7 +30,7 @@ import { parseOpenHash, summarizeLinkOffer, type OpenHashRequest, type LinkOffer
 import { OpenLinkDialog } from "../dialogs/OpenLinkDialog"
 import { parseBmFont, buildFontFromPage, isBmFontText } from "../fileFormats/bmFontParser"
 import { imageToData } from "../fileFormats/pngImport"
-import { Button, Choice, MenuItem } from "../components/Controls"
+import { Button, Choice, ControlDivider, ControlGroup, ExternalLink, MenuItem, MenuSeparator } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
 import { PngImportDialog } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
@@ -113,10 +114,9 @@ const HOTKEYS: { key: string; desc: string }[] = [
   { key: 'A-Z, 0-9', desc: 'Jump to that glyph' },
 ]
 
-export function AppTitle() {
+export function AppTitleActions() {
   return (
-    <span class="flex items-center w-full gap-1">
-      <span class="font-black tracking-tight">Ch8ter</span>
+    <>
       <span class="flex-1" />
       <Button intent="quiet" expanded={showChangelog.value} controls="app-changelog"
         onMouseDown={notePress}
@@ -140,13 +140,13 @@ export function AppTitle() {
         }}
         label="Keyboard shortcuts"
       />
-    </span>
+    </>
   )
 }
 
 export function AppPane() {
   const [showNewDialog, setShowNewDialog] = useState(false)
-  const workspaceInputRef = useRef<HTMLInputElement>(null)
+  const helpGroup = useId()
 
   // Warn before leaving with unsaved fonts
   useEffect(() => {
@@ -531,16 +531,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    const input = document.createElement("input")
-    input.type = "file"
-    input.accept =
-      ".ch8,.64c,.com,.bbc,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*"
-    input.onchange = () => {
-      const file = input.files?.[0]
-      if (!file) return
-      openFontFile(file)
-    }
-    input.click()
+    pickFile(".ch8,.64c,.com,.bbc,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {
@@ -625,20 +616,13 @@ export function AppPane() {
     })
   }
 
-  function handleImportWorkspaceInput(e: Event) {
-    const input = e.target as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (file) void handleImportWorkspace(file)
-  }
-
   function menuItem(label: string, fn: () => void, close: () => void) {
     return <MenuItem onSelect={() => { fn(); close() }}>{label}</MenuItem>
   }
 
   return (
     <div>
-      <div data-surface="workspace" class="control-group px-3 py-2">
+      <ControlGroup surface="workspace" label="Workspace commands">
         <Button onClick={() => setShowNewDialog(true)} label="New font" icon={<FilePlus />} />
         {showNewDialog && (
           <NewFontDialog onClose={() => setShowNewDialog(false)} />
@@ -680,19 +664,12 @@ export function AppPane() {
           />
         )}
         <Button onClick={handleOpen} label="Open font file" icon={<FolderOpen />} />
-        <input
-          ref={workspaceInputRef}
-          type="file"
-          accept=".json,application/json"
-          class="hidden"
-          onChange={handleImportWorkspaceInput}
-        />
         <Dropdown label="Workspace" icon={<Monitor />} iconOnly>
           {(close) => (
             <>
               {menuItem('Export Workspace…', handleExportWorkspace, close)}
-              {menuItem('Import Workspace…', () => workspaceInputRef.current?.click(), close)}
-              <div class="control-separator" />
+              {menuItem('Import Workspace…', () => pickFile('.json,application/json', handleImportWorkspace), close)}
+              <MenuSeparator />
               {menuItem(theme.value === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', toggleTheme, close)}
               <SubMenu label="Arrange Windows">
                 {menuItem('Cascade', () => arrangeWindows('cascade'), close)}
@@ -701,24 +678,18 @@ export function AppPane() {
                 {menuItem('Tile Vertically', () => arrangeWindows('tile-vertical'), close)}
               </SubMenu>
               <BackgroundMenu close={close} />
-              <div class="control-separator" />
+              <MenuSeparator />
               {menuItem('Close All Fonts', handleCloseAllFonts, close)}
               {menuItem('Reset Local Storage', handleResetLocalStorage, close)}
             </>
           )}
         </Dropdown>
-        <span class="w-px h-6 bg-gray-300 mx-0.5" />
+        <ControlDivider />
         <div class="flex flex-col">
           <span class="text-sm text-gray-600">Online Bitmap Font Editor</span>
-          <a
-            class="text-sm text-blue-500 hover:text-blue-700 underline"
-            href="https://github.com/damieng/ch8ter"
-            target="_blank"
-          >
-            https://github.com/damieng/ch8ter
-          </a>
+          <ExternalLink href="https://github.com/damieng/ch8ter" />
         </div>
-      </div>
+      </ControlGroup>
       {showChangelog.value && (
         <div id="app-changelog" class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2 max-h-48 overflow-y-auto">
           {CHANGELOG.map((release) => (
@@ -737,15 +708,15 @@ export function AppPane() {
       )}
       {showHotkeys.value && (
         <div id="app-help" data-surface="row" class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2">
-          <div class="flex gap-1 mb-2">
+          <ControlGroup label="Help section">
             {(['shortcuts', 'formats', 'codepages'] as const).map(tab => (
-              <Choice key={tab} name="help-section" checked={helpTab.value === tab}
+              <Choice key={tab} name={helpGroup} checked={helpTab.value === tab}
                 onChange={() => { helpTab.value = tab }}
               >
                 {tab[0].toUpperCase() + tab.slice(1)}
               </Choice>
             ))}
-          </div>
+          </ControlGroup>
           {helpTab.value === 'shortcuts' && (
             <table class="text-xs w-full">
               {HOTKEYS.map((h, i) => (

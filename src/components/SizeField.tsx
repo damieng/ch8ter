@@ -1,3 +1,5 @@
+import { NumberField } from './Fields'
+
 interface Props {
   label: string
   w: number
@@ -9,27 +11,14 @@ interface Props {
 }
 
 export function SizeField({ label, w, h, onW, onH, min = 0, max = 999 }: Props) {
-  function clamp(v: number) { return Math.max(min, Math.min(max, v)) }
   return (
-    <label class="flex items-center gap-1 text-xs">
-      <span class="text-gray-500">{label}</span>
-      <input
-        type="number"
-        class="w-10 px-1 py-0.5 border border-gray-300 rounded text-xs text-center"
-        value={w}
-        min={min}
-        max={max}
-        onInput={(e) => { const v = parseInt((e.target as HTMLInputElement).value); if (!isNaN(v)) onW(clamp(v)) }}
-      />
-      <span class="text-gray-400">×</span>
-      <input
-        type="number"
-        class="w-10 px-1 py-0.5 border border-gray-300 rounded text-xs text-center"
-        value={h}
-        min={min}
-        max={max}
-        onInput={(e) => { const v = parseInt((e.target as HTMLInputElement).value); if (!isNaN(v)) onH(clamp(v)) }}
-      />
-    </label>
+    <fieldset class="field-size">
+      <legend>{label}</legend>
+      <div class="field-line">
+        <NumberField label={label + ' horizontal'} hideLabel value={w} min={min} max={max} onChange={onW} />
+        <span aria-hidden="true">×</span>
+        <NumberField label={label + ' vertical'} hideLabel value={h} min={min} max={max} onChange={onH} />
+      </div>
+    </fieldset>
   )
 }

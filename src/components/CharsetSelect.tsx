@@ -1,5 +1,5 @@
 import { sortedCharsets, type Charset } from '../store'
-import { Select } from './Controls'
+import { Select } from './Dropdown'
 
 interface Props {
   value: Charset
@@ -8,10 +8,7 @@ interface Props {
 
 export function CharsetSelect({ value, onChange }: Props) {
   return (
-    <Select label="Codepage" value={value} onChange={e => onChange(e.currentTarget.value as Charset)}>
-      {sortedCharsets().map(([key, def]) => (
-        <option key={key} value={key}>{def.label}</option>
-      ))}
-    </Select>
+    <Select label="Codepage" value={value} onChange={onChange}
+      options={sortedCharsets().map(([key, def]) => ({ value: key, label: def.label }))} />
   )
 }

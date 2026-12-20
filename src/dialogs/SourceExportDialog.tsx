@@ -1,4 +1,5 @@
-import { Button, Choice } from '../components/Controls'
+import { CodeArea } from '../components/Fields'
+import { Button, Choice, ControlGroup } from '../components/Controls'
 import { useId, useState, useMemo } from 'preact/hooks'
 import { Copy, Download } from 'lucide-preact'
 import { type FontInstance } from '../store'
@@ -45,28 +46,22 @@ export function SourceExportDialog({ font, onClose }: Props) {
         <div class="px-4 pb-4 flex flex-col gap-3 flex-1 min-h-0">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-400">{font.fileName.value}</span>
-          <div class="ml-auto flex items-center gap-2">
+          <ControlGroup label="Source actions" end>
             <Button icon={<Copy />} onClick={handleCopy}>Copy</Button>
             <Button intent="primary" icon={<Download />} onClick={handleDownload}>Download</Button>
-          </div>
+          </ControlGroup>
         </div>
 
         {/* Format selector */}
-        <div class="control-group" role="group" aria-label="Source format">
+        <ControlGroup label="Source format">
           {SOURCE_FORMATS.map(f => (
             <Choice key={f.id} name={groupId} checked={format === f.id} onChange={() => setFormat(f.id)}>
               {f.label}
             </Choice>
           ))}
-        </div>
+        </ControlGroup>
 
-        <textarea
-          class="flex-1 font-mono text-xs border border-gray-200 rounded p-2 resize-none bg-gray-50 focus:outline-none focus:border-blue-300"
-          value={source}
-          readOnly
-          spellcheck={false}
-          onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-        />
+        <CodeArea label="Source code" value={source} />
         </div>
       </div>
     </DialogOverlay>

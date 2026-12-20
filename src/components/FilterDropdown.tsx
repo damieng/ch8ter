@@ -1,3 +1,5 @@
+import { MenuHeading } from './Controls'
+import { CheckboxField } from './Fields'
 import { Filter } from 'lucide-preact'
 import { type FontInstance } from '../store'
 import { Dropdown } from './Dropdown'
@@ -8,19 +10,6 @@ export function FilterDropdown({ font, visibleCount }: { font: FontInstance; vis
   const hideOutOfRange = font.hideOutOfRange.value
   const active = hideEmpty || hideOutOfRange
 
-  function check(label: string, checked: boolean, set: (v: boolean) => void) {
-    return (
-      <label class="control control-check">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => set((e.target as HTMLInputElement).checked)}
-        />
-        {label}
-      </label>
-    )
-  }
-
   return (
     <Dropdown
       icon={<Filter />} label={active ? `${visibleCount} shown` : 'Filter'} applied={active}
@@ -28,9 +17,9 @@ export function FilterDropdown({ font, visibleCount }: { font: FontInstance; vis
     >
       {() => (
         <>
-          <div class="px-3 py-1 text-xs text-gray-500">Hide</div>
-          {check('Empty glyphs', hideEmpty, (v) => { font.hideEmpty.value = v })}
-          {check('Out of range', hideOutOfRange, (v) => { font.hideOutOfRange.value = v })}
+          <MenuHeading>Hide</MenuHeading>
+          <CheckboxField label="Empty glyphs" checked={hideEmpty} onChange={v => { font.hideEmpty.value = v }} />
+          <CheckboxField label="Out of range" checked={hideOutOfRange} onChange={v => { font.hideOutOfRange.value = v }} />
         </>
       )}
     </Dropdown>

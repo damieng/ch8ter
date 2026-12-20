@@ -31,6 +31,6 @@ export function TransformButtons({ selection, apply }: {
       onClick={() => apply(transform, label)} />
   ))
   return selection
-    ? <div class="grid grid-cols-5 gap-1 px-2 py-1" role="group" aria-label="Transform selection">{actions}</div>
+    ? <ControlGroup layout="tools" label="Transform selection">{actions}</ControlGroup>
     : <ControlGroup surface="glyph-transforms" label="Transform glyph">{actions}</ControlGroup>
 }

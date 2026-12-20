@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { Wrench } from 'lucide-preact'
 import { TransformButtons } from './TransformButtons'
-import { MenuItem } from './Controls'
+import { MenuItem, MenuSeparator } from './Controls'
 import { type FontInstance } from '../store'
 import { createBoldVariant, createOutlineVariant, createProportionalVariant } from '../createVariants'
 import { execTransformSelection, execCopyRange, execClearSelection, execDeleteSelection } from '../undoHistory'
@@ -54,20 +54,20 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
             execTransformSelection(font, transform, label)
             close()
           }} />
-          <div class="control-separator" />
+          <MenuSeparator />
           {menuItem('Clear', () => execClearSelection(font), close)}
           {menuItem('Delete', () => execDeleteSelection(font), close)}
-          <div class="control-separator" />
+          <MenuSeparator />
           {menuItem('Copy Upper to Lower', () => execCopyRange(font, 65, 90, 97, 'Copy Upper→Lower'), close)}
           {menuItem('Copy Lower to Upper', () => execCopyRange(font, 97, 122, 65, 'Copy Lower→Upper'), close)}
-          <div class="control-separator" />
+          <MenuSeparator />
           {menuItem('Create Bold', () => createBoldVariant(font), close)}
           {menuItem('Create Outline', () => createOutlineVariant(font), close)}
           {menuItem('Create Oblique...', () => setObliqueOpen(true), close)}
           {font.spacing.value === 'monospace' && menuItem('Create Proportional', () => createProportionalVariant(font), close)}
           {font.spacing.value === 'proportional' && menuItem('Create Monospace...', () => setMonospaceOpen(true), close)}
           {font.spacing.value === 'proportional' && menuItem('Set Advances...', () => setAdvanceOpen(true), close)}
-          <div class="control-separator" />
+          <MenuSeparator />
           {menuItem('Undo History...', () => setHistoryOpen(true), close)}
           {menuItem('Compare Fonts...', () => setDiffOpen(true), close)}
         </>

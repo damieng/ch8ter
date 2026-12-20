@@ -1,3 +1,4 @@
+import { AlertTitle, DialogActions } from '../components/DialogHeader'
 import { Button } from '../components/Controls'
 import { DialogOverlay } from '../components/DialogOverlay'
 
@@ -22,15 +23,15 @@ export function ConfirmActionDialog({
   return (
     <DialogOverlay onClose={onCancel} label={title}>
       <div class="bg-white rounded-lg shadow-2xl border border-gray-300 p-5 flex flex-col gap-4 min-w-[320px] max-w-[480px]">
-        <h2 class="font-bold text-lg">{title}</h2>
+        <AlertTitle>{title}</AlertTitle>
         <p class="text-sm text-gray-700 whitespace-pre-line">{message}</p>
-        <div class="flex flex-wrap justify-end gap-2">
+        <DialogActions plain>
           <Button onClick={onCancel}>Cancel</Button>
           {alternative && (
             <Button onClick={alternative.onSelect}>{alternative.label}</Button>
           )}
           <Button intent="danger" onClick={onConfirm}>{confirmLabel}</Button>
-        </div>
+        </DialogActions>
       </div>
     </DialogOverlay>
   )

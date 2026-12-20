@@ -1,13 +1,13 @@
-import { Button } from '../components/Controls'
+import { NumberField, CheckboxField, ColorField, submitFields } from '../components/Fields'
+import { Button, ControlGroup, MenuSeparator } from '../components/Controls'
 import { useState, useRef, useEffect, useCallback } from 'preact/hooks'
 import { Download } from 'lucide-preact'
 import { type FontInstance, bytesPerRow, glyphCount } from '../store'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { ZoomControl } from '../components/ZoomControl'
 import { DialogOverlay } from '../components/DialogOverlay'
-import { DialogHeader } from '../components/DialogHeader'
+import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { SizeField } from '../components/SizeField'
-import { NumField } from '../components/NumField'
 import { Dropdown } from '../components/Dropdown'
 import { ColorIcon } from '../components/ColorSwatch'
 import {
@@ -38,54 +38,13 @@ function FgBgControl({ fg, bg, bgTransparent, divisionColor, borderColor, onFg, 
     <Dropdown label="Colors" title="Foreground / Background colors"
       icon={<ColorIcon fg={fg} bg={bgTransparent ? checkerPattern(3) : bg} />}>
       {() => (
-        <div class="px-3 py-2 flex flex-col gap-2 min-w-[180px]">
-          <label class="flex items-center gap-2 text-xs">
-            <input
-              type="color"
-              class="w-7 h-6 border border-gray-300 rounded cursor-pointer p-0"
-              value={fg}
-              onInput={(e) => onFg((e.target as HTMLInputElement).value)}
-            />
-            <span class="text-gray-600">Foreground</span>
-          </label>
-          <label class="flex items-center gap-2 text-xs">
-            <input
-              type="color"
-              class="w-7 h-6 border border-gray-300 rounded cursor-pointer p-0"
-              value={bg}
-              disabled={bgTransparent}
-              onInput={(e) => onBg((e.target as HTMLInputElement).value)}
-              style={{ opacity: bgTransparent ? 0.3 : 1 }}
-            />
-            <span class="text-gray-600">Background</span>
-          </label>
-          <label class="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              checked={bgTransparent}
-              onChange={(e) => onTransparent((e.target as HTMLInputElement).checked)}
-            />
-            <span class="text-gray-600">Transparent background</span>
-          </label>
-          <div class="border-t border-gray-200 my-1" />
-          <label class="flex items-center gap-2 text-xs">
-            <input
-              type="color"
-              class="w-7 h-6 border border-gray-300 rounded cursor-pointer p-0"
-              value={divisionColor}
-              onInput={(e) => onDivision((e.target as HTMLInputElement).value)}
-            />
-            <span class="text-gray-600">Gap / divisions</span>
-          </label>
-          <label class="flex items-center gap-2 text-xs">
-            <input
-              type="color"
-              class="w-7 h-6 border border-gray-300 rounded cursor-pointer p-0"
-              value={borderColor}
-              onInput={(e) => onBorder((e.target as HTMLInputElement).value)}
-            />
-            <span class="text-gray-600">Border</span>
-          </label>
+        <div class="px-1 flex flex-col gap-1">
+          <ColorField label="Foreground" value={fg} onChange={onFg} />
+          <ColorField label="Background" value={bg} disabled={bgTransparent} onChange={onBg} />
+          <CheckboxField label="Transparent background" checked={bgTransparent} onChange={onTransparent} />
+          <MenuSeparator />
+          <ColorField label="Gap / divisions" value={divisionColor} onChange={onDivision} />
+          <ColorField label="Border" value={borderColor} onChange={onBorder} />
         </div>
       )}
     </Dropdown>
@@ -243,16 +202,16 @@ export function PngExportDialog({ font, onClose }: Props) {
 
   return (
     <DialogOverlay onClose={onClose} label="Export PNG">
-      <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
+      <form noValidate onSubmit={submitFields(handleDownload)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
         <DialogHeader title="Export PNG" onClose={onClose} />
-        <div class="px-4 pb-4 flex flex-col gap-2 flex-1 min-h-0">
+        <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500">{font.fileName.value}</span>
         </div>
 
         {/* Settings */}
-        <div class="flex items-center gap-3 flex-wrap text-xs">
-          <NumField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
+        <ControlGroup surface="row" layout="settings" label="PNG export settings">
+          <NumberField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
           <FgBgControl
             fg={settings.fg} bg={settings.bg} bgTransparent={settings.bgTransparent}
             divisionColor={settings.divisionColor} borderColor={settings.borderColor}
@@ -260,13 +219,13 @@ export function PngExportDialog({ font, onClose }: Props) {
             onTransparent={v => update({ bgTransparent: v })}
             onDivision={v => update({ divisionColor: v })} onBorder={v => update({ borderColor: v })}
           />
-          <NumField label="Cols" value={settings.cols} onChange={v => update({ cols: v })} min={1} max={count} />
+          <NumberField label="Cols" value={effectiveCols} onChange={v => update({ cols: v })} min={1} max={count} />
           <SizeField label="Gap" w={settings.gapX} h={settings.gapY} onW={v => update({ gapX: v })} onH={v => update({ gapY: v })} />
           <SizeField label="Border" w={settings.borderX} h={settings.borderY} onW={v => update({ borderX: v })} onH={v => update({ borderY: v })} />
           <div class="ml-auto">
             <ZoomControl value={zoom} onChange={setZoom} />
           </div>
-        </div>
+        </ControlGroup>
 
         {/* Preview */}
         <div
@@ -280,14 +239,13 @@ export function PngExportDialog({ font, onClose }: Props) {
             style={{ imageRendering: 'pixelated' }}
           />
         </div>
-
-        <div class="flex items-center gap-2">
+        </div>
+        <DialogActions>
           <span class="text-xs text-gray-500">{effectiveCols}&times;{effectiveRows} grid, {imgW}&times;{imgH}px output, {count} glyphs</span>
           <div class="ml-auto" />
-          <Button intent="primary" icon={<Download />} onClick={handleDownload}>Download PNG</Button>
-        </div>
-        </div>
-      </div>
+          <Button intent="primary" icon={<Download />} type="submit">Download PNG</Button>
+        </DialogActions>
+      </form>
     </DialogOverlay>
   )
 }

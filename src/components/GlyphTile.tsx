@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import { useRef, useEffect } from 'preact/hooks'
 import { type FontInstance, charLabel } from '../store'
 import { drawGlyphToCtx } from '../drawGlyph'
@@ -52,23 +53,18 @@ export function GlyphTile({ font, index, size, selected, active, muted, onClick 
   const charCode = font.startChar.value + index
   const label = charLabel(charCode, font.charset.value)
 
-  let borderColor = 'border-gray-300'
-  if (active) borderColor = 'border-amber-500'
-  else if (selected) borderColor = 'border-blue-500'
-
   return (
-    <div
-      class={`inline-flex flex-col items-center cursor-pointer hover:bg-blue-100 rounded p-0.5 border-2 ${borderColor}`}
+    <Button intent="tile" pressed={selected} aria-current={active || undefined} tabIndex={active ? 0 : -1}
       onClick={onClick}
-      title={`${charCode} (0x${charCode.toString(16).toUpperCase()})${label ? ' ' + label : ''}`}
+      label={`${charCode} (0x${charCode.toString(16).toUpperCase()})${label ? ' ' + label : ''}`}
     >
       <canvas ref={canvasRef} width={canvasW} height={canvasH} class="block" />
       <span
-        class={`leading-tight mt-0.5 text-center overflow-hidden${muted ? ' text-gray-300' : ''}`}
+        class="leading-tight text-center overflow-hidden" data-muted={muted || undefined}
         style={{ maxWidth: canvasW + 4, fontSize: `min(0.875rem, ${canvasW + 4}px / ${label.length * 0.65})` }}
       >
         {label}
       </span>
-    </div>
+    </Button>
   )
 }

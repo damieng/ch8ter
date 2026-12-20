@@ -4,18 +4,18 @@ import './app.css'
 import { Fragment } from 'preact'
 import { useState } from 'preact/hooks'
 import { GlyphEditor } from './panes/GlyphEditor'
-import { FontPane, FontPaneTitle } from './panes/FontPane'
+import { FontPane } from './panes/FontPane'
 import { BasePane } from './components/BasePane'
-import { EditorTitle } from './components/EditorTitle'
-import { AppPane, AppTitle } from './panes/AppPane'
+import { editorTitle } from './components/EditorTitle'
+import { AppPane, AppTitleActions } from './panes/AppPane'
 import { FontStatusBar } from './components/FontStatusBar'
 import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, archives, removeArchive, closePinnedEditor, workspaceEpoch } from './store'
 import { raiseWindow, getZIndex } from './windowStack'
 import { Type, Pencil, Archive, Eye, FolderArchive } from 'lucide-preact'
 import { FontIcon } from './components/FontIcon'
 import { PreviewPane } from './panes/PreviewPane'
-import { ContainerPane, ContainerPaneTitle, ContainerStatusBar } from './panes/ContainerPane'
-import { ArchivePane, ArchivePaneTitle, ArchiveStatusBar } from './panes/ArchivePane'
+import { ContainerPane, ContainerStatusBar } from './panes/ContainerPane'
+import { ArchivePane, ArchiveStatusBar } from './panes/ArchivePane'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { sampleTexts } from './sampleTexts'
 import { findBackground, backgroundId } from './backgrounds'
@@ -67,7 +67,7 @@ export function App() {
       <Fragment key={workspaceEpoch.value}>
       {/* App pane */}
       <BasePane
-        title={<AppTitle />}
+        kind="workspace" title={{ text: 'Ch8ter' }} titleActions={<AppTitleActions />}
         windowId="ch8ter"
         initialX={16}
         initialY={16}
@@ -87,7 +87,7 @@ export function App() {
           {font.pinnedEditors.value.map((ed, k) => (
             <BasePane
               key={ed.id}
-              title={<EditorTitle font={font} glyph={ed.glyph} />}
+              kind="glyph" title={() => editorTitle(font, ed.glyph)}
               windowId={ed.id}
               initialX={46 + i * 30 + k * 30}
               initialY={150 + i * 30 + k * 30}
@@ -107,7 +107,7 @@ export function App() {
           {font.editorOpen.value && (
             <BasePane
               key={font.trackerId.value}
-              title={<EditorTitle font={font} />}
+              kind="glyph" title={() => editorTitle(font)}
               windowId={font.trackerId.value}
               initialX={16 + i * 30}
               initialY={120 + i * 30}
@@ -124,7 +124,7 @@ export function App() {
           )}
 
           <BasePane
-            title={<FontPaneTitle font={font} />}
+            kind="font" title={() => ({ text: `Font — ${font.fileName.value}`, detail: `(${font.spacing.value})` })}
             windowId={`grid-${font.id}`}
             initialX={420 + i * 30}
             initialY={16 + i * 30}
@@ -149,7 +149,7 @@ export function App() {
       {archives.value.map((a, i) => (
         <BasePane
           key={a.id}
-          title={<ArchivePaneTitle win={a} />}
+          kind="archive" title={{ text: `Archive — ${a.fileName}` }}
           windowId={a.id}
           initialX={180 + i * 30}
           initialY={70 + i * 30}
@@ -171,7 +171,7 @@ export function App() {
       {containers.value.map((c, i) => (
         <BasePane
           key={c.id}
-          title={<ContainerPaneTitle container={c} />}
+          kind="container" title={{ text: `Container — ${c.fileName}` }}
           windowId={`container-${c.id}`}
           initialX={200 + i * 30}
           initialY={80 + i * 30}
@@ -191,14 +191,16 @@ export function App() {
       {/* Preview windows */}
       {previews.value.map((p, i) => {
         const sp = storedPreviews.value.find(s => s.id === p.id)
-        const pFont = allFonts.find(f => f.id === (sp?.selectedFontId ?? p.fontId))
+        const pFont = allFonts.find(f => f.id === (sp?.selectedFontId ?? p.fontId)) ?? allFonts[0]
         const [gi, ii] = (sp?.textKey ?? '0-0').split('-').map(Number)
         const sampleName = sampleTexts[gi]?.items[ii]?.name ?? ''
-        const previewTitle = `Preview Text — ${sampleName} — ${pFont?.fileName.value ?? ''}`
         return (
         <BasePane
           key={p.id}
-          title={previewTitle}
+          kind="preview" title={{
+            text: pFont ? `Preview Text — ${pFont.fileName.value}` : 'Preview Text',
+            detail: sampleName && `— ${sampleName}`,
+          }}
           windowId={p.id}
           initialX={200 + i * 30}
           initialY={100 + i * 30}

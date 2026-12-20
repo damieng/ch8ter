@@ -1,7 +1,7 @@
 import { Button } from '../components/Controls'
 import { useEffect, useRef } from 'preact/hooks'
 import { DialogOverlay } from '../components/DialogOverlay'
-import { DialogHeader } from '../components/DialogHeader'
+import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { bpr } from '../bitUtils'
 import { drawGlyphToCtx } from '../drawGlyph'
 import type { LinkFontPreview, LinkOfferSummary } from '../openHash'
@@ -82,14 +82,14 @@ export function OpenLinkDialog({ fileName, source, summary, onConfirm, onCancel 
           ))}
           {hidden > 0 && <p class="text-xs text-gray-500">…and {hidden} more</p>}
         </div>
-        <div class="flex justify-end gap-2 px-5 py-2 bg-gray-100 border-t border-gray-300 rounded-b-lg">
+        <DialogActions>
           <Button onClick={onCancel}>
             Cancel
           </Button>
           <Button intent="primary" onClick={onConfirm}>
             Add to Workspace
           </Button>
-        </div>
+        </DialogActions>
       </div>
     </DialogOverlay>
   )

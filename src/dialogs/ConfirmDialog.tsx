@@ -1,3 +1,4 @@
+import { AlertTitle, DialogActions } from '../components/DialogHeader'
 import { Button } from '../components/Controls'
 import { useRef, useEffect, useMemo } from 'preact/hooks'
 import { type FontInstance, bytesPerGlyph } from '../store'
@@ -60,17 +61,17 @@ export function ConfirmDialog({ font, onConfirm, onCancel }: Props) {
   return (
     <DialogOverlay onClose={onCancel} label="Discard changes">
       <div class="bg-white rounded-lg shadow-2xl border border-gray-300 p-5 flex flex-col gap-4 min-w-[300px] max-w-[400px]">
-        <h2 class="font-bold text-lg">Discard changes to {font.fileName.value}?</h2>
+        <AlertTitle>Discard changes to {font.fileName.value}?</AlertTitle>
         <div class="flex justify-center p-2 bg-gray-100 rounded border border-gray-200">
           <canvas ref={canvasRef} style={{ imageRendering: 'pixelated' }} />
         </div>
         <p class="text-sm text-gray-700">
           {changedCount} {changedCount === 1 ? 'glyph has' : 'glyphs have'} been modified since last save.
         </p>
-        <div class="flex justify-end gap-2">
+        <DialogActions plain>
           <Button onClick={onCancel}>Cancel</Button>
           <Button intent="danger" onClick={onConfirm}>Close without saving</Button>
-        </div>
+        </DialogActions>
       </div>
     </DialogOverlay>
   )

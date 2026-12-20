@@ -26,10 +26,32 @@ describe('dialog chrome', () => {
     expect(dialogs.length).toBeGreaterThan(10)
   })
 
+  it('links each overlay to the heading provided by its own header or alert', () => {
+    const overlay = readFileSync(join(__dirname, 'components', 'DialogOverlay.tsx'), 'utf8')
+    expect(overlay).toContain('aria-labelledby={titleId}')
+    expect(overlay).toContain('<DialogTitleId.Provider value={titleId}>')
+    const header = readFileSync(join(__dirname, 'components', 'DialogHeader.tsx'), 'utf8')
+    expect(header).toContain('headingId={useContext(DialogTitleId)}')
+    expect(header).toContain('id={useContext(DialogTitleId) || undefined}')
+  })
+
+  for (const file of ['GlyphPropertiesDialog.tsx', 'FontPropertiesDialog.tsx', 'ContainerPropertiesDialog.tsx', 'MetricsDialog.tsx']) {
+    it(`${file} can be dismissed directly from the title bar`, () => {
+      const src = readFileSync(join(dir, file), 'utf8')
+      expect(src).toMatch(/<DialogHeader\b[^>]*onClose=\{onClose\}/)
+    })
+  }
+
   for (const file of dialogs) {
     const src = readFileSync(join(dir, file), 'utf8')
     const header = /<DialogHeader[^>]*>/.exec(src)?.[0]
-    if (!header) continue // alerts (error, confirm) use their own plain chrome
+    it(`${file} uses exactly one shared title`, () => {
+      expect(src.match(/<(DialogHeader|AlertTitle)\b/g)).toHaveLength(1)
+      expect(src).not.toMatch(/<h[12]\b/)
+      if (/>\s*Cancel\s*<|type="submit"/.test(src)) expect(src).toContain('<DialogActions')
+      expect(src.includes('<AlertTitle')).toBe(['ErrorDialog.tsx', 'ConfirmDialog.tsx', 'ConfirmActionDialog.tsx'].includes(file))
+    })
+    if (!header) continue
 
     it(`${file} has a ✕ in its title bar or a Cancel button`, () => {
       const hasClose = /onClose=/.test(header)

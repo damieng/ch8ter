@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { Save, TypeOutline } from 'lucide-preact'
-import { MenuItem } from './Controls'
+import { MenuItem, MenuSeparator } from './Controls'
 import {
   type FontInstance,
   saveFont, fontToConversionData
@@ -156,7 +156,7 @@ export function ExportBar({ font }: { font: FontInstance }) {
           {btn('Export as .woff', exportWoff, close)}
           {btn('Export as .ttf (variable)', exportVarTtfFile, close)}
           {btn('Export as .woff (variable)', exportVarWoff, close)}
-          <div class="control-separator" />
+          <MenuSeparator />
           {btn('Export PNG...', () => setPngOpen(true), close)}
           {btn('Export Source...', () => setSourceOpen(true), close)}
           {btn('Export BMFont (.fnt + .png)', () => { void exportBmFont() }, close)}

@@ -1,4 +1,6 @@
-import { Select } from '../components/Controls'
+import { Button } from '../components/Controls'
+import { Field } from '../components/Fields'
+import { Select } from '../components/Dropdown'
 // Compare two open fonts glyph-by-glyph: pixels only-in-A are blue,
 // pixels only-in-B are red, shared pixels dark gray. Useful for verifying
 // format round-trips and tracking down conversion differences.
@@ -104,11 +106,12 @@ function drawOverlay(
   }
 }
 
-function OverlayTile({ a, b, entry, scale, onPick }: {
+function OverlayTile({ a, b, entry, scale, picked, onPick }: {
   a: FontInstance
   b: FontInstance
   entry: DiffEntry
   scale: number
+  picked: boolean
   onPick: () => void
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -119,14 +122,12 @@ function OverlayTile({ a, b, entry, scale, onPick }: {
     drawOverlay(ref.current, a, aIdx, b, Math.max(0, bIdx), scale)
   })
   return (
-    <button type="button"
-      class="content-action diff-tile flex flex-col items-center gap-0.5 p-1"
-      onClick={onPick}
-      title={`${charLabel(entry.charCode)} — ${entry.state}`}
+    <Button intent="tile" pressed={picked} onClick={onPick}
+      label={`${charLabel(entry.charCode)} — ${entry.state}`}
     >
       <canvas ref={ref} style={{ imageRendering: 'pixelated' }} />
-      <span class="text-[10px] font-mono text-gray-600">{charLabel(entry.charCode)}</span>
-    </button>
+      <span class="text-[10px] font-mono">{charLabel(entry.charCode)}</span>
+    </Button>
   )
 }
 
@@ -153,6 +154,7 @@ function SideBySide({ a, b, charCode, scale }: { a: FontInstance; b: FontInstanc
 
 export function FontDiffDialog({ font, onClose }: { font: FontInstance; onClose: () => void }) {
   const all = allFonts.value
+  const fontOptions = all.map(f => ({ value: f.id, label: f.fileName.value }))
   const [aId, setAId] = useState(font.id)
   const [bId, setBId] = useState(all.find(f => f.id !== font.id)?.id ?? font.id)
   const [picked, setPicked] = useState<number | null>(null)
@@ -169,22 +171,14 @@ export function FontDiffDialog({ font, onClose }: { font: FontInstance; onClose:
         <DialogHeader title="Compare Fonts" onClose={onClose} />
         <div class="flex flex-col gap-3 px-5 py-4 overflow-hidden">
           <div class="flex items-center gap-3">
-            <label class="text-sm text-gray-600">
-              A
-              <Select label="Font A" value={aId}
-                onChange={(e) => { setAId((e.target as HTMLSelectElement).value); setPicked(null) }}
-              >
-                {all.map(f => <option key={f.id} value={f.id}>{f.fileName.value}</option>)}
-              </Select>
-            </label>
-            <label class="text-sm text-gray-600">
-              B
-              <Select label="Font B" value={bId}
-                onChange={(e) => { setBId((e.target as HTMLSelectElement).value); setPicked(null) }}
-              >
-                {all.map(f => <option key={f.id} value={f.id}>{f.fileName.value}</option>)}
-              </Select>
-            </label>
+            <Field label="A">
+              {attrs => <Select {...attrs} label="Font A" value={aId} options={fontOptions}
+                onChange={id => { setAId(id); setPicked(null) }} />}
+            </Field>
+            <Field label="B">
+              {attrs => <Select {...attrs} label="Font B" value={bId} options={fontOptions}
+                onChange={id => { setBId(id); setPicked(null) }} />}
+            </Field>
             <span class="ml-auto text-sm text-gray-600">
               {a.id === b.id
                 ? 'Pick two different fonts'
@@ -229,6 +223,7 @@ export function FontDiffDialog({ font, onClose }: { font: FontInstance; onClose:
                     b={b}
                     entry={entry}
                     scale={2}
+                    picked={picked === entry.charCode}
                     onPick={() => setPicked(picked === entry.charCode ? null : entry.charCode)}
                   />
                 ))}

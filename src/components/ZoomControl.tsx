@@ -1,3 +1,4 @@
+import { RangeField } from './Fields'
 import { ZoomIn } from 'lucide-preact'
 import { Dropdown } from './Dropdown'
 
@@ -15,16 +16,9 @@ export function ZoomControl({ value, onChange, min = 1, max = 10 }: Props) {
       align="right"
     >
       {() => (
-        <div class="py-1 px-3 flex items-center gap-2">
-          <input
-            type="range" aria-label="Zoom"
-            min={min}
-            max={max}
-            value={value}
-            onInput={(e) => onChange(parseInt((e.target as HTMLInputElement).value))}
-            class="w-40"
-          />
-          <span class="text-sm whitespace-nowrap">{value * 100}%</span>
+        <div class="px-3">
+          <RangeField label="Zoom" min={min} max={max} value={value}
+            formatted={`${value * 100}%`} onChange={onChange} />
         </div>
       )}
     </Dropdown>

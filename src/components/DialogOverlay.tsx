@@ -1,5 +1,7 @@
-import { useRef, useEffect } from 'preact/hooks'
-import type { ComponentChildren } from 'preact'
+import { useRef, useEffect, useId } from 'preact/hooks'
+import { createContext, type ComponentChildren } from 'preact'
+
+export const DialogTitleId = createContext('')
 
 interface Props {
   children: ComponentChildren
@@ -14,6 +16,7 @@ const dialogStack: object[] = []
 const focusableSelector = 'button:enabled, [href], input:enabled:not([type="radio"]:not(:checked)), select:enabled, textarea:enabled, [tabindex]:not([tabindex="-1"])'
 
 export function DialogOverlay({ children, onClose, label }: Props) {
+  const titleId = useId()
   const overlayRef = useRef<HTMLDivElement>(null)
   const previousFocus = useRef<Element | null>(null)
   // Keep the callback in a ref so the mount effect runs exactly once —
@@ -31,7 +34,9 @@ export function DialogOverlay({ children, onClose, label }: Props) {
     // Focus the first focusable element inside the dialog
     const overlay = overlayRef.current
     if (overlay) {
-      const focusable = overlay.querySelector<HTMLElement>(focusableSelector)
+      // A title action should not take initial focus away from an editable field.
+      const focusable = overlay.querySelector<HTMLElement>('input.field-input:enabled, textarea:not([readonly])') ??
+        overlay.querySelector<HTMLElement>(focusableSelector)
       focusable?.focus()
     }
 
@@ -78,10 +83,11 @@ export function DialogOverlay({ children, onClose, label }: Props) {
       data-surface="dialog"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
       aria-label={label}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      {children}
+      <DialogTitleId.Provider value={titleId}>{children}</DialogTitleId.Provider>
     </div>
   )
 }

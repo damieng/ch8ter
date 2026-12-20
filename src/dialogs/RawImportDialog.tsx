@@ -1,14 +1,14 @@
-import { Button } from '../components/Controls'
+import { NumberField, RangeField, submitFields } from '../components/Fields'
+import { Button, ControlGroup, ControlDivider } from '../components/Controls'
 import { Contrast, ChartNoAxesColumn } from 'lucide-preact'
 import { Dropdown } from '../components/Dropdown'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { openFont } from '../store'
 import { CHARSETS } from '../charsets'
-import { NumField } from '../components/NumField'
 import { CharsetSelect } from '../components/CharsetSelect'
 import { ZoomControl } from '../components/ZoomControl'
 import { DialogOverlay } from '../components/DialogOverlay'
-import { DialogHeader } from '../components/DialogHeader'
+import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { type Charset } from '../store'
 
 interface Props {
@@ -212,7 +212,7 @@ export function RawImportDialog({ file, onClose }: Props) {
   const availableAfterSkip = result.totalGlyphs
   const activeStart = 0
   const activeEnd = activeCount
-  const maxSkip = raw ? raw.length - 1 : 0
+  const maxSkip = Math.max(0, (raw?.length ?? 0) - 1)
 
   // Draw preview
   useEffect(() => {
@@ -239,9 +239,9 @@ export function RawImportDialog({ file, onClose }: Props) {
 
   return (
     <DialogOverlay onClose={onClose} label="Import RAW Binary">
-      <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
+      <form noValidate onSubmit={submitFields(handleImport)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
         <DialogHeader title="Import RAW Binary" />
-        <div class="px-4 pb-4 flex flex-col gap-2 flex-1 min-h-0">
+        <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500">{file.name}{raw ? ` (${raw.length} bytes)` : ''}</span>
           <div class="ml-auto">
@@ -250,32 +250,28 @@ export function RawImportDialog({ file, onClose }: Props) {
         </div>
 
         {/* Settings */}
-        <div data-surface="row" class="flex items-center gap-3 flex-wrap text-xs">
-          <div class="relative flex items-center gap-1">
-            <NumField label="Skip" value={settings.headerSkip} onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} min={0} max={maxSkip} />
+        <ControlGroup surface="row" layout="settings" label="RAW import settings">
+          <div class="relative flex items-start gap-1">
+            <NumberField label="Skip" unit="bytes" value={settings.headerSkip} onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} min={0} max={maxSkip} />
             <Dropdown label="Scrub skip offset" icon={<ChartNoAxesColumn />} iconOnly>
               {close => (
                 <div class="px-3 py-2 w-72">
-                  <input type="range" class="w-full" aria-label="Skip offset" min={0} max={maxSkip}
-                    value={settings.headerSkip}
-                    onInput={e => {
-                      const v = e.currentTarget.valueAsNumber
-                      if (!isNaN(v)) setSettings(s => ({ ...s, headerSkip: v }))
-                    }}
-                    onPointerUp={close} />
+                  <RangeField label="Skip offset" min={0} max={maxSkip} value={settings.headerSkip}
+                    formatted={`${settings.headerSkip} bytes`} onPointerUp={close}
+                    onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} />
                 </div>
               )}
             </Dropdown>
           </div>
           {settings.columnMajor
-            ? <NumField label="Width" value={settings.glyphWidth} onChange={v => setSettings(s => ({ ...s, glyphWidth: v }))} min={1} max={64} />
-            : <NumField label="Width" value={settings.bytesPerRow} onChange={v => setSettings(s => ({ ...s, bytesPerRow: v }))} min={1} max={8} />
+            ? <NumberField key="pixels" label="Width" unit="px" value={settings.glyphWidth} onChange={v => setSettings(s => ({ ...s, glyphWidth: v }))} min={1} max={64} />
+            : <NumberField key="bytes" label="Bytes/row" value={settings.bytesPerRow} onChange={v => setSettings(s => ({ ...s, bytesPerRow: v }))} min={1} max={8} />
           }
-          <NumField label="Height" value={settings.glyphHeight} onChange={v => setSettings(s => ({ ...s, glyphHeight: v }))} min={1} max={64} />
-          <NumField label="Start char" value={settings.startChar} onChange={v => setSettings(s => ({ ...s, startChar: v }))} min={0} max={255} />
-          <NumField label="Chars" value={settings.numChars} onChange={v => setSettings(s => ({ ...s, numChars: v }))} min={0} max={availableAfterSkip || 9999} />
-          <span class="w-px h-5 bg-gray-300" />
-          <div class="flex items-center gap-1">
+          <NumberField label="Height" unit="px" value={settings.glyphHeight} onChange={v => setSettings(s => ({ ...s, glyphHeight: v }))} min={1} max={64} />
+          <NumberField label="Start char" value={settings.startChar} onChange={v => setSettings(s => ({ ...s, startChar: v }))} min={0} max={255} />
+          <NumberField label="Chars" value={Math.min(settings.numChars, availableAfterSkip)} onChange={v => setSettings(s => ({ ...s, numChars: v }))} min={0} max={availableAfterSkip} />
+          <ControlDivider />
+          <ControlGroup label="Pixel and byte order">
             <Button icon={<Contrast />} label="Invert pixels" pressed={settings.invert}
               onClick={() => setSettings(s => ({ ...s, invert: !s.invert }))} />
             <Button title={settings.lsbFirst ? "LSB first (click for MSB)" : "MSB first (click for LSB)"}
@@ -289,10 +285,10 @@ export function RawImportDialog({ file, onClose }: Props) {
                 : (settings.bottomToTop ? "Bottom to top (click for top to bottom)" : "Top to bottom (click for bottom to top)")}
               onClick={() => setSettings(s => ({ ...s, bottomToTop: !s.bottomToTop }))}
             >{settings.columnMajor ? (settings.bottomToTop ? 'RTL' : 'LTR') : (settings.bottomToTop ? 'BTT' : 'TTB')}</Button>
-          </div>
-          <span class="w-px h-5 bg-gray-300" />
+          </ControlGroup>
+          <ControlDivider />
           <CharsetSelect value={codepage} onChange={handleCodepageChange} />
-        </div>
+        </ControlGroup>
 
         {/* Preview */}
         <div ref={scrollRef} class="overflow-auto border border-gray-200 rounded bg-gray-100 flex-1 min-h-0">
@@ -318,21 +314,19 @@ export function RawImportDialog({ file, onClose }: Props) {
             </div>
           )}
         </div>
-
-        <div class="flex items-center gap-2">
+        </div>
+        <DialogActions>
           <span class="text-xs text-gray-500">
             {activeCount} of {result.totalGlyphs} glyphs &middot; {glyphWidth}&times;{settings.glyphHeight}px
             {raw && result.srcBytesPerGlyph > 0 && <> &middot; {raw.length - result.totalGlyphs * result.srcBytesPerGlyph} bytes unused</>}
           </span>
           <div class="ml-auto" />
-          <Button onClick={onClose}
-          >Cancel</Button>
-          <Button intent="primary" onClick={handleImport}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button intent="primary" type="submit"
             disabled={activeCount === 0}
           >Import {activeCount > 0 ? `${activeCount} glyphs` : ''}</Button>
-        </div>
-        </div>
-      </div>
+        </DialogActions>
+      </form>
     </DialogOverlay>
   )
 }

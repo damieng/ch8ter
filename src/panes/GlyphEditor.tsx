@@ -1,5 +1,5 @@
 import { TransformButtons } from '../components/TransformButtons'
-import { Button, Choice, ControlGroup } from '../components/Controls'
+import { Button, Choice, ControlDivider, ControlGroup } from '../components/Controls'
 import { useId, useRef, useEffect, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { Pencil, Slash, Square, Circle, PaintBucket, Info } from 'lucide-preact'
@@ -242,7 +242,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
               <t.icon aria-hidden="true" />
             </Choice>
           ))}
-          <div class="w-px h-5 bg-gray-300 mx-1" />
+          <ControlDivider />
           <Button label="Glyph properties" icon={<Info />} onClick={() => setInfoOpen(true)} />
         </ControlGroup>
       </div>

@@ -1,3 +1,4 @@
+import { TitleBar, fullTitle, type PaneKind, type TitleText } from './TitleBar'
 import { Button } from './Controls'
 import { useRef, useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
@@ -9,7 +10,9 @@ import {
 } from '../store'
 
 interface Props {
-  title: string | ComponentChildren
+  kind: PaneKind
+  title: TitleText | (() => TitleText)
+  titleActions?: ComponentChildren
   children: ComponentChildren
   statusBar?: ComponentChildren
   windowId?: string
@@ -25,7 +28,7 @@ interface Props {
   /** Picture shown on the desktop icon when the window is minimized. */
   icon?: ComponentChildren
   /** Caption under the desktop icon; defaults to the window title. */
-  iconLabel?: ComponentChildren
+  iconLabel?: string
 }
 
 function clampIcon(p: { x: number; y: number }): { x: number; y: number } {
@@ -42,7 +45,7 @@ function clampIcon(p: { x: number; y: number }): { x: number; y: number } {
  */
 function MinimizedIcon({ windowId, title, icon, onRestore }: {
   windowId: string
-  title: ComponentChildren
+  title: string
   icon?: ComponentChildren
   onRestore: () => void
 }) {
@@ -52,8 +55,7 @@ function MinimizedIcon({ windowId, title, icon, onRestore }: {
   const [pos, setPos] = useState(() => clampIcon({ x: stored?.iconX ?? 16, y: stored?.iconY ?? 16 }))
   const posRef = useRef(pos)
   posRef.current = pos
-  const restoreRef = useRef(onRestore)
-  restoreRef.current = onRestore
+  const moved = useRef(false)
   const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
 
   useEffect(() => {
@@ -70,8 +72,8 @@ function MinimizedIcon({ windowId, title, icon, onRestore }: {
       const d = drag.current
       drag.current = null
       if (!d) return
+      moved.current = d.moved
       if (d.moved) updateWindowLayout(windowId, { iconX: posRef.current.x, iconY: posRef.current.y })
-      else restoreRef.current()
     }
     document.addEventListener('mousemove', onMove)
     document.addEventListener('mouseup', onUp)
@@ -82,24 +84,20 @@ function MinimizedIcon({ windowId, title, icon, onRestore }: {
   }, [windowId])
 
   return (
-    <div
-      class="absolute flex flex-col items-center gap-1 select-none cursor-pointer"
-      style={{ left: pos.x, top: pos.y, width: ICON_W, zIndex: 0 }}
-      onMouseDown={(e: MouseEvent) => {
-        if (e.button !== 0) return
-        e.preventDefault()
-        drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, sx: e.clientX, sy: e.clientY, moved: false }
-      }}
-    >
-      <div class="w-10 h-10 flex items-center justify-center bg-white border border-gray-400 shadow text-gray-700">
-        {icon}
-      </div>
-      <div
-        class={`w-full text-center text-[11px] leading-tight line-clamp-2 break-words ${caption ? '' : 'text-gray-800'}`}
-        style={caption ?? undefined}
-      >
-        {title}
-      </div>
+    <div data-surface="desktop" class="absolute" style={{ left: pos.x, top: pos.y, width: ICON_W, zIndex: 0 }}>
+      <Button intent="desktop" label={`Restore ${title}`} title={title}
+        onMouseDown={e => {
+          if (e.button !== 0) return
+          e.preventDefault()
+          moved.current = false
+          drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, sx: e.clientX, sy: e.clientY, moved: false }
+        }}
+        onClick={e => { if (!e.detail || !moved.current) onRestore() }}>
+        <span class="desktop-icon">{icon}</span>
+        <span class="window-caption w-full leading-tight line-clamp-2 break-words" style={caption ?? undefined}>
+          {title}
+        </span>
+      </Button>
     </div>
   )
 }
@@ -118,10 +116,12 @@ function clampPos(p: { x: number; y: number }, w: number): { x: number; y: numbe
 }
 
 export function BasePane({
-  title, children, statusBar, windowId, initialX, initialY,
+  kind, title, titleActions, children, statusBar, windowId, initialX, initialY,
   initialW, initialH, resizable, aspectRatio,
   onFocus, onClose, zIndex = 1, icon, iconLabel
 }: Props) {
+  // Resolve reactive glyph titles here so navigation doesn't redraw every window.
+  const heading = typeof title === 'function' ? title() : title
   const stored = windowId ? windowLayouts.value[windowId] : undefined
   const minimized = stored?.minimized === true
   const focused = windowId != null && storedFocusedId.value === windowId
@@ -254,22 +254,19 @@ export function BasePane({
     {minimized && !stored?.hiddenWithParent && windowId && (
       <MinimizedIcon
         windowId={windowId}
-        title={iconLabel ?? title}
+        title={iconLabel ?? fullTitle(heading)}
         icon={icon}
         onRestore={() => { restoreWindow(windowId); onFocus?.() }}
       />
     )}
     <div
+      role="group" aria-label={fullTitle(heading)}
       class="absolute rounded-lg shadow-xl border border-gray-300 bg-white overflow-hidden flex flex-col"
       style={{ left: pos.x, top: pos.y, zIndex, width: size.w || undefined, height: size.h || undefined, ...hiddenStyle }}
       onMouseDown={() => onFocus?.()}
     >
-      <div
-        ref={titleRef} data-surface="title"
-        class={`flex items-center gap-2 px-3 py-1.5 border-b border-gray-300 cursor-move select-none shrink-0 ${focused ? 'bg-blue-100' : 'bg-gray-100'}`}
-        onMouseDown={onTitleMouseDown}
-      >
-        <span class="font-bold text-sm flex-1">{title}</span>
+      <TitleBar kind={kind} title={heading} active={focused} barRef={titleRef} onMouseDown={onTitleMouseDown}>
+        {titleActions}
         {windowId && (
           <Button icon={<Minus />} label="Minimize"
             onMouseDown={e => e.stopPropagation()}
@@ -280,7 +277,7 @@ export function BasePane({
             onMouseDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); onClose() }} />
         )}
-      </div>
+      </TitleBar>
       <div class="overflow-auto flex-1">
         {children}
       </div>

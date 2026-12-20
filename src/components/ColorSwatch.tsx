@@ -1,7 +1,8 @@
+import { ColorField } from './Fields'
 import { ArrowLeftRight } from 'lucide-preact'
 import type { COLOR_SYSTEMS } from '../colorSystems'
-import { Button, Select } from './Controls'
-import { Dropdown } from './Dropdown'
+import { Button, MenuHeading } from './Controls'
+import { Dropdown, Select } from './Dropdown'
 
 export function ColorIcon({ fg, bg }: { fg: string; bg: string }) {
   return (
@@ -23,20 +24,18 @@ export function ColorSwatch({ fg, bg, palette, systems, systemIdx, onFgPick, onB
   onSystemChange: (idx: number) => void
 }) {
   function picker(label: string, value: string, pick: (color: string) => void) {
+    if (!palette) return <ColorField label={label} value={value} onChange={pick} />
     return (
-      <div class="text-xs">
-        <div class="mb-1">{label}</div>
-        {palette ? (
-          <div data-surface="row" class="grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.min(8, palette.length)}, 1fr)` }}>
-            {palette.map((color, i) => (
-              <button key={i} type="button" class="content-action control-swatch"
-                aria-label={`${label} ${i + 1}, ${color}`} aria-pressed={i === palette.indexOf(value)}
-                style={{ backgroundColor: color }} onClick={() => pick(color)} />
-            ))}
-          </div>
-        ) : (
-          <input type="color" aria-label={label} value={value} onInput={e => pick(e.currentTarget.value)} />
-        )}
+      <div>
+        <MenuHeading>{label}</MenuHeading>
+        <div data-surface="row" class="grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.min(8, palette.length)}, 1fr)` }}>
+          {palette.map((color, i) => (
+            <Button key={i} intent="swatch" label={`${label} ${i + 1}, ${color}`}
+              pressed={i === palette.indexOf(value)} onClick={() => pick(color)}>
+              <span style={{ backgroundColor: color }} />
+            </Button>
+          ))}
+        </div>
       </div>
     )
   }
@@ -46,9 +45,8 @@ export function ColorSwatch({ fg, bg, palette, systems, systemIdx, onFgPick, onB
       {() => (
         <div class="flex flex-col gap-2 p-2">
           <div class="flex gap-1" data-surface="row">
-            <Select grow label="Color system" value={systemIdx} onChange={e => onSystemChange(Number(e.currentTarget.value))}>
-              {systems.map((s, i) => <option key={i} value={i}>{s.name}</option>)}
-            </Select>
+            <Select grow label="Color system" value={systemIdx} onChange={onSystemChange}
+              options={systems.map((s, i) => ({ value: i, label: s.name }))} />
             <Button label="Swap foreground/background" icon={<ArrowLeftRight />}
               onClick={() => { onFgPick(bg); onBgPick(fg) }} />
           </div>

@@ -16,10 +16,6 @@ import { FilterDropdown } from '../components/FilterDropdown'
 import { ZoomControl } from '../components/ZoomControl'
 import { MetricsDialog } from '../dialogs/MetricsDialog'
 
-export function FontPaneTitle({ font }: { font: FontInstance }) {
-  return <span>Font — {font.fileName.value} ({font.spacing.value})</span>
-}
-
 function ZoomDropdown({ font }: { font: FontInstance }) {
   return <ZoomControl value={font.gridZoom.value} onChange={(v) => { font.gridZoom.value = v }} />
 }
@@ -193,7 +189,7 @@ export function FontPane({ font }: Props) {
       // Don't edit a font the user can't see: all its windows are minimized
       if (!fontHasVisibleWindow(font)) return
       const target = e.target as HTMLElement
-      if (e.defaultPrevented || target.closest('[role="dialog"], [data-surface="popup"]')) return
+      if (e.defaultPrevented || target.closest('[role="dialog"], [role="combobox"], [data-surface="popup"], [data-surface="desktop"]')) return
       const tag = target.tagName
       if (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
@@ -301,6 +297,15 @@ export function FontPane({ font }: Props) {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [font, count])
 
+  // Keep a single keyboard stop in the virtualized grid when navigation
+  // moves the selection to a different tile.
+  useEffect(() => {
+    const grid = scrollRef.current
+    if (grid?.contains(document.activeElement)) {
+      grid.querySelector<HTMLButtonElement>('button[aria-current="true"]')?.focus({ preventScroll: true })
+    }
+  }, [activeIdx, startRow])
+
   // Scroll to active glyph when it changes (or when the grid layout changes,
   // e.g. toggling Hide empty re-indexes the grid)
   useEffect(() => {
@@ -328,15 +333,15 @@ export function FontPane({ font }: Props) {
         <ControlGroup surface="font" label="Font commands">
           <SaveBar font={font} />
           <ExportBar font={font} />
-          <div class="control-group ml-1">
+          <ControlGroup label="Selections and tools">
             <SelectDropdown font={font} />
             <ToolsDropdown font={font} />
-          </div>
-          <div class="control-group ml-1">
+          </ControlGroup>
+          <ControlGroup label="View">
             <SizeButton font={font} />
             <PreviewButton font={font} />
             <FilterDropdown font={font} visibleCount={visibleCount} />
-          </div>
+          </ControlGroup>
           <div class="ml-auto">
             <ZoomDropdown font={font} />
           </div>
@@ -344,6 +349,7 @@ export function FontPane({ font }: Props) {
       </div>
       <div
         ref={scrollRef}
+        data-surface="glyph-grid"
         class="flex-1 overflow-auto min-h-16"
       >
         <div style={{ position: 'relative', height: `${totalHeight}px`, width: '100%' }}>

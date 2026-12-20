@@ -1,6 +1,8 @@
-import { Button, Select } from '../components/Controls'
+import { CanvasTextInput } from '../components/Fields'
+import { Button, ControlGroup } from '../components/Controls'
+import { Select } from '../components/Dropdown'
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks'
-import { Download } from 'lucide-preact'
+import { Download, TextQuote, Type } from 'lucide-preact'
 import { fonts, storedPreviews, updatePreviewSettings, glyphAdvance } from '../store'
 import { isFixedWidth } from '../unicodeRanges'
 import { glyphCodeForChar } from '../charsets'
@@ -11,6 +13,11 @@ import { renderText } from '../previewRenderer'
 import { bpr } from '../bitUtils'
 import { ColorSwatch } from '../components/ColorSwatch'
 import { ZoomControl } from '../components/ZoomControl'
+
+const sampleOptions = sampleTexts.flatMap((group, gi) => group.items.map((item, ii) => ({
+  group: group.items.length === 1 && group.group === item.name ? undefined : group.group,
+  value: `${gi}-${ii}`, label: item.name,
+})))
 
 interface Props {
   previewId: string
@@ -316,25 +323,11 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
 
   return (
     <div class="flex flex-col h-full">
-      <div data-surface="preview" class="control-group px-3 py-2 border-b border-gray-200 bg-gray-50 shrink-0">
-        <Select label="Preview font" value={selectedFontId}
-          onChange={(e) => setSelectedFontId((e.target as HTMLSelectElement).value)}
-        >
-          {allFonts.map(f => (
-            <option key={f.id} value={f.id}>{f.fileName.value}</option>
-          ))}
-        </Select>
-        <Select label="Sample text" value={textKey}
-          onChange={(e) => setTextKey((e.target as HTMLSelectElement).value)}
-        >
-          {sampleTexts.map((group, gi) => (
-            <optgroup key={gi} label={group.group}>
-              {group.items.map((item, ii) => (
-                <option key={`${gi}-${ii}`} value={`${gi}-${ii}`}>{item.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </Select>
+      <ControlGroup surface="preview" label="Preview commands">
+        <Select icon={<Type />} label="Preview font" value={font?.id ?? selectedFontId} onChange={setSelectedFontId}
+          options={allFonts.map(f => ({ value: f.id, label: f.fileName.value }))} />
+        <Select icon={<TextQuote />} label="Sample text" value={textKey} onChange={setTextKey}
+          options={sampleOptions} />
         <ColorSwatch
           fg={fg}
           bg={bg}
@@ -349,14 +342,14 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
             setBg(COLOR_SYSTEMS[idx].bg)
           }}
         />
-        <div class="ml-auto control-group">
+        <ControlGroup label="Export and zoom" end>
           <Button icon={<Download />} onClick={handleExportPreviewPng} label="Export preview as PNG" />
           <ZoomControl value={zoom} onChange={setZoom} max={8} />
-        </div>
-      </div>
+        </ControlGroup>
+      </ControlGroup>
       <div
         ref={containerRef}
-        class="flex-1 overflow-auto p-3 relative"
+        class="preview-editor flex-1 overflow-auto p-3 relative"
         style={{ backgroundColor: bg }}
       >
         <canvas
@@ -365,10 +358,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
           style={{ imageRendering: 'pixelated' }}
           onMouseDown={handleCanvasMouseDown}
         />
-        <textarea
-          ref={textareaRef}
-          class="absolute opacity-0 pointer-events-none"
-          style={{ top: 0, left: 0, width: 1, height: 1 }}
+        <CanvasTextInput label="Preview text" inputRef={textareaRef}
           onInput={handleTextareaInput}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
