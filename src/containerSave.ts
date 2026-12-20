@@ -1,0 +1,101 @@
+import type { ContainerFont, FontContainer } from './store'
+import type { FontWriteData } from './fontSave'
+import { bpr } from './bitUtils'
+import { baseName } from './fontLoad'
+import { writeCpiCollection } from './fileFormats/cpiWriter'
+import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
+import { writeFonLibrary } from './fileFormats/fonWriter'
+import { writePalmCollection } from './fileFormats/fonts4os5Writer'
+import { writeGeosCollection } from './fileFormats/geosWriter'
+import { writeTap } from './fileFormats/tapWriter'
+
+export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt'
+
+// numChars can be the populated count, with gaps between characters.
+function glyphCount(f: ContainerFont) {
+  return f.fontData.length / (bpr(f.width) * f.height)
+}
+
+function pointSize(f: ContainerFont) {
+  return Number(/^(\d+) pt$/.exec(f.label)?.[1] ?? f.height)
+}
+
+function inRange(f: ContainerFont, first: number, last: number) {
+  const size = f.height * bpr(f.width)
+  if (f.startChar > last || f.startChar + glyphCount(f) <= first) return false
+  return !f.fontData.subarray(0, Math.max(0, first - f.startChar) * size).some(Boolean)
+    && !f.fontData.subarray((last + 1 - f.startChar) * size).some(Boolean)
+}
+
+function fitsCpi(fonts: ContainerFont[]) {
+  const sizes = new Map<string, number>()
+  for (const f of fonts) {
+    if (f.width > 255 || f.height > 255) return false
+    const key = (f.codepage || 437) + ':' + (f.deviceName || 'EGA').slice(0, 8).padEnd(8)
+    const size = (sizes.get(key) ?? 0) + 6 + (f.startChar + glyphCount(f)) * f.height * bpr(f.width)
+    if (size > 65535) return false
+    sizes.set(key, size)
+  }
+  return true
+}
+
+/** Check the entire collection before offering formats with limited sizes or character ranges. */
+export function containerFormats({ fonts }: FontContainer): ContainerFormat[] {
+  if (!fonts.length || !fonts.every(f => f.startChar >= 0 && f.startChar + glyphCount(f) <= 256)) return []
+  const keys: ContainerFormat[] = ['fon']
+  if (fitsCpi(fonts)) keys.push('cpi')
+  if (fonts.every(f => f.meta?.format === 'Fonts4OS5') ||
+      (fonts.length <= 4 && fonts.every(f => f.width <= 256 && f.height <= 256))) keys.push('prc')
+  const sizes = fonts.map(pointSize)
+  if (fonts.length <= 15 && new Set(sizes).size === fonts.length &&
+      sizes.every(n => n >= 1 && n <= 47) && fonts.every(f => inRange(f, 32, 127))) keys.push('geos')
+  if (fonts.every(f => f.width === 8 && f.height === 8)) {
+    if (fonts.length <= 64) keys.push('cpcdsk')
+    if (fonts.length <= 31 && fonts.every(f => inRange(f, 32, 255))) keys.push('ssd')
+    if (fonts.length <= 64) keys.push('dsk')
+    if (fonts.length <= 80) keys.push('mgt')
+    keys.push('tap')
+  }
+  return keys
+}
+
+function toWriter(f: ContainerFont): FontWriteData {
+  return {
+    fontName: f.meta?.family || f.meta?.fontName || f.label.replace(/ at \d+ \(\d+ chars\)$/, ''),
+    fontData: f.fontData, glyphWidth: f.width, glyphHeight: f.height,
+    startChar: f.startChar, glyphCount: glyphCount(f), baseline: f.baseline ?? f.height - 1,
+    meta: f.meta ?? null, glyphMeta: f.glyphMeta ?? null,
+  }
+}
+
+export function saveContainerFile(key: ContainerFormat, container: FontContainer): Uint8Array {
+  if (!containerFormats(container).includes(key)) throw new Error('This format cannot store all the fonts in this container.')
+  const entries = container.fonts
+  const fonts = entries.map(toWriter)
+  const name = baseName(container.fileName)
+  switch (key) {
+    case 'fon': return writeFonLibrary(fonts)
+    case 'cpi': return writeCpiCollection(fonts.map((font, i) => ({
+      ...font, codepage: entries[i].codepage, deviceName: entries[i].deviceName,
+    })), container.meta?.properties.COPYRIGHT)
+    case 'prc': {
+      const family = fonts[0].meta?.format === 'Fonts4OS5' ? fonts[0].fontName : name
+      return writePalmCollection(fonts, family, container.originalPrc)
+    }
+    case 'geos': return writeGeosCollection(fonts.map((font, i) => ({ ...font, pointSize: pointSize(entries[i]) })), name)
+    case 'tap': {
+      const blocks = fonts.map(writeTap)
+      const bytes = new Uint8Array(blocks.reduce((n, block) => n + block.length, 0))
+      let offset = 0
+      for (const block of blocks) {
+        bytes.set(block, offset)
+        offset += block.length
+      }
+      return bytes
+    }
+    case 'ssd': return writeSsd(fonts)
+    case 'mgt': return writeMgt(fonts)
+    case 'dsk': return writeDsk(fonts, 'plus3')
+    case 'cpcdsk': return writeDsk(fonts, 'cpc')
+  }
+}

@@ -1,3 +1,5 @@
+import { containerFormats, type ContainerFormat } from '../containerSave'
+import type { FontContainer } from '../store'
 import { MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
 
@@ -69,6 +71,25 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
     default:
       return (Object.keys(formats) as Format[]).find(key => formats[key][1] === extension)
   }
+}
+
+export function ContainerSaveMenu({ container, saveAs, close }: {
+  container: FontContainer
+  saveAs: (format: ContainerFormat, extension: string) => void
+  close: () => void
+}) {
+  const keys = containerFormats(container)
+  const current = currentSaveFormat(container.fileName, container.fonts[0]?.charsetKey ?? '', container.format)
+  const first = keys.find(key => key === current)
+  if (first) keys.unshift(...keys.splice(keys.indexOf(first), 1))
+  if (!keys.length) return <div class="px-3 py-2 text-xs text-gray-500">No compatible container formats</div>
+  return <>{keys.map(key => {
+    const [name, extension] = formats[key]
+    return <MenuItem key={key} shortcut={extension} onSelect={() => {
+      close()
+      saveAs(key, extension)
+    }}>{name}</MenuItem>
+  })}</>
 }
 
 export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {

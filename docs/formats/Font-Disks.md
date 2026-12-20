@@ -1,12 +1,12 @@
 # Font disks and CPC BASIC
 
-The editor lists the fonts it recognises in each image. The CLI uses the largest glyph table, with ties going to the first entry in directory order. `--disk-font N` selects the Nth recognised font, counting from 1. Saving always creates a new disk with one font. Other files from an input disk are not copied.
+The editor lists the fonts it recognises in each image. The CLI uses the largest glyph table, with ties going to the first entry in directory order. `--disk-font N` selects the Nth recognised font, counting from 1. The CLI and individual font windows save one font. **Save Container As** creates a fresh disk with one file per listed font. Duplicate short names receive numeric suffixes. Other files from an input disk are not copied.
 
 The writers use the font name or the CLI `--name` override for the internal filename. They keep uppercase ASCII letters and digits, truncate to the target length and fall back to `FONT` for an empty name. All five outputs require 8×8 cells.
 
 ## BBC Micro DFS
 
-`ssd` writes an 80-track, 200 KiB single-sided image. A seven-character file in the root directory holds the same [VDU 23 definitions](BBC-Micro.md) as a standalone `.bbc` export, covering character codes 32–255. The file starts at sector 2, after the [DFS catalogue](https://galax.xyz/DOWNLOAD/BBCMDFS.PDF#page=93).
+`ssd` writes an 80-track, 200 KiB single-sided image. A seven-character file in the root directory holds the same [VDU 23 definitions](BBC-Micro.md) as a standalone `.bbc` export, covering character codes 32–255. File data starts at sector 2, after the [DFS catalogue](https://galax.xyz/DOWNLOAD/BBCMDFS.PDF#page=93).
 
 The reader follows the start sector and byte length for each file. It looks for four consecutive definitions or a shorter file made entirely of definitions. DFS files have no explicit font type.
 

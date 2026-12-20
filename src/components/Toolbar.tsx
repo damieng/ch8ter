@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { Download } from 'lucide-preact'
 import {
-  type FontInstance,
+  type FontInstance, type FontContainer,
   containers, saveFont, fontToConversionData
 } from '../store'
 import { exportTtf } from '../fileFormats/ttfExport'
@@ -11,7 +11,8 @@ import { SourceExportDialog } from '../dialogs/SourceExportDialog'
 import { PngExportDialog } from '../dialogs/PngExportDialog'
 import { ErrorDialog } from '../dialogs/ErrorDialog'
 import { Dropdown } from './Dropdown'
-import { currentSaveFormat, SaveMenu } from './SaveMenu'
+import { saveContainerFile, type ContainerFormat } from '../containerSave'
+import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
 import { baseName } from '../fontLoad'
 import { saveFontFile, TEXT_FORMATS } from '../fontSave'
 import { packBmFontAtlas, renderAtlasRgba, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
@@ -41,6 +42,26 @@ async function exportBmFont(font: FontInstance, base: string) {
   if (!blob) throw new Error('Could not encode atlas PNG')
   download(blob, pageFile)
   download(new Blob([bmFontDescriptorText(conv, atlas, pageFile)], { type: 'text/plain' }), base + '.fnt')
+}
+
+export function ContainerSaveBar({ container }: { container: FontContainer }) {
+  const [error, setError] = useState<string | null>(null)
+  function saveAs(key: ContainerFormat, extension: string) {
+    try {
+      const bytes = saveContainerFile(key, container)
+      download(new Blob([bytes.buffer as ArrayBuffer]), baseName(container.fileName) + extension)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  return (
+    <>
+      <Dropdown icon={<Download />} label="Save Container As" iconOnly>
+        {close => <ContainerSaveMenu container={container} saveAs={saveAs} close={close} />}
+      </Dropdown>
+      {error !== null && <ErrorDialog title="Failed to save container" message={error} onClose={() => setError(null)} />}
+    </>
+  )
 }
 
 export function SaveBar({ font }: { font: FontInstance }) {

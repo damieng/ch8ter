@@ -237,8 +237,7 @@ export function AppPane() {
         setRawFile(new File([outcome.buffer], outcome.name))
         return
       case 'container': {
-        const { fileName, format, meta, fonts } = outcome.descriptor
-        addContainer({ id: createContainerId(), fileName, format, meta, fonts })
+        addContainer({ ...outcome.descriptor, id: createContainerId() })
         return
       }
       case 'fonts':

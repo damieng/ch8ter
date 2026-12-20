@@ -21,7 +21,10 @@ function makeTap(blocks: TapBlock[]): Uint8Array {
 }
 
 export function writeTap(font: FontWriteData): Uint8Array {
-  const fontBytes = spectrumFontBytes(font, 'TAP')
+  // TAP readers only recognise CODE lengths of 96, 128 or 256 characters.
+  const bitmap = spectrumFontBytes(font, 'TAP')
+  const fontBytes = new Uint8Array(bitmap.length <= 768 ? 768 : bitmap.length <= 1024 ? 1024 : 2048)
+  fontBytes.set(bitmap)
   const name = (font.fontName || 'FONT').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10)
   const header: TapBlock = {
     flag: 0x00,

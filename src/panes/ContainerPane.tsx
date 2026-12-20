@@ -1,4 +1,5 @@
-import { Button } from '../components/Controls'
+import { Button, ControlGroup } from '../components/Controls'
+import { ContainerSaveBar } from '../components/Toolbar'
 import { DataRow, SortHeader, useTableSort } from '../components/TableControls'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
@@ -104,42 +105,52 @@ export function ContainerPane({ container }: { container: FontContainer }) {
   const hasDevice = container.fonts.some(f => f.deviceType === 2 || (f.deviceName && f.deviceName !== 'Unknown'))
 
   return (
-    <div class="p-3 text-sm">
-      <table data-surface="row" class="w-full text-xs">
-        <thead>
-          <tr class="text-gray-400 border-b border-gray-100">
-            {hasName && <SortHeader sort={sort} label="Name" col="name" />}
-            {hasCodepage && <SortHeader sort={sort} label="CP" col="codepage" />}
-            <SortHeader sort={sort} label="Size" col="size" />
-            {hasWeight && <SortHeader sort={sort} label="Weight" col="weight" />}
-            {hasDevice && <SortHeader sort={sort} label="Device" col="device" />}
-            <SortHeader sort={sort} label="Chars" col="chars" />
-            <th class="py-1 font-medium">Preview</th>
-            <th class="text-right py-1 font-medium" />
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((cf, i) => (
-            <DataRow key={i}>
-              {hasName && <td class="py-1.5">{fontName(cf)}</td>}
-              {hasCodepage && <td class="py-1.5">{cf.codepage}</td>}
-              <td class="py-1.5 font-mono">{cf.width}x{cf.height}</td>
-              {hasWeight && <td class="py-1.5">{fontWeight(cf)}</td>}
-              {hasDevice && (
-                <td class="py-1.5">
-                  {cf.deviceName}
-                  {cf.deviceType === 2 && <span class="ml-1 text-gray-400">(printer)</span>}
-                </td>
-              )}
-              <td class="py-1.5">{cf.numChars}</td>
-              <td class="py-1.5"><FontPreview cf={cf} /></td>
-              <td class="py-1.5 text-right">
-                <Button onClick={() => openContainerFont(container, cf)}>Open</Button>
-              </td>
-            </DataRow>
-          ))}
-        </tbody>
-      </table>
+    <div class="flex h-full flex-col p-3 text-sm">
+      <div class="mb-3 shrink-0">
+        <ControlGroup surface="font" label="Container commands">
+          <ContainerSaveBar container={container} />
+        </ControlGroup>
+      </div>
+      <div class="container-list min-h-0 overflow-auto">
+        <table data-surface="row" class="w-full text-xs whitespace-nowrap">
+          <thead>
+            <tr>
+              {hasName && <SortHeader sort={sort} label="Name" col="name" />}
+              {hasCodepage && <SortHeader sort={sort} label="CP" col="codepage" />}
+              <SortHeader sort={sort} label="Size" col="size" />
+              {hasWeight && <SortHeader sort={sort} label="Weight" col="weight" />}
+              {hasDevice && <SortHeader sort={sort} label="Device" col="device" />}
+              <SortHeader sort={sort} label="Chars" col="chars" />
+              <th scope="col" class="sort-header font-medium">Preview</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((cf, i) => (
+              <DataRow key={i} tabIndex={0} title={`Open ${cf.label}`}
+                onClick={() => openContainerFont(container, cf)}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  if (!e.repeat) openContainerFont(container, cf)
+                }}
+              >
+                {hasName && <td>{fontName(cf)}</td>}
+                {hasCodepage && <td>{cf.codepage}</td>}
+                <td class="font-mono">{cf.width}x{cf.height}</td>
+                {hasWeight && <td>{fontWeight(cf)}</td>}
+                {hasDevice && (
+                  <td>
+                    {cf.deviceName}
+                    {cf.deviceType === 2 && <span class="ml-1 text-gray-400">(printer)</span>}
+                  </td>
+                )}
+                <td>{cf.numChars}</td>
+                <td><FontPreview cf={cf} /></td>
+              </DataRow>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

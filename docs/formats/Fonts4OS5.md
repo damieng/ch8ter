@@ -2,7 +2,9 @@
 
 Open a Fonts4OS5 package to browse its bitmap fonts. A package with one bitmap opens directly. **Save As → Palm OS → Fonts4OS5** writes the active bitmap to a new package. The existing [Palm OS Bitmap](Palm-pdb.md) option writes a separate PDB format.
 
-The editor reads the monochrome `afnx` resources. The [Palm Archive collection](https://palmarchive.com/files/?dir=xandros9%20Archive/Palm%20OS%20Applications%20Archive/Office%2C%20Productivity%2C%20Fonts/Fonts4OS5%20Fonts) also contains `GrFf`, `GrFn` and `GU34` resources. The editor skips these extra resources and does not regenerate grayscale antialiasing.
+The bitmap editor decodes the monochrome `afnx` resources. The [Palm Archive collection](https://palmarchive.com/files/?dir=xandros9%20Archive/Palm%20OS%20Applications%20Archive/Office%2C%20Productivity%2C%20Fonts/Fonts4OS5%20Fonts) also contains `GrFf`, `GrFn` and `GU34` resources. **Save Container As** preserves the original PRC byte for byte when the collection is unchanged, including these resources. Workspaces retain the original database with the collection. Reopen the source file if a workspace lacks the original database.
+
+Single-font and CLI exports write one monochrome bitmap. Conversions from other containers and collections without matching original data rebuild the monochrome resources, grouping the densities of each style. These exports cannot regenerate grayscale antialiasing.
 
 ## Resource database
 

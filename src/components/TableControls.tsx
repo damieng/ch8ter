@@ -28,7 +28,7 @@ export function SortHeader<Key extends string>({ label, col, sort, right }: {
   )
 }
 
-type RowProps = Pick<JSX.HTMLAttributes<HTMLTableRowElement>, 'id' | 'onClick' | 'onDblClick' | 'title'> & {
+type RowProps = Pick<JSX.HTMLAttributes<HTMLTableRowElement>, 'id' | 'onClick' | 'onDblClick' | 'title' | 'tabIndex' | 'onKeyDown'> & {
   selected?: boolean
   muted?: boolean
   children: ComponentChildren

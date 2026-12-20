@@ -1,7 +1,7 @@
 // Write Windows .FON files: 16-bit NE executables containing FNT resources.
 //
 // Produces a minimal resource-only NE library with a FONTDIR resource (type 7)
-// and one FONT resource (type 8) holding the FNT bytes produced by
+// and a FONT resource (type 8) for each bitmap produced by
 // writeWindowsFnt. Our own parser (fonParser.ts) reads this layout back.
 
 import type { FontWriteData } from '../fontSave'
@@ -14,51 +14,43 @@ const NE_SIZE = 0x40
 const alignUp = (n: number) => Math.ceil(n / (1 << ALIGN_SHIFT)) * (1 << ALIGN_SHIFT)
 
 export function writeFon(data: FontWriteData): Uint8Array {
-  const fnt = writeWindowsFnt(data)
-  const fv = new DataView(fnt.buffer, fnt.byteOffset, fnt.byteLength)
+  return writeFonLibrary([data])
+}
 
-  // Face name read back from the FNT, for the FONTDIR entry's trailing strings
-  const faceOffset = fv.getUint32(105, true)
-  let faceName = ''
-  if (faceOffset > 0 && faceOffset < fnt.length) {
-    let end = faceOffset
-    while (end < fnt.length && fnt[end] !== 0) end++
-    faceName = new TextDecoder().decode(fnt.subarray(faceOffset, end))
-  }
-
-  // --- FONTDIR resource: WORD font count, then per font a DIRENTRY:
-  //   WORD  fontOrdinal              (the FONT resource's ID)
-  //   FONTINFO                       the first 113 bytes of the FNT header (dfVersion up to
-  //                                  dfFace), with dfBitsPointer replaced by dfReserved = 0
-  //   char  szDeviceName[]           null-terminated (empty for screen fonts)
-  //   char  szFaceName[]             null-terminated
-  const FONTINFO_SIZE = 113
-  const deviceName = new Uint8Array(1) // empty, null-terminated
-  const faceBytes = new TextEncoder().encode(faceName)
-  const fontDirSize = 2 + 2 + FONTINFO_SIZE + deviceName.length + faceBytes.length + 1
+export function writeFonLibrary(fonts: FontWriteData[]): Uint8Array {
+  if (!fonts.length || fonts.length > 4096) throw new Error('A FON library needs 1 to 4096 fonts')
+  const resources = fonts.map(writeWindowsFnt)
+  // Each FONTDIR entry contains the ordinal, 113 bytes of FONTINFO,
+  // an empty device name and the NUL-terminated face name from the FNT.
+  const entries = resources.map((fnt, i) => {
+    const face = new DataView(fnt.buffer, fnt.byteOffset).getUint32(105, true)
+    const name = fnt.subarray(face, fnt.indexOf(0, face))
+    const entry = new Uint8Array(2 + 113 + 1 + name.length + 1)
+    new DataView(entry.buffer).setUint16(0, i + 1, true)
+    entry.set(fnt.subarray(0, 109), 2) // final four FONTINFO bytes are reserved
+    entry.set(name, 116)
+    return entry
+  })
+  const fontDirSize = entries.reduce((size, entry) => size + entry.length, 2)
   const fontDir = new Uint8Array(fontDirSize)
-  const dirView = new DataView(fontDir.buffer)
-  dirView.setUint16(0, 1, true) // numFonts
+  new DataView(fontDir.buffer).setUint16(0, entries.length, true)
   let d = 2
-  dirView.setUint16(d, 1, true) // fontOrdinal: FONT resource ID 1
-  d += 2
-  fontDir.set(fnt.subarray(0, FONTINFO_SIZE), d)
-  fontDir.fill(0, d + 109, d + 113) // dfReserved
-  d += FONTINFO_SIZE
-  fontDir.set(deviceName, d); d += deviceName.length
-  fontDir.set(faceBytes, d); d += faceBytes.length
-  fontDir[d] = 0
+  for (const entry of entries) {
+    fontDir.set(entry, d)
+    d += entry.length
+  }
 
   // --- Layout ---
   const enttabAbs = NE_OFFSET + NE_SIZE            // 1 empty entry byte
   const resTableAbs = enttabAbs + 1
-  const resTableSize = 2 + (8 + 12) + (8 + 12) + 2 // align + FONTDIR block + FONT block + terminator
+  const resTableSize = 2 + (8 + 12) + (8 + 12 * resources.length) + 2 // align + FONTDIR block + FONT block + terminator
   const restabAbs = resTableAbs + resTableSize
   const restab = new Uint8Array([0x03, 0x46, 0x4F, 0x4E, 0x00]) // module name "FON"
   const fontDirDataAbs = alignUp(restabAbs + restab.length)
   const fontDataAbs = alignUp(fontDirDataAbs + fontDirSize)
   // Pad the file so each resource's aligned length is fully present
-  const totalSize = fontDataAbs + alignUp(fnt.length)
+  const totalSize = resources.reduce((size, fnt) => size + alignUp(fnt.length), fontDataAbs)
+  if (totalSize > 0xffff * (1 << ALIGN_SHIFT)) throw new Error('FON library exceeds the 16-bit resource offset limit')
 
   const out = new Uint8Array(totalSize)
   const view = new DataView(out.buffer)
@@ -104,13 +96,18 @@ export function writeFon(data: FontWriteData): Uint8Array {
 
   // FONT (type 8)
   view.setUint16(p, 0x8008, true); p += 2
-  view.setUint16(p, 1, true); p += 2               // count
-  view.setUint32(p, 0, true); p += 4               // reserved
-  view.setUint16(p, fontDataAbs >> ALIGN_SHIFT, true); p += 2
-  view.setUint16(p, alignUnits(fnt.length), true); p += 2
-  view.setUint16(p, 0x00C0, true); p += 2          // flags
-  view.setUint16(p, 0x8001, true); p += 2          // resource id: integer ID (high bit set)
-  p += 4                                           // handle + usage
+  view.setUint16(p, resources.length, true); p += 2
+  p += 4 // reserved
+  let offset = fontDataAbs
+  for (const [i, fnt] of resources.entries()) {
+    view.setUint16(p, offset >> ALIGN_SHIFT, true)
+    view.setUint16(p + 2, alignUnits(fnt.length), true)
+    view.setUint16(p + 4, 0x00C0, true)
+    view.setUint16(p + 6, 0x8000 | (i + 1), true)
+    p += 12
+    out.set(fnt, offset)
+    offset += alignUp(fnt.length)
+  }
 
   view.setUint16(p, 0, true)                       // end of resource table
 
@@ -119,7 +116,6 @@ export function writeFon(data: FontWriteData): Uint8Array {
 
   // --- Resource data ---
   out.set(fontDir, fontDirDataAbs)
-  out.set(fnt, fontDataAbs)
 
   return out
 }
