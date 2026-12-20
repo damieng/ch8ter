@@ -5,7 +5,8 @@
 import { readFileSync, writeFileSync } from 'fs'
 import { gunzipSync } from 'zlib'
 import { basename, extname, join, dirname } from 'path'
-import { loadFontFile, type FontConversionData } from './fontLoad'
+import { loadFontFile, type FontConversionData, type LoadOptions } from './fontLoad'
+import { screenFormat, screenOutputBase } from './fileFormats/screenFontParser'
 import { saveFontFileAsync } from './fontSave'
 
 // Map format names to file extensions and internal save keys
@@ -46,6 +47,10 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   fon:      { ext: '.fon',  key: 'fon' },
   geos:     { ext: '.cvt',  key: 'geos' },
   '64c':    { ext: '.64c',  key: '64c' },
+  c64mixed: { ext: '.64c', key: 'c64mixed' },
+  c64upper: { ext: '.64c', key: 'c64upper' },
+  c64rom:   { ext: '.bin', key: 'c64rom' },
+  msx:      { ext: '.fnt', key: 'msx' },
   tap:      { ext: '.tap',  key: 'tap' },
   psf1:     { ext: '.psf',  key: 'psf1' },
 }
@@ -68,6 +73,7 @@ Disk images: ssd (BBC Micro), dsk (Spectrum +3), mgt (Spectrum +D),
              cpcdsk (Amstrad CPC). Use bas for CPC BASIC source.
 Disk input selects the largest supported font unless --disk-font is set.
 Fonts4OS5 PRC input defaults to the first style at its lowest density.
+C64 ROMs default to uppercase/graphics. MSX International uses 2048-byte .fnt files.
 
 Options:
   --width <N>       Glyph width for raw formats (default: 8)
@@ -76,6 +82,8 @@ Options:
   --name <string>   Font name override
   --disk-font <N>   Select a font by directory order (1-based) in a disk image
   --prc-font <N>    Select a Fonts4OS5 bitmap by style then density (1-based)
+  --c64-bank <name> Select upper or mixed from a C64 character ROM
+  --input-format <key>  Interpret ambiguous files as msx, c64rom, c64mixed, c64upper or bin
   --baseline <N>    Baseline row from top (0-indexed) override
 
 Examples:
@@ -84,6 +92,9 @@ Examples:
   ch8ter convert myfont.pdb yaff output.yaff
   ch8ter convert collection.prc bdf bold.bdf --prc-font 3
   ch8ter convert myfont.fnt atari8
+  ch8ter convert sample.ch8 c64rom
+  ch8ter convert sample-c64.bin c64mixed
+  ch8ter convert myfont.fnt bdf --input-format msx
 
 Gzip-compressed inputs (.gz suffix) are decompressed transparently.
 Extensionless files (e.g. Amiga font size files) are auto-detected.`)
@@ -128,6 +139,8 @@ async function main() {
   let fontName: string | undefined
   let diskFont: number | undefined
   let prcFont: number | undefined
+  let inputFormat: LoadOptions['inputFormat']
+  let c64Bank: LoadOptions['c64Bank']
   let baselineOverride: number | undefined
 
   const positional: string[] = []
@@ -146,6 +159,15 @@ async function main() {
       if (!Number.isSafeInteger(index) || index < 1) die(`${arg} must be a positive integer`)
       if (arg === '--disk-font') diskFont = index
       else prcFont = index
+    } else if (arg === '--input-format' && i + 1 < args.length) {
+      const key = args[++i].toLowerCase()
+      if (key !== 'msx' && key !== 'c64rom' && key !== 'c64mixed' && key !== 'c64upper' && key !== 'bin')
+        die('--input-format requires msx, c64rom, c64mixed, c64upper or bin')
+      inputFormat = key
+    } else if (arg === '--c64-bank' && i + 1 < args.length) {
+      const bank = args[++i].toLowerCase()
+      if (bank !== 'upper' && bank !== 'mixed') die('--c64-bank requires upper or mixed')
+      c64Bank = bank
     } else if (arg === '--baseline' && i + 1 < args.length) {
       baselineOverride = parseIntOption(args[++i], arg, 0)
     } else if (arg.startsWith('-')) {
@@ -164,18 +186,6 @@ async function main() {
   const format = OUTPUT_FORMATS[formatName]
   if (!format) {
     die(`Unknown output format: ${positional[1]}\nSupported: ${FORMAT_NAMES}`)
-  }
-
-  // Determine output filename
-  let outputFile: string
-  if (positional.length >= 3) {
-    outputFile = positional[2]
-  } else {
-    const base = inputBaseName(inputFile)
-    // Repacking writes one font and must not replace the original collection.
-    const repacking = ['.dsk', '.ssd', '.mgt', '.prc', '.ttf', '.otf'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
-    const suffix = formatName.startsWith('variable-') ? '-variable' : repacking || formatName === 'cff2' ? '-' + formatName : ''
-    outputFile = join(dirname(inputFile), base + suffix + format.ext)
   }
 
   // Determine input name (strip .gz if present)
@@ -203,9 +213,28 @@ async function main() {
   let fontData: FontConversionData
   try {
     const ab = inputBuf.buffer.slice(inputBuf.byteOffset, inputBuf.byteOffset + inputBuf.byteLength) as ArrayBuffer
-    fontData = loadFontFile(inputName, ab, { width, height, startChar, diskFont, prcFont })
+    if (!inputFormat && /\.bin$/i.test(inputName)) {
+      if (c64Bank) inputFormat = 'c64rom'
+      else if (width !== 8 || height !== 8) inputFormat = 'bin'
+    }
+    // Extract the requested bank directly when splitting a character ROM.
+    if (!c64Bank && format.key === 'c64mixed' && (inputFormat ?? screenFormat(inputName, ab)) === 'c64rom')
+      c64Bank = 'mixed'
+    fontData = loadFontFile(inputName, ab, { width, height, startChar, diskFont, prcFont, inputFormat, c64Bank })
   } catch (e) {
     die(`Failed to parse input: ${(e as Error).message}`)
+  }
+
+  let outputFile = positional[2]
+  if (!outputFile) {
+    const base = inputBaseName(inputFile)
+    const key = format.key === '64c' && fontData.detectedCharset === 'c64upper' ? 'c64upper' : format.key
+    // Repacking writes one font and must not replace the original collection.
+    const repacking = ['.dsk', '.ssd', '.mgt', '.prc', '.ttf', '.otf'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
+    const suffix = formatName.startsWith('variable-') ? '-variable' : repacking || formatName === 'cff2' ? '-' + formatName : ''
+    const filename = screenOutputBase(base, key) + suffix + format.ext
+    outputFile = join(dirname(inputFile), filename.toLowerCase() === basename(inputFile).toLowerCase()
+      ? 'copy-' + filename : filename)
   }
 
   // Apply overrides

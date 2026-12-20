@@ -771,6 +771,10 @@ FF latin small letter y with diaeresis
 256A box drawings vertical single and horizontal double
 256B box drawings vertical double and horizontal single
 256C box drawings double vertical and horizontal
+256D box drawings light arc down and right
+256E box drawings light arc down and left
+256F box drawings light arc up and left
+2570 box drawings light arc up and right
 2571 box drawings light diagonal upper right to lower left
 2572 box drawings light diagonal upper left to lower right
 2573 box drawings light diagonal cross
@@ -811,6 +815,7 @@ FF latin small letter y with diaeresis
 25A1 white square
 25AC black rectangle
 25B2 black up-pointing triangle
+25B5 white up-pointing small triangle
 25B6 black right-pointing triangle
 25BA black right-pointing pointer
 25BC black down-pointing triangle
@@ -853,6 +858,7 @@ FF latin small letter y with diaeresis
 26A1 high voltage sign
 2702 black scissors
 2713 check mark
+27CA vertical bar with horizontal stroke
 29D6 white hourglass
 2B60 leftwards triangle-headed arrow
 2B61 upwards triangle-headed arrow
@@ -889,6 +895,39 @@ FB02 latin small ligature fl
 1FAB9 empty nest
 1FABA nest with eggs
 1FABB hyacinth
+1FB6C left triangular one quarter block
+1FB6D upper triangular one quarter block
+1FB6E right triangular one quarter block
+1FB6F lower triangular one quarter block
+1FB70 vertical one eighth block-2
+1FB71 vertical one eighth block-3
+1FB72 vertical one eighth block-4
+1FB74 vertical one eighth block-6
+1FB75 vertical one eighth block-7
+1FB76 horizontal one eighth block-2
+1FB77 horizontal one eighth block-3
+1FB78 horizontal one eighth block-4
+1FB7A horizontal one eighth block-6
+1FB7B horizontal one eighth block-7
+1FB7C left and lower one eighth block
+1FB7D left and upper one eighth block
+1FB7E right and upper one eighth block
+1FB7F right and lower one eighth block
+1FB82 upper one quarter block
+1FB83 upper three eighths block
+1FB85 upper three quarters block
+1FB87 right one quarter block
+1FB88 right three eighths block
+1FB8A right three quarters block
+1FB8C left half medium shade
+1FB8F lower half medium shade
+1FB95 checker board fill
+1FB96 inverse checker board fill
+1FB98 upper left to lower right fill
+1FB99 upper right to lower left fill
+1FB9A upper and lower triangular half block
+1FB9B left and right triangular half block
+1FBAF box drawings light horizontal with vertical stroke
 1FBC5 stick figure
 1FBC6 stick figure with arms raised
 1FBC7 stick figure leaning left

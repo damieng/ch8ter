@@ -20,6 +20,7 @@ import { parsePcf } from './fileFormats/pcfParser'
 import { parsePdbFont } from './fileFormats/pdbFontParser'
 import { parseFonts4OS5 } from './fileFormats/fonts4os5Parser'
 import { parseCh8 } from './fileFormats/ch8Format'
+import { parse64c, parseC64Rom, parseMsxFont, screenFormat, type ScreenFormat } from './fileFormats/screenFontParser'
 import { parseAmigaFont, isAmigaHunk } from './fileFormats/amigaFontParser'
 import { parseBbc, isBbcFont } from './fileFormats/bbcParser'
 import { parseSbit, isSbitFont } from './fileFormats/sbitParser'
@@ -51,6 +52,7 @@ export interface FontConversionData {
   tracking?: number
   xHeight?: number
   capHeight?: number
+  c64Rom?: Uint8Array
 }
 
 export interface LoadOptions {
@@ -59,6 +61,8 @@ export interface LoadOptions {
   startChar?: number
   diskFont?: number
   prcFont?: number
+  inputFormat?: ScreenFormat | 'bin'
+  c64Bank?: 'upper' | 'mixed'
 }
 
 export function baseName(filename: string): string {
@@ -173,7 +177,19 @@ export function loadFontFile(
   const w = options?.width ?? 8
   const h = options?.height ?? 8
 
-  if (lower.endsWith('.bin')) {
+  const input = options?.inputFormat ?? screenFormat(lower, buf)
+  if (options?.c64Bank && input !== 'c64rom') throw new Error('--c64-bank requires a C64 character ROM')
+  if (input === 'c64rom') {
+    const banks = parseC64Rom(buf)
+    const selected = banks.find(f => f.detectedCharset === (options?.c64Bank === 'mixed' ? 'c64' : 'c64upper'))!
+    return makeResult({ ...selected, fontName: name, c64Rom: new Uint8Array(buf) })
+  }
+  if (input === 'c64mixed' || input === 'c64upper') {
+    const result = parse64c(buf, input === 'c64upper' ? 'c64upper' : 'c64')
+    return makeResult({ ...result, fontName: name })
+  }
+  if (input === 'msx') return makeResult({ ...parseMsxFont(buf), fontName: name })
+  if (input === 'bin' || lower.endsWith('.bin')) {
     return makeResult({
       fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 0, fontName: name,
@@ -336,16 +352,6 @@ export function loadFontFile(
         detectedCharset: 'bbc',
       })
     }
-  }
-
-  if (lower.endsWith('.64c')) {
-    // Full C64 character sets are 2048 bytes (256 chars x 8 rows)
-    const dataLen = Math.max(0, Math.min(256 * 8, buf.byteLength - 2))
-    return makeResult({
-      fontData: new Uint8Array(buf.slice(2, 2 + dataLen)), glyphWidth: 8, glyphHeight: 8,
-      startChar: 0, baseline: 6, fontName: name,
-      detectedCharset: 'c64',
-    })
   }
 
   // ZX Spectrum TAP — largest font-sized CODE block (multiple fonts open as

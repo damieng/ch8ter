@@ -19,6 +19,8 @@ export interface FontWriteData {
   descender?: number
   tracking?: number
   detectedCharset?: string
+  encodings?: number[] | null
+  c64Rom?: Uint8Array
 }
 
 import { writeBdf } from './fileFormats/bdfWriter'
@@ -41,6 +43,7 @@ import { writeCpi } from './fileFormats/cpiWriter'
 import { writeFon } from './fileFormats/fonWriter'
 import { writeGeosCvt } from './fileFormats/geosWriter'
 import { write64c } from './fileFormats/c64Writer'
+import { screenBitmap, writeC64Rom } from './fileFormats/screenFontWriter'
 import { writeTap } from './fileFormats/tapWriter'
 import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
 import { writeCpcBasic } from './fileFormats/cpcBasicWriter'
@@ -105,6 +108,10 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'fon':   return writeFon(data)
     case 'geos':  return writeGeosCvt(data)
     case '64c':   return write64c(data)
+    case 'c64mixed': return write64c(data, 'c64')
+    case 'c64upper': return write64c(data, 'c64upper')
+    case 'c64rom': return writeC64Rom(data)
+    case 'msx': return screenBitmap(data, 'msx')
     case 'tap':   return writeTap(data)
     case 'psf1':  return writePsf1(data)
     default:

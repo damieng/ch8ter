@@ -2,13 +2,14 @@ import { useState } from 'preact/hooks'
 import { Download } from 'lucide-preact'
 import {
   type FontInstance, type FontContainer,
-  containers, saveFont, fontToConversionData
+  containers, fonts, saveFont, fontToConversionData
 } from '../store'
 import { SourceExportDialog } from '../dialogs/SourceExportDialog'
 import { PngExportDialog } from '../dialogs/PngExportDialog'
 import { ErrorDialog } from '../dialogs/ErrorDialog'
 import { Dropdown } from './Dropdown'
 import { saveContainerFile, type ContainerFormat } from '../containerSave'
+import { C64_ROM, screenOutputBase } from '../fileFormats/screenFontParser'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
 import { baseName } from '../fontLoad'
 import { saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
@@ -41,12 +42,22 @@ async function exportBmFont(font: FontInstance, base: string) {
   download(new Blob([bmFontDescriptorText(conv, atlas, pageFile)], { type: 'text/plain' }), base + '.fnt')
 }
 
+// A bank pane has its own editable copy. Include the other open bank's edits
+// in ROM downloads, while keeping unopened banks exactly as they were read.
+function containerBytes(key: ContainerFormat, container: FontContainer, except?: FontInstance) {
+  const banks = key === 'c64rom' ? fonts.value.filter(f =>
+    f.sourceContainerId === container.id &&
+    (!except || f.meta.value?.properties.C64_BANK !== except.meta.value?.properties.C64_BANK)
+  ).map(fontToConversionData) : []
+  return saveContainerFile(key, container, banks)
+}
+
 export function ContainerSaveBar({ container }: { container: FontContainer }) {
   const [error, setError] = useState<string | null>(null)
   function saveAs(key: ContainerFormat, extension: string) {
     try {
-      const bytes = saveContainerFile(key, container)
-      download(new Blob([bytes.buffer as ArrayBuffer]), baseName(container.fileName) + extension)
+      const bytes = containerBytes(key, container)
+      download(new Blob([bytes.buffer as ArrayBuffer]), screenOutputBase(baseName(container.fileName), key) + extension)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -80,11 +91,14 @@ export function SaveBar({ font }: { font: FontInstance }) {
       if (formatKey === 'bmfont') {
         await exportBmFont(font, base)
       } else {
-        const result = await saveFontFileAsync(formatKey, fontToConversionData(font))
+        const data = fontToConversionData(font)
+        if (formatKey === 'c64rom' && container && container.format === C64_ROM)
+          data.c64Rom = containerBytes('c64rom', container, font)
+        const result = await saveFontFileAsync(formatKey, data)
         const blobOpts = TEXT_FORMATS.has(formatKey) ? { type: 'text/plain' } : undefined
         const blobData = typeof result === 'string' ? result : result.buffer as ArrayBuffer
         const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : ''
-        download(new Blob([blobData], blobOpts), base + suffix + fileExt)
+        download(new Blob([blobData], blobOpts), screenOutputBase(base, formatKey) + suffix + fileExt)
       }
       // WOFF compression and PNG encoding can finish after the next edit.
       if (pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
