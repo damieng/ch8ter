@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { Save, TypeOutline } from 'lucide-preact'
-import { MenuItem, MenuSeparator } from './Controls'
+import { MenuItem } from './Controls'
 import {
   type FontInstance,
   saveFont, fontToConversionData
@@ -30,13 +30,24 @@ export function SaveBar({ font }: { font: FontInstance }) {
   const [error, setError] = useState<string | null>(null)
   const is8x8 = font.glyphWidth.value <= 8 && font.glyphHeight.value <= 8
 
-  function saveAs(formatKey: string, fileExt: string): boolean {
-    const data = fontToConversionData(font)
+  async function saveAs(formatKey: string, fileExt: string): Promise<boolean> {
     try {
-      const result = saveFontFile(formatKey, data)
-      const blobOpts = TEXT_FORMATS.has(formatKey) ? { type: 'text/plain' } : undefined
-      const blobData = typeof result === 'string' ? result : result.buffer as ArrayBuffer
-      download(new Blob([blobData], blobOpts), baseName(font.fileName.value) + fileExt)
+      const base = baseName(font.fileName.value)
+      if (fileExt === '.ttf' || fileExt === '.woff') {
+        const variable = formatKey === 'variableTtf' || formatKey === 'variableWoff'
+        const pixels = font.fontData.value
+        const version = font.paintVersion.value
+        const ttf = variable ? exportVarTtf(font) : exportTtf(font)
+        const bytes = fileExt === '.woff' ? await ttfToWoff(ttf) : ttf
+        download(new Blob([bytes]), base + (variable ? '-variable' : '') + fileExt)
+        // WOFF compression can finish after the next edit.
+        if (pixels !== font.fontData.value || version !== font.paintVersion.value) return true
+      } else {
+        const result = saveFontFile(formatKey, fontToConversionData(font))
+        const blobOpts = TEXT_FORMATS.has(formatKey) ? { type: 'text/plain' } : undefined
+        const blobData = typeof result === 'string' ? result : result.buffer as ArrayBuffer
+        download(new Blob([blobData], blobOpts), base + fileExt)
+      }
       saveFont(font)
       return true
     } catch (e) {
@@ -59,12 +70,6 @@ export function ExportBar({ font }: { font: FontInstance }) {
   const [sourceOpen, setSourceOpen] = useState(false)
   const [pngOpen, setPngOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  function exportTtfFile() {
-    saveFont(font)
-    const buf = exportTtf(font)
-    download(new Blob([buf]), baseName(font.fileName.value) + '.ttf')
-  }
 
   async function exportBmFont() {
     try {
@@ -90,26 +95,6 @@ export function ExportBar({ font }: { font: FontInstance }) {
     }
   }
 
-  async function exportWoff() {
-    saveFont(font)
-    const ttf = exportTtf(font)
-    const woff = await ttfToWoff(ttf)
-    download(new Blob([woff]), baseName(font.fileName.value) + '.woff')
-  }
-
-  function exportVarTtfFile() {
-    saveFont(font)
-    const buf = exportVarTtf(font)
-    download(new Blob([buf]), baseName(font.fileName.value) + '-variable.ttf')
-  }
-
-  async function exportVarWoff() {
-    saveFont(font)
-    const ttf = exportVarTtf(font)
-    const woff = await ttfToWoff(ttf)
-    download(new Blob([woff]), baseName(font.fileName.value) + '-variable.woff')
-  }
-
   const btn = (label: string, fn: () => void, close: () => void) => (
     <MenuItem onSelect={() => { fn(); close() }}>{label}</MenuItem>
   )
@@ -125,11 +110,6 @@ export function ExportBar({ font }: { font: FontInstance }) {
     >
       {(close) => (
         <>
-          {btn('Export as .ttf', exportTtfFile, close)}
-          {btn('Export as .woff', exportWoff, close)}
-          {btn('Export as .ttf (variable)', exportVarTtfFile, close)}
-          {btn('Export as .woff (variable)', exportVarWoff, close)}
-          <MenuSeparator />
           {btn('Export PNG...', () => setPngOpen(true), close)}
           {btn('Export Source...', () => setSourceOpen(true), close)}
           {btn('Export BMFont (.fnt + .png)', () => { void exportBmFont() }, close)}

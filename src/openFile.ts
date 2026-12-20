@@ -15,6 +15,7 @@ import { parseFon } from './fileFormats/fonParser'
 import { parseCpi } from './fileFormats/cpiParser'
 import { decompressCpx } from './fileFormats/cpxDecoder'
 import { extractTapFonts } from './fileFormats/tapParser'
+import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
 import { openCom } from './fileFormats/comOpener'
@@ -149,6 +150,24 @@ function openCpi(name: string, buf: ArrayBuffer): OpenOutcome {
   return container(name, `CPI (${result.variant})`, fonts, { properties: result.properties })
 }
 
+function openDisk(name: string, buf: ArrayBuffer): OpenOutcome {
+  const { format, fonts } = parseFontDisk(name, buf)
+  return container(name, format, fonts.map(f => ({
+    ...EMPTY_DEVICE,
+    label: f.fontName,
+    meta: { family: f.fontName, properties: {} },
+    codepage: 0,
+    width: 8,
+    height: 8,
+    startChar: f.startChar,
+    numChars: f.fontData.length / 8,
+    fontData: f.fontData,
+    populated: f.populated,
+    baseline: f.detectedCharset === 'bbc' ? 6 : 7,
+    charsetKey: f.detectedCharset,
+  })))
+}
+
 /** .tap: ZX Spectrum tape images; font-sized CODE blocks. */
 function openTap(name: string, buf: ArrayBuffer): OpenOutcome {
   const entries = extractTapFonts(new Uint8Array(buf))
@@ -261,6 +280,7 @@ interface FormatRoute {
 }
 
 const ROUTES: FormatRoute[] = [
+  { errorLabel: 'Failed to open disk image', matches: isFontDisk, open: openDisk },
   { errorLabel: 'Failed to open FON', matches: n => n.endsWith('.fon'), open: openFon },
   { errorLabel: 'Failed to decompress CPX', matches: n => n.endsWith('.cpx'), open: openCpx },
   { errorLabel: 'Failed to open CPI', matches: n => n.endsWith('.cpi'), open: openCpi },

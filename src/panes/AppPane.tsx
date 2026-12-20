@@ -80,12 +80,13 @@ const helpTab = signal<'shortcuts' | 'formats' | 'codepages'>('shortcuts')
 
 const FORMATS: { exts: string; name: string }[] = [
   { exts: '.draw',         name: 'Acorn Draw' },
+  { exts: '.bas .dsk',     name: 'Amstrad CPC' },
+  { exts: '.com',          name: 'Amstrad CP/M Plus' },
   { exts: '.fnt',          name: 'Atari 8-bit' },
   { exts: '.fnt',          name: 'Atari ST GDOS' },
-  { exts: '.bbc',          name: 'BBC Micro' },
+  { exts: '.bbc .ssd',     name: 'BBC Micro' },
   { exts: '.64c',          name: 'Commodore 64' },
   { exts: '',              name: 'Commodore Amiga' },
-  { exts: '.com',          name: 'CP/M Plus' },
   { exts: '.psf',          name: 'Linux console' },
   { exts: '.pdb',          name: 'PalmOS' },
   { exts: '.com .cpi .cpx .fnt', name: 'PC DOS' },
@@ -96,7 +97,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.fnt .png',     name: 'BMFont (drop both)' },
   { exts: '.bdf .pcf',     name: 'X11' },
   { exts: '.yaff',         name: 'YAFF' },
-  { exts: '.ch8 .fzx .tap', name: 'ZX Spectrum' },
+  { exts: '.ch8 .fzx .tap .dsk .mgt', name: 'ZX Spectrum' },
   { exts: '.cvt',          name: 'C64 GEOS' },
   { exts: '.lha .lzh .zip .rar', name: 'Archives (pick files to open)' },
 ]
@@ -531,7 +532,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.com,.bbc,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {

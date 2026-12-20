@@ -24,14 +24,16 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 |--------|-----------|:----:|:----:|-------|
 | Acorn Draw | `.draw` | ✓ | ✓ | |
 | Amiga hunk | _(any)_ → `.lha` | ✓ | ✓ | Save = LHA archive with `.font` index + hunk font |
+| Amstrad CPC | `.bas`, `.dsk` | ✓ | ✓ | Locomotive BASIC SYMBOL definitions, standalone or on a CPC DATA disk |
 | AngelCode BMFont | `.fnt` + `.png` | ✓ | ✓ | Text descriptor + PNG atlas; drop descriptor and pages together |
 | Atari 8-bit | `.fnt` | ✓ | ✓ | |
 | Atari ST GDOS | `.fnt` | ✓ | ✓ | Source auto-detected |
 | BBC Micro | `.bbc` | ✓ | ✓ | Also detected by magic bytes |
+| BBC Micro DFS | `.ssd` | ✓ | ✓ | VDU 23 fonts on a single-sided disk |
 | C64 GEOS | `.cvt` | ✓ | ✓ | One point size per VLIR record; opens as container |
 | Ch8 | `.ch8` | ✓ | ✓ | Configurable dimensions, default 8x8 |
 | Commodore 64 | `.64c` | ✓ | ✓ | |
-| CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Source auto-detected; multi-font support |
+| Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
 | DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
@@ -44,18 +46,18 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | X11 PCF | `.pcf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
 | Yaff | `.yaff` | ✓ | ✓ | |
 | ZX Spectrum FZX | `.fzx` | ✓ | ✓ | Proportional spacing |
+| ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
 | Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
 
-**Export**:
+**Save As → Generic → TrueType** offers standard and variable fonts in both TrueType (`.ttf`) and WOFF (`.woff`) in the web editor.
+
+**Export**
 
 | Format | Extension |
 |--------|-----------|
-| TrueType | `.ttf` |
-| WOFF | `.woff` |
-| TrueType (variable) | `.ttf` |
-| WOFF (variable) | `.woff` |
+| AngelCode BMFont | `.fnt` + `.png` |
 | PNG tile sheet | `.png` |
 | Source code | `.h`, `.cs`, `.rs`, `.ts`, `.bas`, `.z80.asm`, `.6502.asm`, `.68000.asm`, `.x86.asm` |
 
@@ -135,11 +137,26 @@ Batch convert fonts from the command line:
 ch8ter convert <input-file> <format> [output-file] [options]
 ```
 
-Output formats: `ch8`, `bdf`, `psf`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`
+Output formats include `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
 
 Options: `--width`, `--height`, `--start-char`, `--name`, `--baseline`
 
 Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed transparently.
+
+### Disk images and CPC BASIC
+
+Open a disk in the editor to browse its fonts. The CLI picks the largest matching font by default. Pass `--disk-font 2` to select the second font in directory order. Each disk save creates a fresh image containing one 8×8 font.
+
+```sh
+pnpm convert sample.ch8 ssd      bbc.ssd
+pnpm convert sample.ch8 dsk      plus3.dsk
+pnpm convert sample.ch8 mgt      plusd.mgt
+pnpm convert sample.ch8 cpcdsk   amstrad.dsk
+pnpm convert sample.ch8 bas      amstrad.bas
+pnpm convert collection.dsk bdf second.bdf --disk-font 2
+```
+
+Both DSK variants use the same extension. The reader detects the platform from the disk layout. See [disk formats and loading conventions](docs/formats/Font-Disks.md).
 
 ## Getting Started
 

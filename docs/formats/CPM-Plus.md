@@ -1,6 +1,6 @@
-# CP/M Plus .COM Font Format (PSF2AMS)
+# Amstrad CP/M Plus .COM Font Format (PSF2AMS)
 
-CP/M Plus font files are Z80 executables (.com) that contain a font loader stub followed by raw bitmap font data. The format was created by the PSF2AMS tool for use with Amstrad CPC, PCW, and Spectrum +3 machines running CP/M Plus.
+Ch8ter writes a Z80 executable (`.com`) containing the PSF2AMS loader followed by raw bitmap font data. The loader targets the Amstrad CPC, PCW, PcW16 and ZX Spectrum +3 running CP/M Plus. The Amstrad and ZX Spectrum submenus use the same writer.
 
 ## File Structure
 
@@ -72,4 +72,4 @@ When creating a .com file:
 
 ## References
 
-- PSF2AMS by Damien Guard — converts PSF fonts for CP/M Plus systems
+- [PSF2AMS manual](https://www.mankier.com/1/psf2ams) by John Elliott

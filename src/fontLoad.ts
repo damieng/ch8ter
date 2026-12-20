@@ -23,6 +23,8 @@ import { parseAmigaFont, isAmigaHunk } from './fileFormats/amigaFontParser'
 import { parseBbc, isBbcFont } from './fileFormats/bbcParser'
 import { parseSbit, isSbitFont } from './fileFormats/sbitParser'
 import { pickTapFont } from './fileFormats/tapParser'
+import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
+import { parseCpcBasic } from './fileFormats/cpcBasicParser'
 import { parseGeosCvt } from './fileFormats/geosParser'
 import { bdfCharsetMap } from './charsets'
 import { bpr } from './bitUtils'
@@ -52,6 +54,7 @@ export interface LoadOptions {
   width?: number
   height?: number
   startChar?: number
+  diskFont?: number
 }
 
 export function baseName(filename: string): string {
@@ -144,6 +147,9 @@ export function loadFontFile(
 ): FontConversionData {
   const lower = filename.toLowerCase()
   const name = baseName(filename)
+  if (options?.diskFont !== undefined && !isFontDisk(lower)) {
+    throw new Error('--disk-font requires an SSD, DSK or MGT image')
+  }
   const w = options?.width ?? 8
   const h = options?.height ?? 8
 
@@ -246,6 +252,24 @@ export function loadFontFile(
       meta: strike.meta, glyphMeta: strike.glyphMeta, populated: strike.populated,
       fontName: result.fontName || name,
       spacingMode: strike.spacingMode, useCalcMissing: true,
+    })
+  }
+
+  if (isFontDisk(lower)) {
+    const { fonts } = parseFontDisk(filename, buf)
+    const best = options?.diskFont === undefined
+      ? fonts.reduce((a, b) => a.fontData.length >= b.fontData.length ? a : b)
+      : fonts[options.diskFont - 1]
+    if (!best) throw new Error(`Disk font index out of range (1-${fonts.length})`)
+    return makeResult({
+      ...best, glyphWidth: 8, glyphHeight: 8, baseline: best.detectedCharset === 'bbc' ? 6 : 7,
+    })
+  }
+
+  if (lower.endsWith('.bas')) {
+    return makeResult({
+      ...parseCpcBasic(new Uint8Array(buf)), glyphWidth: 8, glyphHeight: 8,
+      fontName: name, detectedCharset: 'cpc',
     })
   }
 

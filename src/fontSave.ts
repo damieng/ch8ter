@@ -39,12 +39,14 @@ import { writeFon } from './fileFormats/fonWriter'
 import { writeGeosCvt } from './fileFormats/geosWriter'
 import { write64c } from './fileFormats/c64Writer'
 import { writeTap } from './fileFormats/tapWriter'
+import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
+import { writeCpcBasic } from './fileFormats/cpcBasicWriter'
 import { writePsf1 } from './fileFormats/psfWriter'
 import { writeLhaArchive } from './containers/lhaWriter'
 import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 
 /** Formats whose output is text (useful for setting Blob MIME type). */
-export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw'])
+export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas'])
 
 export function saveFontFile(ext: string, data: FontConversionData): Uint8Array | string {
   const e = ext.toLowerCase().replace(/^\./, '')
@@ -68,6 +70,11 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'atari8': return writeAtari8Bit(data)
     case 'ega':   return writeEgaCom(data)
     case 'bbc':   return writeBbc(data)
+    case 'ssd':   return writeSsd(data)
+    case 'bas':   return writeCpcBasic(data)
+    case 'cpcdsk': return writeDsk(data, 'cpc')
+    case 'dsk':   return writeDsk(data, 'plus3')
+    case 'mgt':   return writeMgt(data)
     case 'com':   return exportCpm(data)
     case 'cpi':   return writeCpi(data)
     case 'fon':   return writeFon(data)

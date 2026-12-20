@@ -4,7 +4,7 @@ import { MenuItem } from './components/Controls'
 import { SaveMenu } from './components/SaveMenu'
 import { SubMenu } from './components/SubMenu'
 
-const saveAs = vi.fn<(format: string, extension: string) => boolean>(() => true)
+const saveAs = vi.fn<(format: string, extension: string) => Promise<boolean>>(async () => true)
 const close = vi.fn()
 
 function menu(is8x8 = true) {
@@ -33,43 +33,72 @@ describe('Save As menu', () => {
     vi.clearAllMocks()
   })
 
-  it('offers each writer once before the first save and preserves shared extensions', () => {
+  it('offers all writers and preserves shared extensions', async () => {
     const rows = menu()
-    expect(rows).toHaveLength(21)
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
-    for (const row of rows) row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(21)
+    for (const row of rows) await row.select()
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(30)
+    for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
     for (const key of ['atari8', 'fnt', 'windows']) expect(saveAs).toHaveBeenCalledWith(key, '.fnt')
     for (const key of ['psf', 'psf1']) expect(saveAs).toHaveBeenCalledWith(key, '.psf')
-    expect(close).toHaveBeenCalledTimes(21)
+    expect(close).toHaveBeenCalledTimes(rows.length)
   })
 
-  it('keeps the two latest distinct successful saves above the normal menu', () => {
+  it('groups BDF, Draw and YAFF under Textual directly before TrueType', () => {
+    const rows = menu()
+    const textual = rows.filter(row => row.group === 'Textual')
+    expect(textual.map(row => row.name)).toEqual(['BDF', 'Draw', 'YAFF'])
+    expect(rows[rows.indexOf(textual[2]) + 1].group).toBe('TrueType')
+  })
+
+  it('keeps the four TrueType choices distinct even when they share an extension', async () => {
+    const formats = menu().filter(row => row.group === 'TrueType')
+    for (const row of formats) await row.select()
+    expect(saveAs.mock.calls).toEqual([
+      ['ttf', '.ttf'], ['woff', '.woff'], ['variableTtf', '.ttf'], ['variableWoff', '.woff'],
+    ])
+    await formats[1].select()
+    expect(menu().slice(0, 2).map(row => row.name)).toEqual(['WOFF', 'Variable WOFF'])
+  })
+
+  it('shares one CP/M Plus writer and recent entry across Amstrad and ZX Spectrum', async () => {
+    const cpm = () => menu().filter(row => row.name === 'Amstrad CP/M Plus')
+    expect(cpm().map(row => row.group)).toEqual(['Amstrad', 'ZX Spectrum'])
+    for (const group of ['Amstrad', 'ZX Spectrum']) {
+      await cpm().find(row => row.group === group)!.select()
+      expect(saveAs).toHaveBeenLastCalledWith('com', '.com')
+    }
+    expect(cpm().map(row => row.group)).toEqual(['', 'Amstrad', 'ZX Spectrum'])
+    expect(menu()[0].name).toBe('Amstrad CP/M Plus')
+  })
+
+  it('keeps the two latest distinct successful saves above the normal menu', async () => {
     const select = (name: string) => menu().find(row => row.name === name)!.select()
-    select('BDF')
-    select('Atari ST')
-    select('Windows Font')
-    select('Atari ST')
-    saveAs.mockReturnValueOnce(false)
-    select('Draw')
+    await select('BDF')
+    await select('Atari ST')
+    await select('Windows Font')
+    await select('Atari ST')
+    saveAs.mockResolvedValueOnce(false)
+    await select('Draw')
     expect(menu().slice(0, 3).map(row => row.name)).toEqual(['Atari ST', 'Windows Font', 'Raw Bitmap'])
-    menu()[0].select()
+    await menu()[0].select()
     expect(saveAs).toHaveBeenLastCalledWith('fnt', '.fnt')
   })
 
-  it('hides raw bitmap saves in both places for larger glyphs', () => {
-    menu()[0].select()
-    expect(menu(false)).toHaveLength(20)
-    expect(menu(false).some(row => row.name === 'Raw Bitmap')).toBe(false)
-    expect(menu()).toHaveLength(22)
+  it('hides raw bitmap saves in both places for larger glyphs', async () => {
+    await menu()[0].select()
+    const raw = (small: boolean) => menu(small).filter(row => row.name === 'Raw Bitmap')
+    expect(raw(false)).toHaveLength(0)
+    expect(raw(true)).toHaveLength(2)
   })
 
   it('ignores damaged or obsolete history entries', () => {
+    const count = menu().length
     localStorage.setItem('ch8ter-recent-save-formats', '{')
-    expect(menu()).toHaveLength(21)
+    expect(menu()).toHaveLength(count)
     localStorage.setItem('ch8ter-recent-save-formats', '["constructor","removed","psf","psf"]')
-    expect(menu()).toHaveLength(22)
+    expect(menu()).toHaveLength(count + 1)
     expect(menu()[0].name).toBe('Linux PSF2')
   })
 })

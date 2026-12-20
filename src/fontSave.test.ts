@@ -60,11 +60,12 @@ describe('saveFontFile: dispatch', () => {
     }
   })
 
-  it('covers every format the UI offers', () => {
+  it('covers the formats shared by Save As and the CLI', () => {
     // If a writer is added without a case here, this list makes it obvious
     const supported = [
       'ch8', 'bdf', 'psf', 'yaff', 'draw', 'fzx', 'fnt', 'windows', 'pcf', 'pdb',
       'amiga', 'atari8', 'ega', 'bbc', 'com', 'cpi', 'fon', 'geos', '64c', 'tap', 'psf1',
+      'ssd', 'dsk', 'mgt', 'cpcdsk', 'bas',
     ]
     for (const ext of supported) {
       expect(() => saveFontFile(ext, sampleFont() as never), ext).not.toThrow()

@@ -25,6 +25,11 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   amiga:    { ext: '.lha',   key: 'amiga' },
   ega:      { ext: '.com',  key: 'ega' },
   bbc:      { ext: '.bbc',  key: 'bbc' },
+  ssd:      { ext: '.ssd',  key: 'ssd' },
+  bas:      { ext: '.bas',  key: 'bas' },
+  cpcdsk:   { ext: '.dsk',  key: 'cpcdsk' },
+  dsk:      { ext: '.dsk',  key: 'dsk' },
+  mgt:      { ext: '.mgt',  key: 'mgt' },
   cpm:      { ext: '.com',  key: 'com' },
   cpi:      { ext: '.cpi',  key: 'cpi' },
   fon:      { ext: '.fon',  key: 'fon' },
@@ -46,12 +51,16 @@ The output format is specified by name; the file extension is set automatically.
 If output-file is omitted, the input filename is used with the new extension.
 
 Output formats: ${FORMAT_NAMES}
+Disk images: ssd (BBC Micro), dsk (Spectrum +3), mgt (Spectrum +D),
+             cpcdsk (Amstrad CPC). Use bas for CPC BASIC source.
+Disk input selects the largest supported font unless --disk-font is set.
 
 Options:
   --width <N>       Glyph width for raw formats (default: 8)
   --height <N>      Glyph height for raw formats (default: 8)
   --start-char <N>  Starting character code override
   --name <string>   Font name override
+  --disk-font <N>   Select a font by directory order (1-based) in a disk image
   --baseline <N>    Baseline row from top (0-indexed) override
 
 Examples:
@@ -101,6 +110,7 @@ function main() {
   let height = 8
   let startChar: number | undefined
   let fontName: string | undefined
+  let diskFont: number | undefined
   let baselineOverride: number | undefined
 
   const positional: string[] = []
@@ -114,6 +124,9 @@ function main() {
       startChar = parseIntOption(args[++i], arg, 0)
     } else if (arg === '--name' && i + 1 < args.length) {
       fontName = args[++i]
+    } else if (arg === '--disk-font' && i + 1 < args.length) {
+      diskFont = Number(args[++i])
+      if (!Number.isSafeInteger(diskFont) || diskFont < 1) die('--disk-font must be a positive integer')
     } else if (arg === '--baseline' && i + 1 < args.length) {
       baselineOverride = parseIntOption(args[++i], arg, 0)
     } else if (arg.startsWith('-')) {
@@ -140,7 +153,9 @@ function main() {
     outputFile = positional[2]
   } else {
     const base = inputBaseName(inputFile)
-    outputFile = join(dirname(inputFile), base + format.ext)
+    // Repacking a disk writes one font and must not replace the original collection.
+    const repacking = ['.dsk', '.ssd', '.mgt'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
+    outputFile = join(dirname(inputFile), base + (repacking ? '-' + formatName : '') + format.ext)
   }
 
   // Determine input name (strip .gz if present)
@@ -168,7 +183,7 @@ function main() {
   let fontData: FontConversionData
   try {
     const ab = inputBuf.buffer.slice(inputBuf.byteOffset, inputBuf.byteOffset + inputBuf.byteLength) as ArrayBuffer
-    fontData = loadFontFile(inputName, ab, { width, height, startChar })
+    fontData = loadFontFile(inputName, ab, { width, height, startChar, diskFont })
   } catch (e) {
     die(`Failed to parse input: ${(e as Error).message}`)
   }
