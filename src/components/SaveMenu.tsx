@@ -15,6 +15,7 @@ const formats = {
   cff: ['PostScript (CFF)', '.otf'],
   cff2: ['PostScript (CFF2)', '.otf'],
   ufo: ['UFO', '.ufoz'],
+  glyphs: ['Glyphs 3', '.glyphs'],
   variableCff2: ['Variable PostScript', '.otf'],
   woff: ['WOFF', '.woff'],
   variableTtf: ['Variable TrueType', '.ttf'],
@@ -143,6 +144,7 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
         {item('cff')}
         {item('cff2')}
         {item('ufo')}
+        {item('glyphs')}
         <MenuSeparator />
         {item('variableTtf')}
         {item('variableCff2')}

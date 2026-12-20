@@ -150,7 +150,7 @@ function emptyGlyph(advanceWidth: number): OutlineGlyph {
   return { pixels: [], contours: [], xMin: 0, yMin: 0, xMax: 0, yMax: 0, advanceWidth, lsb: 0 }
 }
 
-/** Trace once in font coordinates for both compiled fonts and editable UFO sources. */
+/** Trace in font coordinates for compiled fonts and editable sources. */
 export function buildOutlines(font: FontConversionData, mode: 'static' | 'variableTtf' | 'variableCff2' = 'static') {
   const { glyphWidth: w, glyphHeight: h, glyphCount: count, fontData: data } = font
   const variable = mode !== 'static'

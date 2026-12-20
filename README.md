@@ -47,6 +47,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | OpenType outlines | `.ttf`, `.otf` | ✗ | ✓ | TrueType, PostScript CFF and CFF2, including variable TrueType and CFF2 |
 | WOFF | `.woff` | ✗ | ✓ | Static or variable TrueType outlines |
 | Unified Font Object | `.ufoz` | ✗ | ✓ | Editable UFO 3 package with static outlines |
+| Glyphs 3 | `.glyphs` | ✗ | ✓ | Editable outlines in a single file with one Regular master |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
 | X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
@@ -195,8 +196,11 @@ pnpm convert original.fnt bdf --input-format msx
 | PostScript CFF2 (.otf) | `cff2` | `variable-cff2` |
 | WOFF (.woff) | `woff` | `variable-woff` |
 | UFO 3 (.ufoz) | `ufo` or `ufoz` | — |
+| Glyphs 3 (.glyphs) | `glyphs` | — |
 
 **Save As → Outline → UFO** downloads a [UFO 3 ZIP](https://unifiedfontobject.org/versions/ufo3/) with one editable layer. Open the `.ufoz` in a compatible font editor, or unzip it and open the enclosed `.ufo` folder. The CLI produces the same package.
+
+**Save As → Outline → Glyphs 3** downloads a single [Glyphs 3 source file](https://github.com/schriftgestalt/GlyphsSDK/blob/Glyphs3/GlyphsFileFormat/GlyphsFileFormatv3.md) with one Regular master. Open the `.glyphs` file in Glyphs to edit the traced outlines, names, Unicode assignments and spacing.
 
 Without an explicit output path, static CFF2 adds `-cff2` and variable fonts add `-variable` before the extension.
 
@@ -205,6 +209,7 @@ pnpm convert sample.bdf otf
 pnpm convert sample.bdf cff2
 pnpm convert sample.bdf variable-cff2
 pnpm convert sample.bdf ufo
+pnpm convert sample.bdf glyphs
 ```
 
 ### Palm OS Fonts4OS5

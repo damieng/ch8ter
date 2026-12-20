@@ -37,6 +37,7 @@ import { writeAtari8Bit } from './fileFormats/atari8BitWriter'
 import { writePdbFont } from './fileFormats/pdbFontWriter'
 import { writeOpenType } from './fileFormats/openType'
 import { writeUfo } from './fileFormats/ufoWriter'
+import { writeGlyphs } from './fileFormats/glyphsWriter'
 import { ttfToWoff } from './fileFormats/woffExport'
 import { writeFonts4OS5 } from './fileFormats/fonts4os5Writer'
 import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
@@ -53,7 +54,7 @@ import { writeLhaArchive } from './containers/lhaWriter'
 import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 
 /** Formats whose output is text (useful for setting Blob MIME type). */
-export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas'])
+export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
 
 // WOFF compression is asynchronous in the browser and Node.
 export async function saveFontFileAsync(ext: string, data: FontConversionData): Promise<Uint8Array | string> {
@@ -69,6 +70,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
   const e = ext.toLowerCase().replace(/^\./, '')
 
   switch (e) {
+    case 'glyphs': return writeGlyphs(data)
     case 'ufo':
     case 'ufoz': return writeUfo(data)
     case 'otf': return new Uint8Array(writeOpenType(data, 'cff'))

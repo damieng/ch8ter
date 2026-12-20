@@ -1,6 +1,6 @@
 import { writeStoredZip } from '../containers/zipWriter'
 import type { FontConversionData } from '../fontLoad'
-import { buildOutlines, type OutlineGlyph } from './openType'
+import { buildEditableOutlines, type EditableGlyph } from './editableOutlines'
 
 const declaration = '<?xml version="1.0" encoding="UTF-8"?>'
 
@@ -27,24 +27,15 @@ function hex(code: number) {
   return code.toString(16).toUpperCase().padStart(4, '0')
 }
 
-function glyphName(code: number | undefined, id: number) {
-  if (id === 0) return '.notdef'
-  if (code === undefined) return 'glyph' + id
-  if (code === 32) return 'space'
-  if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) return String.fromCharCode(code)
-  return (code <= 0xffff ? 'uni' : 'u') + hex(code)
-}
-
-function glif(g: OutlineGlyph, name: string, code: number | undefined) {
+function glif(g: EditableGlyph) {
+  const { name, code } = g
   const lines = [declaration, `<glyph name="${xml(name)}" format="2">`, `  <advance width="${g.advanceWidth}"/>`]
   if (code !== undefined) lines.push(`  <unicode hex="${hex(code)}"/>`)
   if (g.contours.length) {
     lines.push('  <outline>')
     for (const contour of g.contours) {
       lines.push('    <contour>')
-      // UFO uses PostScript winding. A line point at the start closes the path.
-      for (let i = contour.length - 1; i >= 0; i--) {
-        const { x, y } = contour[i]
+      for (const { x, y } of contour) {
         lines.push(`      <point x="${x}" y="${y}" type="line"/>`)
       }
       lines.push('    </contour>')
@@ -63,7 +54,7 @@ function packageName(family: string) {
 
 /** UFO 3 ZIP with one default layer of editable GLIF 2 outlines. */
 export function writeUfo(font: FontConversionData): Uint8Array {
-  const { family, unitsPerEm, ascent, descent, scale, glyphs, mapping } = buildOutlines(font)
+  const { family, unitsPerEm, ascent, descent, scale, glyphs } = buildEditableOutlines(font)
   const root = packageName(family)
   const files: { path: string; data: Uint8Array }[] = []
   const encoder = new TextEncoder()
@@ -81,19 +72,12 @@ export function writeUfo(font: FontConversionData): Uint8Array {
   add('fontinfo.plist', plist(info))
   add('layercontents.plist', plist([['public.default', 'glyphs']]))
 
-  const codes = new Map<number, number>()
-  for (const [code, id] of mapping) codes.set(id, code)
   const contents = new Map<string, string>()
   for (const [id, glyph] of glyphs.entries()) {
-    const code = codes.get(id)
-    const source = font.glyphMeta?.[id - 1]?.name
-    const base = source && /^[A-Za-z_][A-Za-z0-9._-]*$/.test(source) ? source : glyphName(code, id)
-    let name = base
-    for (let n = 1; contents.has(name); n++) name = base + '.' + n
     // Numeric paths avoid collisions between e.g. A and a on Windows and macOS.
     const file = 'glyph' + id.toString().padStart(5, '0') + '.glif'
-    contents.set(name, file)
-    add('glyphs/' + file, glif(glyph, name, code))
+    contents.set(glyph.name, file)
+    add('glyphs/' + file, glif(glyph))
   }
   add('glyphs/contents.plist', plist(Object.fromEntries(contents)))
   add('lib.plist', plist({ 'public.glyphOrder': [...contents.keys()] }))

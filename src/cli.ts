@@ -17,6 +17,7 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   cff2: { ext: '.otf', key: 'cff2' },
   ufo: { ext: '.ufoz', key: 'ufo' },
   ufoz: { ext: '.ufoz', key: 'ufo' },
+  glyphs: { ext: '.glyphs', key: 'glyphs' },
   woff: { ext: '.woff', key: 'woff' },
   'variable-ttf': { ext: '.ttf', key: 'variableTtf' },
   'variable-cff2': { ext: '.otf', key: 'variableCff2' },
@@ -71,7 +72,7 @@ If output-file is omitted, the input filename is used with the new extension.
 Output formats: ${FORMAT_NAMES}
 OpenType: ttf (TrueType), otf or cff (PostScript CFF), cff2 (PostScript CFF2).
 Variable fonts: variable-ttf, variable-cff2 and variable-woff.
-Editable outlines: ufo or ufoz (UFO 3 ZIP containing a .ufo directory).
+Editable outlines: glyphs (Glyphs 3), ufo or ufoz (UFO 3 ZIP containing a .ufo directory).
 Disk images: ssd (BBC Micro), dsk (Spectrum +3), mgt (Spectrum +D),
              cpcdsk (Amstrad CPC). Use bas for CPC BASIC source.
 Disk input selects the largest supported font unless --disk-font is set.
