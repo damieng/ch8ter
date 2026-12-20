@@ -150,29 +150,27 @@ function emptyGlyph(advanceWidth: number): OutlineGlyph {
   return { pixels: [], contours: [], xMin: 0, yMin: 0, xMax: 0, yMax: 0, advanceWidth, lsb: 0 }
 }
 
-export function writeOpenType(font: FontConversionData, format: OutlineFormat): ArrayBuffer {
-  const { glyphWidth: w, glyphHeight: h, glyphCount: count, fontData: data, xHeight = 0, capHeight = 0 } = font
-  const variable = format === 'variableTtf' || format === 'variableCff2'
-  const trueType = format === 'ttf' || format === 'variableTtf'
+/** Trace once in font coordinates for both compiled fonts and editable UFO sources. */
+export function buildOutlines(font: FontConversionData, mode: 'static' | 'variableTtf' | 'variableCff2' = 'static') {
+  const { glyphWidth: w, glyphHeight: h, glyphCount: count, fontData: data } = font
+  const variable = mode !== 'static'
   const rowBytes = bpr(w)
   // Each pixel needs an integral center. Keep the em within 16384 units
   // and every x coordinate within the signed 16-bit outline range.
   const scale = 2 * Math.min(50, Math.floor(8192 / h), Math.floor(16383 / w))
-  if (!count || count + (format === 'variableTtf' ? 2 : 1) > 65535)
-    throw new Error('Too many or too few glyphs for OpenType')
+  if (!count || count + (mode === 'variableTtf' ? 2 : 1) > 65535)
+    throw new Error('Too many or too few glyphs for outline export')
   if (scale < 2 || w < 1 || h < 1 || data.length !== count * rowBytes * h ||
       font.baseline < 0 || font.baseline >= h)
-    throw new Error('Invalid OpenType font dimensions or baseline')
+    throw new Error('Invalid outline font dimensions or baseline')
   const unitsPerEm = h * scale
   const ascent = (font.baseline + 1) * scale
   const descent = unitsPerEm - ascent
-  const lineGap = 0
   const fixed = font.spacingMode !== 'proportional'
   const family = (font.fontName || 'Ch8ter') + (variable ? ' Variable' : '')
-  const locaFormat = trueType ? 1 : 0
   const glyphs = [emptyGlyph(w * scale)] // .notdef
   const half = scale / 2
-  if (format === 'variableTtf') {
+  if (mode === 'variableTtf') {
     // The TrueType composites reference this single variable square.
     glyphs.push({ ...emptyGlyph(w * scale), xMin: -half, yMin: -half, xMax: half, yMax: half, lsb: -half })
   }
@@ -184,7 +182,7 @@ export function writeOpenType(font: FontConversionData, format: OutlineFormat): 
     const gm = font.glyphMeta?.[i]
     const width = fixed ? w : gm?.dwidth?.[0] || gm?.bbx?.[0] || w
     const advance = Math.round(width * scale)
-    if (advance < 0 || advance > 32767) throw new Error('Glyph advance exceeds the OpenType export range')
+    if (advance < 0 || advance > 32767) throw new Error('Glyph advance exceeds the outline export range')
     const g = emptyGlyph(advance)
     if (variable) {
       for (let y = 0; y < h; y++) {
@@ -212,6 +210,17 @@ export function writeOpenType(font: FontConversionData, format: OutlineFormat): 
     }
     glyphs.push(g)
   }
+  return { glyphs, mapping, family, scale, unitsPerEm, ascent, descent, fixed }
+}
+
+export function writeOpenType(font: FontConversionData, format: OutlineFormat): ArrayBuffer {
+  const { glyphCount: count, xHeight = 0, capHeight = 0 } = font
+  const variable = format === 'variableTtf' || format === 'variableCff2'
+  const trueType = format === 'ttf' || format === 'variableTtf'
+  const { glyphs, mapping, family, scale, unitsPerEm, ascent, descent, fixed } =
+    buildOutlines(font, variable ? format : 'static')
+  const lineGap = 0
+  const locaFormat = trueType ? 1 : 0
   const unicodeMap = Array.from(mapping, ([unicode, glyphId]) => ({ unicode, glyphId }))
   const ink = glyphs.filter(g => g.xMax > g.xMin)
   if (!ink.length) ink.push(glyphs[0])

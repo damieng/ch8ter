@@ -44,6 +44,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
 | OpenType outlines | `.ttf`, `.otf` | ✗ | ✓ | TrueType, PostScript CFF and CFF2, including variable TrueType and CFF2 |
 | WOFF | `.woff` | ✗ | ✓ | Static or variable TrueType outlines |
+| Unified Font Object | `.ufoz` | ✗ | ✓ | Editable UFO 3 package with static outlines |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
 | X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
@@ -155,7 +156,7 @@ Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `
 
 Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed transparently.
 
-### OpenType and web fonts
+### Outline fonts
 
 | Outlines | Static | Variable |
 |---|---|---|
@@ -163,6 +164,9 @@ Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed t
 | PostScript CFF (.otf) | `otf` or `cff` | — |
 | PostScript CFF2 (.otf) | `cff2` | `variable-cff2` |
 | WOFF (.woff) | `woff` | `variable-woff` |
+| UFO 3 (.ufoz) | `ufo` or `ufoz` | — |
+
+**Save As → Outline → UFO** downloads a [UFO 3 ZIP](https://unifiedfontobject.org/versions/ufo3/) with one editable layer. Open the `.ufoz` in a compatible font editor, or unzip it and open the enclosed `.ufo` folder. The CLI produces the same package.
 
 Without an explicit output path, static CFF2 adds `-cff2` and variable fonts add `-variable` before the extension.
 
@@ -170,6 +174,7 @@ Without an explicit output path, static CFF2 adds `-cff2` and variable fonts add
 pnpm convert sample.bdf otf
 pnpm convert sample.bdf cff2
 pnpm convert sample.bdf variable-cff2
+pnpm convert sample.bdf ufo
 ```
 
 ### Palm OS Fonts4OS5

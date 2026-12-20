@@ -34,6 +34,7 @@ import { writeEgaCom } from './fileFormats/egaComWriter'
 import { writeAtari8Bit } from './fileFormats/atari8BitWriter'
 import { writePdbFont } from './fileFormats/pdbFontWriter'
 import { writeOpenType } from './fileFormats/openType'
+import { writeUfo } from './fileFormats/ufoWriter'
 import { ttfToWoff } from './fileFormats/woffExport'
 import { writeFonts4OS5 } from './fileFormats/fonts4os5Writer'
 import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
@@ -65,6 +66,8 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
   const e = ext.toLowerCase().replace(/^\./, '')
 
   switch (e) {
+    case 'ufo':
+    case 'ufoz': return writeUfo(data)
     case 'otf': return new Uint8Array(writeOpenType(data, 'cff'))
     case 'ttf':
     case 'cff':
