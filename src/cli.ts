@@ -6,10 +6,18 @@ import { readFileSync, writeFileSync } from 'fs'
 import { gunzipSync } from 'zlib'
 import { basename, extname, join, dirname } from 'path'
 import { loadFontFile, type FontConversionData } from './fontLoad'
-import { saveFontFile } from './fontSave'
+import { saveFontFileAsync } from './fontSave'
 
 // Map format names to file extensions and internal save keys
 const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
+  ttf: { ext: '.ttf', key: 'ttf' },
+  otf: { ext: '.otf', key: 'cff' },
+  cff: { ext: '.otf', key: 'cff' },
+  cff2: { ext: '.otf', key: 'cff2' },
+  woff: { ext: '.woff', key: 'woff' },
+  'variable-ttf': { ext: '.ttf', key: 'variableTtf' },
+  'variable-cff2': { ext: '.otf', key: 'variableCff2' },
+  'variable-woff': { ext: '.woff', key: 'variableWoff' },
   bin:      { ext: '.bin',  key: 'bin' },
   ch8:      { ext: '.ch8',  key: 'ch8' },
   bdf:      { ext: '.bdf',  key: 'bdf' },
@@ -54,6 +62,8 @@ The output format is specified by name; the file extension is set automatically.
 If output-file is omitted, the input filename is used with the new extension.
 
 Output formats: ${FORMAT_NAMES}
+OpenType: ttf (TrueType), otf or cff (PostScript CFF), cff2 (PostScript CFF2).
+Variable fonts: variable-ttf, variable-cff2 and variable-woff.
 Disk images: ssd (BBC Micro), dsk (Spectrum +3), mgt (Spectrum +D),
              cpcdsk (Amstrad CPC). Use bas for CPC BASIC source.
 Disk input selects the largest supported font unless --disk-font is set.
@@ -99,7 +109,7 @@ function inputBaseName(filename: string): string {
   return ext ? base.slice(0, -ext.length) : base
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2)
 
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
@@ -163,8 +173,9 @@ function main() {
   } else {
     const base = inputBaseName(inputFile)
     // Repacking writes one font and must not replace the original collection.
-    const repacking = ['.dsk', '.ssd', '.mgt', '.prc'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
-    outputFile = join(dirname(inputFile), base + (repacking ? '-' + formatName : '') + format.ext)
+    const repacking = ['.dsk', '.ssd', '.mgt', '.prc', '.ttf', '.otf'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
+    const suffix = formatName.startsWith('variable-') ? '-variable' : repacking || formatName === 'cff2' ? '-' + formatName : ''
+    outputFile = join(dirname(inputFile), base + suffix + format.ext)
   }
 
   // Determine input name (strip .gz if present)
@@ -206,7 +217,7 @@ function main() {
   // Write output
   let output: Uint8Array | string
   try {
-    output = saveFontFile(format.key, fontData)
+    output = await saveFontFileAsync(format.key, fontData)
   } catch (e) {
     die(`Failed to write ${formatName}: ${(e as Error).message}`)
   }

@@ -4,9 +4,6 @@ import {
   type FontInstance, type FontContainer,
   containers, saveFont, fontToConversionData
 } from '../store'
-import { exportTtf } from '../fileFormats/ttfExport'
-import { exportVarTtf } from '../fileFormats/ttfVarExport'
-import { ttfToWoff } from '../fileFormats/woffExport'
 import { SourceExportDialog } from '../dialogs/SourceExportDialog'
 import { PngExportDialog } from '../dialogs/PngExportDialog'
 import { ErrorDialog } from '../dialogs/ErrorDialog'
@@ -14,7 +11,7 @@ import { Dropdown } from './Dropdown'
 import { saveContainerFile, type ContainerFormat } from '../containerSave'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
 import { baseName } from '../fontLoad'
-import { saveFontFile, TEXT_FORMATS } from '../fontSave'
+import { saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
 import { packBmFontAtlas, renderAtlasRgba, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
 
 function download(blob: Blob, filename: string) {
@@ -82,16 +79,12 @@ export function SaveBar({ font }: { font: FontInstance }) {
       const version = font.paintVersion.value
       if (formatKey === 'bmfont') {
         await exportBmFont(font, base)
-      } else if (fileExt === '.ttf' || fileExt === '.woff') {
-        const variable = formatKey === 'variableTtf' || formatKey === 'variableWoff'
-        const ttf = variable ? exportVarTtf(font) : exportTtf(font)
-        const bytes = fileExt === '.woff' ? await ttfToWoff(ttf) : ttf
-        download(new Blob([bytes]), base + (variable ? '-variable' : '') + fileExt)
       } else {
-        const result = saveFontFile(formatKey, fontToConversionData(font))
+        const result = await saveFontFileAsync(formatKey, fontToConversionData(font))
         const blobOpts = TEXT_FORMATS.has(formatKey) ? { type: 'text/plain' } : undefined
         const blobData = typeof result === 'string' ? result : result.buffer as ArrayBuffer
-        download(new Blob([blobData], blobOpts), base + fileExt)
+        const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : ''
+        download(new Blob([blobData], blobOpts), base + suffix + fileExt)
       }
       // WOFF compression and PNG encoding can finish after the next edit.
       if (pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)

@@ -1,4 +1,4 @@
-// Shared utilities for TrueType font export (ttfExport.ts and ttfVarExport.ts).
+// Shared binary writers for TrueType and PostScript OpenType fonts.
 
 export class BinaryWriter {
   private buf: DataView
@@ -58,9 +58,8 @@ export function calcChecksum(data: Uint8Array): number {
 
 export function buildCmap(glyphUnicodes: { unicode: number; glyphId: number }[]): Uint8Array {
   // Build format 4 subtable for BMP characters
-  const entries = glyphUnicodes
-    .filter(e => e.unicode >= 0 && e.unicode <= 0xFFFF)
-    .sort((a, b) => a.unicode - b.unicode)
+  const sorted = [...glyphUnicodes].sort((a, b) => a.unicode - b.unicode)
+  const entries = sorted.filter(e => e.unicode < 0xFFFF)
 
   // Build segments
   const segments: { start: number; end: number; delta: number }[] = []
@@ -83,17 +82,24 @@ export function buildCmap(glyphUnicodes: { unicode: number; glyphId: number }[])
   // Format 4 subtable size
   const fmt4Size = 16 + segCount * 8 // header(14) + reservedPad(2) + 4 arrays of segCount uint16
 
-  // cmap header: version(2) + numTables(2) + record(8) + format4
-  const w = new BinaryWriter(4 + 8 + fmt4Size)
+  if (fmt4Size > 65535) throw new Error('Too many separate character ranges for OpenType cmap format 4')
+  const full = sorted.length !== entries.length
+  const header = full ? 20 : 12
+  const w = new BinaryWriter(header + fmt4Size + (full ? 16 + 12 * sorted.length : 0))
 
   // cmap header
   w.u16(0)  // version
-  w.u16(1)  // numTables
+  w.u16(full ? 2 : 1)
 
   // Encoding record: platform 3 (Windows), encoding 1 (Unicode BMP)
   w.u16(3)   // platformID
   w.u16(1)   // encodingID
-  w.u32(12)  // offset to subtable
+  w.u32(header)
+  if (full) {
+    w.u16(3)
+    w.u16(10) // Windows UCS-4
+    w.u32(header + fmt4Size)
+  }
 
   // Format 4 subtable
   w.u16(4)          // format
@@ -117,7 +123,25 @@ export function buildCmap(glyphUnicodes: { unicode: number; glyphId: number }[])
   // idRangeOffset (all zeros — we use delta mapping)
   for (let i = 0; i < segCount; i++) w.u16(0)
 
+  if (full) {
+    w.u16(12)
+    w.u16(0)
+    w.u32(16 + 12 * sorted.length)
+    w.u32(0)
+    w.u32(sorted.length)
+    for (const { unicode, glyphId } of sorted) {
+      w.u32(unicode)
+      w.u32(unicode)
+      w.u32(glyphId)
+    }
+  }
+
   return w.bytes()
+}
+
+export function postScriptName(family: string, style = 'Regular') {
+  const clean = family.replace(/[^a-zA-Z0-9_.-]/g, '') || 'Ch8ter'
+  return (clean.slice(0, 54) + '-' + style).slice(0, 63)
 }
 
 export function buildName(
@@ -126,7 +150,7 @@ export function buildName(
   extraNames: { id: number; value: string }[] = [],
 ): Uint8Array {
   const fullName = familyName + ' ' + styleName
-  const psName = familyName.replace(/\s/g, '') + '-' + styleName
+  const psName = postScriptName(familyName, styleName)
   const uniqueId = psName
 
   // Name records: ID 0=copyright, 1=family, 2=style, 3=uniqueId, 4=fullName, 5=version, 6=psName
@@ -176,13 +200,13 @@ export function buildName(
   return w.bytes()
 }
 
-export function buildPost(): Uint8Array {
+export function buildPost(fixed = true): Uint8Array {
   const w = new BinaryWriter(32)
   w.fixed(3.0)  // format 3.0 (no glyph names)
   w.fixed(0)    // italicAngle
   w.i16(-100)   // underlinePosition
   w.i16(50)     // underlineThickness
-  w.u32(1)      // isFixedPitch
+  w.u32(fixed ? 1 : 0) // isFixedPitch
   w.u32(0)      // minMemType42
   w.u32(0)      // maxMemType42
   w.u32(0)      // minMemType1
@@ -190,7 +214,7 @@ export function buildPost(): Uint8Array {
   return w.bytes()
 }
 
-/** Assemble table data into a complete TTF file with correct checksums. */
+/** Assemble the sfnt table directory and fix up the whole-font checksum. */
 export function assembleTtf(tables: { tag: string; data: Uint8Array }[]): ArrayBuffer {
   // Sort tables by tag
   tables.sort((a, b) => a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0)
@@ -214,7 +238,8 @@ export function assembleTtf(tables: { tag: string; data: Uint8Array }[]): ArrayB
   const out = new BinaryWriter(totalSize)
 
   // Offset table
-  out.u32(0x00010000)   // sfVersion (TrueType)
+  if (tables.some(t => t.tag === 'CFF ' || t.tag === 'CFF2')) out.tag('OTTO')
+  else out.u32(0x00010000)
   out.u16(numTables)
   out.u16(searchRange)
   out.u16(entrySelector)

@@ -1,7 +1,5 @@
-import type { FontInstance } from '../store'
-import { glyphCount, bytesPerRow, bytesPerGlyph } from '../store'
-import { getBit } from '../bitUtils'
-import { BinaryWriter, buildCmap, buildName, buildPost, assembleTtf } from './ttfUtils'
+import { BinaryWriter } from './ttfUtils'
+import type { OutlineGlyph } from './openType'
 
 // --- Pixel component shape ---
 // 12-point contour centered at origin: 4 on-curve (edge midpoints) + 8 off-curve (2 per corner)
@@ -106,17 +104,15 @@ function encodeCompositeGlyph(
   pixelGlyphId: number,
   positions: { x: number; y: number }[],
   xMin: number, yMin: number, xMax: number, yMax: number,
-  scale: number,
 ): Uint8Array {
   if (positions.length === 0) return new Uint8Array(0)
 
-  const half = scale / 2
   const w = new BinaryWriter(10 + positions.length * 10)
 
   // Header
   w.i16(-1) // numberOfContours = -1 (composite)
-  w.i16(xMin - half); w.i16(yMin - half)
-  w.i16(xMax + half); w.i16(yMax + half)
+  w.i16(xMin); w.i16(yMin)
+  w.i16(xMax); w.i16(yMax)
 
   for (let i = 0; i < positions.length; i++) {
     const isLast = i === positions.length - 1
@@ -127,7 +123,6 @@ function encodeCompositeGlyph(
     let flags = 0x0002 // ARGS_ARE_XY_VALUES
     if (useWords) flags |= 0x0001 // ARG_1_AND_2_ARE_WORDS
     if (!isLast) flags |= 0x0020 // MORE_COMPONENTS
-    if (i === 0) flags |= 0x0200 // USE_MY_METRICS
 
     w.u16(flags)
     w.u16(pixelGlyphId)
@@ -140,7 +135,7 @@ function encodeCompositeGlyph(
 
 // --- fvar table ---
 
-function buildFvar(rondNameId: number, pixlNameId: number, instanceNameIds: number[]): Uint8Array {
+export function buildFvar(rondNameId: number, pixlNameId: number, instanceNameIds: number[]): Uint8Array {
   const axisSize = 20
   const axisCount = 2
   const instanceCount = instanceNameIds.length
@@ -224,7 +219,7 @@ function packDeltas(deltas: number[]): Uint8Array {
   return new Uint8Array(parts)
 }
 
-function buildGvarProper(numGlyphs: number, scale: number): Uint8Array {
+export function buildGvar(numGlyphs: number, scale: number): Uint8Array {
   const nPts = PIXEL_PTS.length
 
   // Compute ROND deltas (interleaved x,y)
@@ -236,25 +231,23 @@ function buildGvarProper(numGlyphs: number, scale: number): Uint8Array {
   // 4 phantom points (x,y each)
   for (let i = 0; i < 8; i++) rondXY.push(0)
 
-  // Compute PIXL deltas (delta = default coordinate value)
-  // Positive direction: at peak +1.0 (axis=150), coords grow by 100%
-  // Negative direction: at peak -1.0 (axis=40), coords shrink by 100%
+  // The axis values are percentages. At its extremes the pixel should
+  // measure 150% or 40% of the original, including the rounded corners.
   const sizeGrowXY: number[] = []
   const sizeShrinkXY: number[] = []
   for (let i = 0; i < nPts; i++) {
     const sx = Math.round(PIXEL_PTS[i].x * scale / 100)
     const sy = Math.round(PIXEL_PTS[i].y * scale / 100)
-    sizeGrowXY.push(sx, sy)
-    sizeShrinkXY.push(-sx, -sy)
+    sizeGrowXY.push(Math.round(sx * 0.5), Math.round(sy * 0.5))
+    sizeShrinkXY.push(Math.round(-sx * 0.6), Math.round(-sy * 0.6))
   }
   for (let i = 0; i < 8; i++) { sizeGrowXY.push(0); sizeShrinkXY.push(0) }
 
   // Interaction tuples: ROND × PIXL correction
   // Without these, combining ROND + PIXL shrink creates diamond artifacts
   // because PIXL deltas are based on square coords but ROND has moved points.
-  // The interaction deltas = rond_deltas for grow, -rond_deltas for shrink.
-  const interGrowXY = [...rondXY]   // same as ROND deltas
-  const interShrinkXY = rondXY.map(d => -d) // negated ROND deltas
+  const interGrowXY = rondXY.map(d => Math.round(d * 0.5))
+  const interShrinkXY = rondXY.map(d => Math.round(-d * 0.6))
 
   // Pack x and y deltas separately for each tuple
   function packXY(deltas: number[]): Uint8Array {
@@ -357,7 +350,7 @@ function buildGvarProper(numGlyphs: number, scale: number): Uint8Array {
 
 // --- STAT table (required by Windows for variable fonts) ---
 
-function buildStat(rondNameId: number, pixlNameId: number): Uint8Array {
+export function buildStat(rondNameId: number, pixlNameId: number): Uint8Array {
   // Version 1.1 with 2 design axes, no axis values
   const axisCount = 2
   const axisSize = 8 // tag(4) + nameID(2) + ordering(2)
@@ -385,231 +378,9 @@ function buildStat(rondNameId: number, pixlNameId: number): Uint8Array {
   return w.bytes()
 }
 
-// --- Main export ---
+export const pixelPointCount = PIXEL_PTS.length
 
-export function exportVarTtf(font: FontInstance): ArrayBuffer {
-  const glyphW = font.glyphWidth.value
-  const glyphH = font.glyphHeight.value
-  const baseline = font.baseline.value
-  const data = font.fontData.value
-  const start = font.startChar.value
-  const count = glyphCount(font)
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const enc = font.encodings.value
-
-  const scale = 100
-  const unitsPerEm = glyphH * scale
-  const advanceWidth = glyphW * scale
-  const ascent = baseline * scale
-  const lineGap = (glyphH - baseline) * scale
-  const half = scale / 2
-
-  const baseName = font.fontName.value || font.fileName.value.replace(/\.\w+$/, '')
-
-  // Glyph layout:
-  // 0: .notdef (empty)
-  // 1: pixel component (simple glyph)
-  // 2+: character glyphs (composite, referencing glyph 1)
-
-  const pixelGlyphId = 1
-  const pixelGlyph = encodePixelGlyph(scale)
-
-  // Build character glyphs
-  const charGlyphs: Uint8Array[] = []
-  const unicodeMap: { unicode: number; glyphId: number }[] = []
-  let fontXMin = 0x7FFF, fontYMin = 0x7FFF, fontXMax = -0x7FFF, fontYMax = -0x7FFF
-  let maxComponentElements = 0
-
-  for (let i = 0; i < count; i++) {
-    const charCode = start + i
-    let unicode = charCode
-    if (enc && i < enc.length && enc[i] >= 0) unicode = enc[i]
-
-    // Find set pixels
-    const positions: { x: number; y: number }[] = []
-    let xMin = 0x7FFF, yMin = 0x7FFF, xMax = -0x7FFF, yMax = -0x7FFF
-
-    for (let py = 0; py < glyphH; py++) {
-      for (let px = 0; px < glyphW; px++) {
-        if (getBit(data, i * bpg + py * bpr, px)) {
-          // Component center position
-          const cx = px * scale + half
-          const cy = (baseline - py - 1) * scale + half
-          positions.push({ x: cx, y: cy })
-
-          // Update bounds (pixel fills cx±half, cy±half)
-          if (cx - half < xMin) xMin = cx - half
-          if (cy - half < yMin) yMin = cy - half
-          if (cx + half > xMax) xMax = cx + half
-          if (cy + half > yMax) yMax = cy + half
-        }
-      }
-    }
-
-    if (positions.length > maxComponentElements) maxComponentElements = positions.length
-
-    const glyphId = 2 + i
-    let glyphBytes: Uint8Array
-    if (positions.length > 0) {
-      glyphBytes = encodeCompositeGlyph(pixelGlyphId, positions, xMin, yMin, xMax, yMax, scale)
-      fontXMin = Math.min(fontXMin, xMin - half)
-      fontYMin = Math.min(fontYMin, yMin - half)
-      fontXMax = Math.max(fontXMax, xMax + half)
-      fontYMax = Math.max(fontYMax, yMax + half)
-    } else {
-      glyphBytes = new Uint8Array(0)
-    }
-    charGlyphs.push(glyphBytes)
-    unicodeMap.push({ unicode, glyphId })
-  }
-
-  if (fontXMin > fontXMax) fontXMin = fontYMin = fontXMax = fontYMax = 0
-
-  const numGlyphs = 2 + count // .notdef + pixel + characters
-
-  // Build glyf table
-  const glyfParts: { data: Uint8Array; offset: number }[] = []
-  const locaOffsets: number[] = []
-  let glyfOffset = 0
-
-  function addGlyf(entry: Uint8Array) {
-    locaOffsets.push(glyfOffset)
-    glyfParts.push({ data: entry, offset: glyfOffset })
-    glyfOffset += entry.length
-    const pad = (4 - (entry.length % 4)) % 4
-    if (pad > 0) glyfOffset += pad
-  }
-
-  addGlyf(new Uint8Array(0))  // .notdef
-  addGlyf(pixelGlyph)          // pixel component
-  for (const cg of charGlyphs) addGlyf(cg) // characters
-  locaOffsets.push(glyfOffset) // sentinel
-
-  const glyfTable = new Uint8Array(glyfOffset)
-  for (const part of glyfParts) {
-    glyfTable.set(part.data, part.offset)
-  }
-
-  // loca (long format)
-  const locaW = new BinaryWriter(locaOffsets.length * 4)
-  for (const o of locaOffsets) locaW.u32(o)
-
-  // hmtx
-  const hmtxW = new BinaryWriter(numGlyphs * 4)
-  for (let i = 0; i < numGlyphs; i++) {
-    hmtxW.u16(advanceWidth)
-    hmtxW.i16(0) // lsb (0 for simplicity)
-  }
-
-  // head
-  const now = new Date()
-  const headW = new BinaryWriter(54)
-  headW.u16(1); headW.u16(0)
-  headW.fixed(1.0)
-  headW.u32(0) // checksumAdjustment
-  headW.u32(0x5F0F3CF5)
-  headW.u16(0x000B)
-  headW.u16(unitsPerEm)
-  headW.datetime(now); headW.datetime(now)
-  headW.i16(fontXMin); headW.i16(fontYMin); headW.i16(fontXMax); headW.i16(fontYMax)
-  headW.u16(0); headW.u16(8); headW.i16(2)
-  headW.i16(1) // indexToLocFormat = long
-  headW.i16(0)
-
-  // hhea
-  const hheaW = new BinaryWriter(36)
-  hheaW.u16(1); hheaW.u16(0)
-  hheaW.i16(ascent); hheaW.i16(0); hheaW.i16(lineGap)
-  hheaW.u16(advanceWidth)
-  hheaW.i16(fontXMin > 0 ? 0 : fontXMin)
-  hheaW.i16(0)
-  hheaW.i16(fontXMax)
-  hheaW.i16(1); hheaW.i16(0); hheaW.i16(0)
-  hheaW.i16(0); hheaW.i16(0); hheaW.i16(0); hheaW.i16(0)
-  hheaW.i16(0)
-  hheaW.u16(numGlyphs)
-
-  // maxp
-  const maxpW = new BinaryWriter(32)
-  maxpW.u32(0x00010000)
-  maxpW.u16(numGlyphs)
-  maxpW.u16(PIXEL_PTS.length) // maxPoints (simple glyph)
-  maxpW.u16(1)                 // maxContours (simple glyph)
-  maxpW.u16(maxComponentElements * PIXEL_PTS.length) // maxCompositePoints
-  maxpW.u16(maxComponentElements) // maxCompositeContours
-  maxpW.u16(1)                 // maxZones
-  maxpW.u16(0)                 // maxTwilightPoints
-  maxpW.u16(0)                 // maxStorage
-  maxpW.u16(0)                 // maxFunctionDefs
-  maxpW.u16(0)                 // maxInstructionDefs
-  maxpW.u16(0)                 // maxStackElements
-  maxpW.u16(0)                 // maxSizeOfInstructions
-  maxpW.u16(maxComponentElements) // maxComponentElements
-  maxpW.u16(1)                 // maxComponentDepth
-
-  // OS/2
-  const os2W = new BinaryWriter(96)
-  os2W.u16(4)
-  os2W.i16(Math.round(advanceWidth * 0.5))
-  os2W.u16(400); os2W.u16(5); os2W.u16(0)
-  os2W.i16(Math.round(unitsPerEm * 0.6))
-  os2W.i16(Math.round(unitsPerEm * 0.7))
-  os2W.i16(0)
-  os2W.i16(Math.round(unitsPerEm * 0.14))
-  os2W.i16(Math.round(unitsPerEm * 0.6))
-  os2W.i16(Math.round(unitsPerEm * 0.7))
-  os2W.i16(0)
-  os2W.i16(Math.round(unitsPerEm * 0.48))
-  os2W.i16(Math.round(scale * 0.5))
-  os2W.i16(Math.round(ascent * 0.44))
-  os2W.i16(0) // sFamilyClass
-  for (const b of [2, 0, 5, 9, 0, 0, 0, 0, 0, 0]) os2W.u8(b)
-  os2W.u32(1); os2W.u32(0); os2W.u32(0); os2W.u32(0)
-  os2W.tag('    ')
-  os2W.u16(0x0040)
-  const unicodes = unicodeMap.map(e => e.unicode)
-  os2W.u16(Math.min(...unicodes))
-  os2W.u16(Math.min(0xFFFF, Math.max(...unicodes)))
-  os2W.i16(ascent); os2W.i16(0); os2W.i16(lineGap)
-  os2W.u16(ascent); os2W.u16(lineGap)
-  os2W.u32(1); os2W.u32(0)
-  os2W.i16(font.xHeight.value > 0 ? font.xHeight.value * scale : Math.round(ascent * 0.7))
-  os2W.i16(font.capHeight.value > 0 ? font.capHeight.value * scale : ascent)
-  os2W.u16(0); os2W.u16(0x20); os2W.u16(1)
-
-  // Name table (with axis and instance names)
-  const ROND_NAME_ID = 256
-  const PIXL_NAME_ID = 257
-  const INST_PIXEL_ID = 258
-  const INST_PRINTER_ID = 259
-  const nameTable = buildName(baseName + ' Variable', 'Regular', [
-    { id: ROND_NAME_ID, value: 'Roundness' },
-    { id: PIXL_NAME_ID, value: 'Pixel Size' },
-    { id: INST_PIXEL_ID, value: 'Pixel' },
-    { id: INST_PRINTER_ID, value: 'Printer' },
-  ])
-
-  const cmapTable = buildCmap(unicodeMap)
-  const postTable = buildPost()
-  const fvarTable = buildFvar(ROND_NAME_ID, PIXL_NAME_ID, [INST_PIXEL_ID, INST_PRINTER_ID])
-  const gvarTable = buildGvarProper(numGlyphs, scale)
-  const statTable = buildStat(ROND_NAME_ID, PIXL_NAME_ID)
-
-  // Assemble
-  return assembleTtf([
-    { tag: 'OS/2', data: os2W.bytes() },
-    { tag: 'cmap', data: cmapTable },
-    { tag: 'fvar', data: fvarTable },
-    { tag: 'glyf', data: glyfTable },
-    { tag: 'gvar', data: gvarTable },
-    { tag: 'STAT', data: statTable },
-    { tag: 'head', data: headW.bytes() },
-    { tag: 'hhea', data: hheaW.bytes() },
-    { tag: 'hmtx', data: hmtxW.bytes() },
-    { tag: 'loca', data: locaW.bytes() },
-    { tag: 'maxp', data: maxpW.bytes() },
-    { tag: 'name', data: nameTable },
-    { tag: 'post', data: postTable },
-  ])
+export function variableGlyph(g: OutlineGlyph, index: number, scale: number) {
+  if (index === 1) return encodePixelGlyph(scale)
+  return encodeCompositeGlyph(1, g.pixels, g.xMin, g.yMin, g.xMax, g.yMax)
 }

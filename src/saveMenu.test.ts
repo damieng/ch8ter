@@ -39,7 +39,7 @@ describe('Save As menu', () => {
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(33)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(36)
     expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
     expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
@@ -63,18 +63,20 @@ describe('Save As menu', () => {
     const rows = menu()
     const textual = rows.filter(row => row.group === 'Text')
     expect(textual.map(row => row.name)).toEqual(['BDF', 'Draw', 'YAFF', 'Source Code...'])
-    expect(rows[rows.indexOf(textual[3]) + 1].group).toBe('TrueType')
+    expect(rows[rows.indexOf(textual[3]) + 1].group).toBe('Outline')
     textual[3].select()
     expect(close).toHaveBeenCalledOnce()
     expect(openDialog).toHaveBeenCalledWith('source')
     expect(saveAs).not.toHaveBeenCalled()
   })
 
-  it('keeps the four TrueType choices distinct even when they share an extension', async () => {
-    const formats = menu().filter(row => row.group === 'TrueType')
+  it('keeps OpenType outline formats distinct even when they share an extension', async () => {
+    const formats = menu().filter(row => row.group === 'Outline')
     for (const row of formats) await row.select()
     expect(saveAs.mock.calls).toEqual([
-      ['ttf', '.ttf'], ['woff', '.woff'], ['variableTtf', '.ttf'], ['variableWoff', '.woff'],
+      ['ttf', '.ttf'], ['cff', '.otf'], ['cff2', '.otf'],
+      ['variableTtf', '.ttf'], ['variableCff2', '.otf'],
+      ['woff', '.woff'], ['variableWoff', '.woff'],
     ])
   })
 
