@@ -15,6 +15,7 @@ import { parseFon } from './fileFormats/fonParser'
 import { parseCpi } from './fileFormats/cpiParser'
 import { decompressCpx } from './fileFormats/cpxDecoder'
 import { extractTapFonts } from './fileFormats/tapParser'
+import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
 import { openCom } from './fileFormats/comOpener'
@@ -149,6 +150,24 @@ function openCpi(name: string, buf: ArrayBuffer): OpenOutcome {
   return container(name, `CPI (${result.variant})`, fonts, { properties: result.properties })
 }
 
+function openDisk(name: string, buf: ArrayBuffer): OpenOutcome {
+  const { format, fonts } = parseFontDisk(name, buf)
+  return container(name, format, fonts.map(f => ({
+    ...EMPTY_DEVICE,
+    label: f.fontName,
+    meta: { family: f.fontName, properties: {} },
+    codepage: 0,
+    width: 8,
+    height: 8,
+    startChar: f.startChar,
+    numChars: f.fontData.length / 8,
+    fontData: f.fontData,
+    populated: f.populated,
+    baseline: f.detectedCharset === 'bbc' ? 6 : 7,
+    charsetKey: f.detectedCharset,
+  })))
+}
+
 /** .tap: ZX Spectrum tape images; font-sized CODE blocks. */
 function openTap(name: string, buf: ArrayBuffer): OpenOutcome {
   const entries = extractTapFonts(new Uint8Array(buf))
@@ -261,6 +280,7 @@ interface FormatRoute {
 }
 
 const ROUTES: FormatRoute[] = [
+  { errorLabel: 'Failed to open disk image', matches: isFontDisk, open: openDisk },
   { errorLabel: 'Failed to open FON', matches: n => n.endsWith('.fon'), open: openFon },
   { errorLabel: 'Failed to decompress CPX', matches: n => n.endsWith('.cpx'), open: openCpx },
   { errorLabel: 'Failed to open CPI', matches: n => n.endsWith('.cpi'), open: openCpi },
@@ -280,6 +300,9 @@ export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome 
   const lower = name.toLowerCase()
   const route = ROUTES.find(r => r.matches(lower, buf))
   if (route) return attempt(route.errorLabel, () => route.open(name, buf))
+
+  // Headerless bitmaps need the user's dimensions before decoding in the editor.
+  if (lower.endsWith('.bin')) return { kind: 'raw', name, buffer: buf }
 
   // Nothing specific matched: hand it to the generic loader, which detects the
   // format from the bytes, or offer the raw import dialog if it recognises none
@@ -302,7 +325,10 @@ function comResultToConversionData(result: ComSingleResult, charsetKey: Charset)
     startChar: result.startChar,
     glyphCount: bpg > 0 ? Math.floor(result.fontData.length / bpg) : 0,
     baseline: result.glyphHeight - 1,
-    meta: null,
+    meta: {
+      format: result.source === 'cpm' ? 'CP/M Plus' : result.source === 'ega' ? 'EGA/VGA' : 'PC Magazine TSR',
+      properties: {},
+    },
     encodings: null,
     glyphMeta: null,
     populated: null,

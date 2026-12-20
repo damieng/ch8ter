@@ -1,0 +1,154 @@
+import { MenuItem, MenuSeparator } from './Controls'
+import { SubMenu } from './SubMenu'
+
+// The writer key identifies the format even when several share a file extension.
+const formats = {
+  bin: ['Raw Bitmap', '.bin'],
+  bmfont: ['BMFont', '.fnt + .png'],
+  bdf: ['BDF', '.bdf'],
+  draw: ['Draw', '.draw'],
+  yaff: ['YAFF', '.yaff'],
+  ttf: ['TrueType', '.ttf'],
+  woff: ['WOFF', '.woff'],
+  variableTtf: ['Variable TrueType', '.ttf'],
+  variableWoff: ['Variable WOFF', '.woff'],
+  bas: ['Amstrad CPC BASIC', '.bas'],
+  cpcdsk: ['Amstrad CPC Disk', '.dsk'],
+  com: ['Amstrad CP/M Plus', '.com'],
+  atari8: ['Atari 8-Bit', '.fnt'],
+  fnt: ['Atari ST', '.fnt'],
+  bbc: ['BBC Micro VDU 23', '.bbc'],
+  ssd: ['BBC Micro DFS Disk', '.ssd'],
+  amiga: ['Amiga Font', '.lha'],
+  '64c': ['C64', '.64c'],
+  geos: ['C64 GEOS', '.cvt'],
+  cpi: ['DOS Code Page', '.cpi'],
+  ega: ['EGA/VGA', '.com'],
+  windows: ['Windows Font', '.fnt'],
+  fon: ['Windows Library', '.fon'],
+  psf: ['Linux PSF2', '.psf'],
+  psf1: ['Linux PSF1', '.psf'],
+  pcf: ['X11 PCF', '.pcf'],
+  pdb: ['Palm OS', '.pdb'],
+  ch8: ['ZX Spectrum Bitmap', '.ch8'],
+  fzx: ['ZX Spectrum FZX', '.fzx'],
+  tap: ['ZX Spectrum Tape', '.tap'],
+  dsk: ['ZX Spectrum +3 Disk', '.dsk'],
+  mgt: ['ZX Spectrum MGT Disk', '.mgt'],
+} as const
+
+type Format = keyof typeof formats
+
+export function currentSaveFormat(fileName: string, charset: string, format?: string): Format | undefined {
+  // Multi-font COM files append the strike dimensions to the display name.
+  const extension = fileName.toLowerCase().replace(/ \(\d+×\d+\)$/, '').match(/\.\w+$/)?.[0]
+  if (format === 'BMFont' || format === 'AngelCode BMFont') return 'bmfont'
+  if (format === 'Amiga NFNT') return 'amiga'
+  switch (extension) {
+    case '.raw': return 'bin'
+    case '.psf':
+    case '.psfu': return format === 'PSF1' ? 'psf1' : 'psf'
+    case '.com':
+      if (format === 'PC Magazine TSR') return undefined
+      if (format === 'CP/M Plus') return 'com'
+      if (format === 'EGA/VGA') return 'ega'
+      return charset === 'cpm' ? 'com' : 'ega'
+    case '.dsk':
+      if (format === 'Amstrad CPC DSK') return 'cpcdsk'
+      if (format === 'ZX Spectrum +3 DSK') return 'dsk'
+      return charset === 'cpc' ? 'cpcdsk' : 'dsk'
+    case '.fnt':
+      if (format?.startsWith('Windows FNT')) return 'windows'
+      if (format === 'Atari 8-Bit') return 'atari8'
+      if (format === 'Atari ST GDOS') return 'fnt'
+      // Older workspaces only recorded the codepage for these formats.
+      if (charset === 'atari') return 'atari8'
+      if (charset === 'atarist') return 'fnt'
+      return undefined
+    default:
+      return (Object.keys(formats) as Format[]).find(key => formats[key][1] === extension)
+  }
+}
+
+export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
+  is8x8: boolean
+  current?: Format
+  saveAs: (format: Format, extension: string) => void
+  openDialog: (dialog: 'source' | 'png') => void
+  close: () => void
+}) {
+  function item(key: Format) {
+    const [name, extension] = formats[key]
+    function select() {
+      close()
+      saveAs(key, extension)
+    }
+    return <MenuItem key={key} shortcut={extension} onSelect={select}>{name}</MenuItem>
+  }
+
+  return (
+    <>
+      {current && (current !== 'ch8' || is8x8) && <>
+        {item(current)}
+        <MenuSeparator />
+      </>}
+      <SubMenu label="Image">
+        {item('bin')}
+        <MenuItem shortcut=".png" onSelect={() => { close(); openDialog('png') }}>PNG...</MenuItem>
+        {item('bmfont')}
+      </SubMenu>
+      <SubMenu label="Text">
+        {item('bdf')}
+        {item('draw')}
+        {item('yaff')}
+        <MenuSeparator />
+        <MenuItem onSelect={() => { close(); openDialog('source') }}>Source Code...</MenuItem>
+      </SubMenu>
+      <SubMenu label="TrueType">
+        {item('ttf')}
+        {item('woff')}
+        {item('variableTtf')}
+        {item('variableWoff')}
+      </SubMenu>
+      <MenuSeparator />
+      <SubMenu label="Amstrad">
+        {item('bas')}
+        {item('cpcdsk')}
+        {item('com')}
+      </SubMenu>
+      <SubMenu label="Atari">
+        {item('atari8')}
+        {item('fnt')}
+      </SubMenu>
+      <SubMenu label="BBC Micro">
+        {item('bbc')}
+        {item('ssd')}
+      </SubMenu>
+      <SubMenu label="Commodore & Amiga">
+        {item('amiga')}
+        {item('64c')}
+        {item('geos')}
+      </SubMenu>
+      <SubMenu label="DOS & Windows">
+        {item('cpi')}
+        {item('ega')}
+        {item('windows')}
+        {item('fon')}
+      </SubMenu>
+      <SubMenu label="Linux & X11">
+        {item('psf')}
+        {item('psf1')}
+        {item('pcf')}
+      </SubMenu>
+      {item('pdb')}
+      <SubMenu label="ZX Spectrum">
+        {item('dsk')}
+        {is8x8 && item('ch8')}
+        {item('fzx')}
+        {item('mgt')}
+        {item('tap')}
+        {item('com')}
+      </SubMenu>
+    </>
+  )
+}

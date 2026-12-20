@@ -1,6 +1,7 @@
 // Parse PSF (PC Screen Font) files — both PSF1 and PSF2 formats.
 
 export interface PsfParseResult {
+  version: 1 | 2
   glyphWidth: number
   glyphHeight: number
   glyphCount: number
@@ -55,7 +56,7 @@ function parsePsf1(bytes: Uint8Array): PsfParseResult {
     unicodeMap = parsePsf1UnicodeTable(bytes, bitmapStart + bitmapSize, glyphCount)
   }
 
-  return { glyphWidth: width, glyphHeight: height, glyphCount, fontData, unicodeMap }
+  return { version: 1, glyphWidth: width, glyphHeight: height, glyphCount, fontData, unicodeMap }
 }
 
 function parsePsf1UnicodeTable(bytes: Uint8Array, offset: number, glyphCount: number): Map<number, number> {
@@ -119,7 +120,7 @@ function parsePsf2(view: DataView, bytes: Uint8Array): PsfParseResult {
     unicodeMap = parsePsf2UnicodeTable(bytes, bitmapStart + bitmapSize, glyphCount)
   }
 
-  return { glyphWidth: width, glyphHeight: height, glyphCount, fontData, unicodeMap }
+  return { version: 2, glyphWidth: width, glyphHeight: height, glyphCount, fontData, unicodeMap }
 }
 
 function parsePsf2UnicodeTable(bytes: Uint8Array, offset: number, glyphCount: number): Map<number, number> {

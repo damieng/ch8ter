@@ -23,6 +23,8 @@ import { parseAmigaFont, isAmigaHunk } from './fileFormats/amigaFontParser'
 import { parseBbc, isBbcFont } from './fileFormats/bbcParser'
 import { parseSbit, isSbitFont } from './fileFormats/sbitParser'
 import { pickTapFont } from './fileFormats/tapParser'
+import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
+import { parseCpcBasic } from './fileFormats/cpcBasicParser'
 import { parseGeosCvt } from './fileFormats/geosParser'
 import { bdfCharsetMap } from './charsets'
 import { bpr } from './bitUtils'
@@ -52,6 +54,7 @@ export interface LoadOptions {
   width?: number
   height?: number
   startChar?: number
+  diskFont?: number
 }
 
 export function baseName(filename: string): string {
@@ -144,8 +147,18 @@ export function loadFontFile(
 ): FontConversionData {
   const lower = filename.toLowerCase()
   const name = baseName(filename)
+  if (options?.diskFont !== undefined && !isFontDisk(lower)) {
+    throw new Error('--disk-font requires an SSD, DSK or MGT image')
+  }
   const w = options?.width ?? 8
   const h = options?.height ?? 8
+
+  if (lower.endsWith('.bin')) {
+    return makeResult({
+      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
+      startChar: options?.startChar ?? 0, fontName: name,
+    })
+  }
 
   if (lower.endsWith('.draw')) {
     const result = parseDraw(new TextDecoder().decode(buf))
@@ -177,6 +190,7 @@ export function loadFontFile(
     const layout = layoutPsfGlyphs(result)
     return makeResult({
       fontData: layout.fontData, glyphWidth: result.glyphWidth, glyphHeight: result.glyphHeight,
+      meta: { format: `PSF${result.version}`, properties: {} },
       startChar: layout.startChar, populated: layout.populated, fontName: name,
     })
   }
@@ -190,8 +204,11 @@ export function loadFontFile(
 
   if (lower.endsWith('.fnt')) {
     const result = openFnt(buf)
+    const meta = result.source === 'atari8bit' ? { format: 'Atari 8-Bit', properties: {} }
+      : result.source === 'gdos' ? { ...result.meta, format: 'Atari ST GDOS' }
+      : result.meta
     return makeResult({
-      ...result, meta: result.meta ?? null,
+      ...result, meta,
       fontName: (result.meta as { family?: string } | null)?.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
       detectedCharset: result.source === 'atari8bit' ? 'atari'
@@ -246,6 +263,24 @@ export function loadFontFile(
       meta: strike.meta, glyphMeta: strike.glyphMeta, populated: strike.populated,
       fontName: result.fontName || name,
       spacingMode: strike.spacingMode, useCalcMissing: true,
+    })
+  }
+
+  if (isFontDisk(lower)) {
+    const { fonts } = parseFontDisk(filename, buf)
+    const best = options?.diskFont === undefined
+      ? fonts.reduce((a, b) => a.fontData.length >= b.fontData.length ? a : b)
+      : fonts[options.diskFont - 1]
+    if (!best) throw new Error(`Disk font index out of range (1-${fonts.length})`)
+    return makeResult({
+      ...best, glyphWidth: 8, glyphHeight: 8, baseline: best.detectedCharset === 'bbc' ? 6 : 7,
+    })
+  }
+
+  if (lower.endsWith('.bas')) {
+    return makeResult({
+      ...parseCpcBasic(new Uint8Array(buf)), glyphWidth: 8, glyphHeight: 8,
+      fontName: name, detectedCharset: 'cpc',
     })
   }
 
@@ -326,7 +361,7 @@ export function loadFontFile(
   // Raw .ch8 format
   if (lower.endsWith('.ch8')) {
     return makeResult({
-      fontData: parseCh8(buf, h), glyphWidth: w, glyphHeight: h,
+      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 32, fontName: name,
       detectedCharset: 'zx',
     })

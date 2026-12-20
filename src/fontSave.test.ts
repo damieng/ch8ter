@@ -3,6 +3,7 @@ import { saveFontFile, TEXT_FORMATS, type FontWriteData } from './fontSave'
 import { loadFontFile } from './fontLoad'
 import { describeOpenedFile } from './openFile'
 import { createFont } from './fontModel'
+import { bpr } from './bitUtils'
 import { setPixel } from './fontOps'
 import { fontToConversionData } from './fontOps'
 
@@ -60,11 +61,12 @@ describe('saveFontFile: dispatch', () => {
     }
   })
 
-  it('covers every format the UI offers', () => {
+  it('covers the formats shared by Save As and the CLI', () => {
     // If a writer is added without a case here, this list makes it obvious
     const supported = [
       'ch8', 'bdf', 'psf', 'yaff', 'draw', 'fzx', 'fnt', 'windows', 'pcf', 'pdb',
       'amiga', 'atari8', 'ega', 'bbc', 'com', 'cpi', 'fon', 'geos', '64c', 'tap', 'psf1',
+      'ssd', 'dsk', 'mgt', 'cpcdsk', 'bas',
     ]
     for (const ext of supported) {
       expect(() => saveFontFile(ext, sampleFont() as never), ext).not.toThrow()
@@ -153,6 +155,19 @@ describe('saveFontFile: round-trips through the loader', () => {
 })
 
 describe('saveFontFile: format-specific output', () => {
+  it.each([[6, 8], [8, 7], [9, 8], [8, 16], [12, 16]])('round-trips %ix%i BIN and rejects CH8', (width, height) => {
+    const bytes = Uint8Array.from({ length: 3 * bpr(width) * height }, (_, i) => i + 1)
+    const data = fontToConversionData(createFont(bytes, 'font.bin', 0, width, height))
+    expect(() => saveFontFile('ch8', data)).toThrow(/8x8/)
+    const buf = toBuffer(saveFontFile('bin', data))
+    expect(new Uint8Array(buf)).toEqual(bytes)
+    expect(describeOpenedFile('font.bin', buf).kind).toBe('raw')
+    const loaded = loadFontFile('font.bin', buf, { width, height })
+    expect(loaded.glyphCount).toBe(3)
+    expect(loaded.startChar).toBe(0)
+    expect(loaded.fontData).toEqual(bytes)
+  })
+
   it('writes ch8 as a plain copy of the glyph data', () => {
     const data = sampleFont()
     const out = saveFontFile('ch8', data as never) as Uint8Array
