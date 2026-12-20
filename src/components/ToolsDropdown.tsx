@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { createPortal } from 'preact/compat'
+import { createPortal, lazy, Suspense } from 'preact/compat'
 import { Wrench } from 'lucide-preact'
 import { TransformButtons } from './TransformButtons'
 import { MenuItem, MenuSeparator } from './Controls'
@@ -13,11 +13,15 @@ import { AdvanceDialog } from '../dialogs/AdvanceDialog'
 import { UndoHistoryDialog } from '../dialogs/UndoHistoryDialog'
 import { Dropdown } from './Dropdown'
 
+// Load the 8×8 artwork only on first use.
+const FillSpecialDialog = lazy(() => import('../dialogs/FillSpecialDialog'))
+
 export function ToolsDropdown({ font }: { font: FontInstance }) {
   const [obliqueOpen, setObliqueOpen] = useState(false)
   const [monospaceOpen, setMonospaceOpen] = useState(false)
   const [diffOpen, setDiffOpen] = useState(false)
   const [advanceOpen, setAdvanceOpen] = useState(false)
+  const [fillOpen, setFillOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
 
   function menuItem(label: string, fn: () => void, close: () => void) {
@@ -27,6 +31,12 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
   return (
     <Dropdown icon={<Wrench />} label="Tools"
       extra={<>
+        {fillOpen && createPortal(
+          <Suspense fallback={null}>
+            <FillSpecialDialog key={font.id + ':' + font.charset.value} font={font} onClose={() => setFillOpen(false)} />
+          </Suspense>,
+          document.body,
+        )}
         {obliqueOpen && createPortal(
           <ObliqueDialog font={font} onClose={() => setObliqueOpen(false)} />,
           document.body,
@@ -57,6 +67,7 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           <MenuSeparator />
           {menuItem('Clear', () => execClearSelection(font), close)}
           {menuItem('Delete', () => execDeleteSelection(font), close)}
+          {menuItem('Fill Special...', () => setFillOpen(true), close)}
           <MenuSeparator />
           {menuItem('Copy Upper to Lower', () => execCopyRange(font, 65, 90, 97, 'Copy Upper→Lower'), close)}
           {menuItem('Copy Lower to Upper', () => execCopyRange(font, 97, 122, 65, 'Copy Lower→Upper'), close)}

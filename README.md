@@ -71,6 +71,9 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 ### Glyph editing
 
+- **Tools → Fill Special...** starts with the font’s current charset and selects empty slots. Choose a system to preview its special characters at their native slot numbers. Use **All**, **Missing**, **Invert**, or **None** in the **Select** row, or toggle individual glyphs. An asterisk marks existing artwork. The preview flags selected slots that overlap letters or digits. Original 8×8 glyphs are centered in larger cells and reduced only in dimensions smaller than eight pixels. Undo restores the whole fill in one step.
+- The built-in tables cover ZX Spectrum, SAM Coupé, BBC Micro, Atari 8-bit, both C64 banks, CoCo 3, MSX International, Amstrad CPC and Amstrad CP/M Plus. The [Atari](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/atari/8-bit/atari-classic.yaff) and [SAM](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/sinclair/sam_coupe.draw) patterns are based on the Hoard of Bitfonts references.
+
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
 - Adjustable zoom on both the pixel editor and the character grid

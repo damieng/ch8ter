@@ -26,7 +26,7 @@ function clipGlyphBytes(srcBytes: Uint8Array, srcW: number, srcH: number, dstW: 
 
 type RotationLive = { data: Uint8Array; w: number; h: number }
 
-function snapshotRotationLive(font: FontInstance, indices: Iterable<number>): Map<number, RotationLive> {
+export function snapshotRotationLive(font: FontInstance, indices: Iterable<number>): Map<number, RotationLive> {
   const snap = new Map<number, RotationLive>()
   for (const i of indices) {
     const e = font.glyphRotationLive.get(i)
@@ -35,7 +35,7 @@ function snapshotRotationLive(font: FontInstance, indices: Iterable<number>): Ma
   return snap
 }
 
-function restoreRotationLive(font: FontInstance, indices: Iterable<number>, snap: Map<number, RotationLive>) {
+export function restoreRotationLive(font: FontInstance, indices: Iterable<number>, snap: Map<number, RotationLive>) {
   for (const i of indices) {
     const e = snap.get(i)
     if (e) font.glyphRotationLive.set(i, { data: e.data.slice(), w: e.w, h: e.h })

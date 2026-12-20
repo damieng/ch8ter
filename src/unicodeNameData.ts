@@ -1,6 +1,6 @@
 // Unicode character names for every code point reachable through the built-in
-// codepages (see charsets.ts). Generated from Python unicodedata 15.1; code
-// points newer than that (a few Amstrad CPC symbols) are left unnamed.
+// codepages (see charsets.ts). Generated from Python unicodedata 15.1,
+// supplemented with the CPC graphics from Unicode 16.
 // One "HEX name" entry per line. Control characters live in unicodeNames.ts.
 export const UNICODE_NAME_DATA = `
 20 space
@@ -871,6 +871,9 @@ FB02 latin small ligature fl
 11C57 bhaiksuki digit seven
 11C63 bhaiksuki number ten
 11C64 bhaiksuki number twenty
+1CC57 up-pointing rocket ship
+1CC63 down-pointing atomic bomb
+1CC64 mushroom cloud
 1FA6C xiangqi black cannon
 1FA6D xiangqi black soldier
 1FA95 banjo
@@ -920,6 +923,8 @@ FB02 latin small ligature fl
 1FB88 right three eighths block
 1FB8A right three quarters block
 1FB8C left half medium shade
+1FB8D right half medium shade
+1FB8E upper half medium shade
 1FB8F lower half medium shade
 1FB95 checker board fill
 1FB96 inverse checker board fill
@@ -927,6 +932,21 @@ FB02 latin small ligature fl
 1FB99 upper right to lower left fill
 1FB9A upper and lower triangular half block
 1FB9B left and right triangular half block
+1FB9C upper left triangular medium shade
+1FB9D upper right triangular medium shade
+1FB9E lower right triangular medium shade
+1FB9F lower left triangular medium shade
+1FBA0 box drawings light diagonal upper centre to middle left
+1FBA1 box drawings light diagonal upper centre to middle right
+1FBA2 box drawings light diagonal middle left to lower centre
+1FBA3 box drawings light diagonal middle right to lower centre
+1FBA4 box drawings light diagonal upper centre to middle left to lower centre
+1FBA5 box drawings light diagonal upper centre to middle right to lower centre
+1FBA6 box drawings light diagonal middle left to lower centre to middle right
+1FBA7 box drawings light diagonal middle left to upper centre to middle right
+1FBA8 box drawings light diagonal upper centre to middle left and middle right to lower centre
+1FBA9 box drawings light diagonal upper centre to middle right and middle left to lower centre
+1FBAE box drawings light diagonal diamond
 1FBAF box drawings light horizontal with vertical stroke
 1FBC5 stick figure
 1FBC6 stick figure with arms raised

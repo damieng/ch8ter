@@ -136,25 +136,10 @@ const CHARSETS_RAW = {
     0xB4: '\u03B5', 0xB5: '\u03B8', 0xB6: '\u03BB', 0xB7: '\u03BC',
     0xB8: '\u03C0', 0xB9: '\u03C3', 0xBA: '\u03C6', 0xBB: '\u03C8',
     0xBC: '\u03C7', 0xBD: '\u03C9', 0xBE: '\u03A3', 0xBF: '\u03A9',
-    0xC0: '\uD83E\uDEA0', 0xC1: '\uD83E\uDEA1', 0xC2: '\uD83E\uDEA3',
-    0xC3: '\uD83E\uDEA2', 0xC4: '\uD83E\uDEA7', 0xC5: '\uD83E\uDEA5',
-    0xC6: '\uD83E\uDEA6', 0xC7: '\uD83E\uDEA4', 0xC8: '\uD83E\uDEA8',
-    0xC9: '\uD83E\uDEA9', 0xCA: '\uD83E\uDEAE', 0xCB: '\u2573',
-    0xCC: '\u2571', 0xCD: '\u2572', 0xCE: '\uD83E\uDE95', 0xCF: '\u2592',
-    0xD0: '\u2594', 0xD1: '\u2595', 0xD2: '\u2581', 0xD3: '\u258F',
-    0xD4: '\u25E4', 0xD5: '\u25E5', 0xD6: '\u25E2', 0xD7: '\u25E3',
-    0xD8: '\uD83E\uDE8E', 0xD9: '\uD83E\uDE8D', 0xDA: '\uD83E\uDE8F',
-    0xDB: '\uD83E\uDE8C', 0xDC: '\uD83E\uDE9C', 0xDD: '\uD83E\uDE9D',
-    0xDE: '\uD83E\uDE9E', 0xDF: '\uD83E\uDE9F',
-    0xE0: '\u263A', 0xE1: '\u2639', 0xE2: '\u2663', 0xE3: '\u2666',
-    0xE4: '\u2665', 0xE5: '\u2660', 0xE6: '\u25CB', 0xE7: '\u25CF',
-    0xE8: '\u25A1', 0xE9: '\u25A0', 0xEA: '\u2642', 0xEB: '\u2640',
-    0xEC: '\u2669', 0xED: '\u266A', 0xEE: '\u263C', 0xEF: '\uD807\uDC57',
-    0xF0: '\u2B61', 0xF1: '\u2B63', 0xF2: '\u2B60', 0xF3: '\u2B62',
-    0xF4: '\u25B2', 0xF5: '\u25BC', 0xF6: '\u25B6', 0xF7: '\u25C0',
-    0xF8: '\uD83E\uDFC6', 0xF9: '\uD83E\uDFC5', 0xFA: '\uD83E\uDFC7',
-    0xFB: '\uD83E\uDFC8', 0xFC: '\uD807\uDC63', 0xFD: '\uD807\uDC64',
-    0xFE: '\u2B65', 0xFF: '\u2B64',
+    ...codeRow(0xC0, '🮠🮡🮣🮢🮧🮥🮦🮤🮨🮩🮮╳╱╲🮕▒'),
+    ...codeRow(0xD0, '▔▕▁▏◤◥◢◣🮎🮍🮏🮌🮜🮝🮞🮟'),
+    ...codeRow(0xE0, '☺☹♣♦♥♠○●□■♂♀♩♪☼𜱗'),
+    ...codeRow(0xF0, '⭡⭣⭠⭢▲▼▶◀🯆🯅🯇🯈𜱣𜱤⭥⭤'),
   }},
   cp437: { label: 'DOS (CP437 US)', range: [0, 255] as [number, number], overrides: {
     0x00: '\u0000', 0x01: '\u263A', 0x02: '\u263B', 0x03: '\u2665',
@@ -426,7 +411,7 @@ const CHARSETS_RAW = {
     0x60: '\u2666', 0x7B: '\u2660', 0x7D: '\u25D8', 0x7E: '\u25C0', 0x7F: '\u25B6',
   }},
   bbc: { label: 'BBC Micro', range: [32, 127] as [number, number], colorSystem: 'Acorn BBC Micro', overrides: {
-    0x60: '\u00A3', 0x7F: '\u00A9',
+    0x60: '\u00A3', 0x7F: '\u2588',
   }},
   // Screen codes. Both banks share punctuation and block graphics.
   // Codes 128-255 are reverse video copies.
@@ -467,7 +452,7 @@ const CHARSETS_RAW = {
     0xED: '⌀', 0xEE: '∈', 0xFF: '█',
   }},
   sam: { label: 'SAM Coupe', range: [32, 127] as [number, number], colorSystem: 'SAM Coup\u00e9', overrides: {
-    0x60: '\u00A3', 0x7F: '\u00A9',
+    0x5E: '\u2191', 0x60: '\u00A3', 0x7F: '\u00A9',
   }},
   zx: { label: 'ZX Spectrum', range: [32, 127] as [number, number], colorSystem: 'Sinclair ZX Spectrum', overrides: {
     0x5E: '\u2191', 0x60: '\u00A3', 0x7F: '\u00A9',

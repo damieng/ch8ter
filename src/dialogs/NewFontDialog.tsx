@@ -12,7 +12,7 @@ const CODEPAGES: { value: Charset; label: string; startChar: number; glyphCount:
   { value: 'cpc', label: 'Amstrad CPC', startChar: 0, glyphCount: 256 },
   { value: 'cpm', label: 'Amstrad CP/M Plus', startChar: 0, glyphCount: 256 },
   { value: 'ascii', label: 'ASCII', startChar: 32, glyphCount: 95 },
-  { value: 'atari', label: 'Atari 8-bit', startChar: 32, glyphCount: 96 },
+  { value: 'atari', label: 'Atari 8-bit', startChar: 0, glyphCount: 128 },
   { value: 'bbc', label: 'BBC Micro', startChar: 32, glyphCount: 96 },
   { value: 'c64', label: 'Commodore 64 Mixed Case', startChar: 0, glyphCount: 128 },
   { value: 'c64upper', label: 'Commodore 64 Uppercase / Graphics', startChar: 0, glyphCount: 128 },
