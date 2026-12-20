@@ -66,7 +66,7 @@ describe('saveFontFile: dispatch', () => {
     const supported = [
       'ch8', 'bdf', 'psf', 'yaff', 'draw', 'fzx', 'fnt', 'windows', 'pcf', 'pdb', 'prc',
       'amiga', 'atari8', 'ega', 'bbc', 'com', 'cpi', 'fon', 'geos', '64c', 'tap', 'psf1',
-      'ssd', 'dsk', 'mgt', 'cpcdsk', 'bas',
+      'ssd', 'dsk', 'mgt', 'cpcdsk', 'bas', 'ufo',
     ]
     for (const ext of supported) {
       expect(() => saveFontFile(ext, sampleFont() as never), ext).not.toThrow()

@@ -39,7 +39,7 @@ describe('Save As menu', () => {
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(39)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(40)
     expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
     expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
@@ -72,11 +72,11 @@ describe('Save As menu', () => {
     expect(saveAs).not.toHaveBeenCalled()
   })
 
-  it('keeps OpenType outline formats distinct even when they share an extension', async () => {
+  it('keeps outline formats distinct even when they share an extension', async () => {
     const formats = menu().filter(row => row.group === 'Outline')
     for (const row of formats) await row.select()
     expect(saveAs.mock.calls).toEqual([
-      ['ttf', '.ttf'], ['cff', '.otf'], ['cff2', '.otf'],
+      ['ttf', '.ttf'], ['cff', '.otf'], ['cff2', '.otf'], ['ufo', '.ufoz'],
       ['variableTtf', '.ttf'], ['variableCff2', '.otf'],
       ['woff', '.woff'], ['variableWoff', '.woff'],
     ])

@@ -7,6 +7,7 @@
       "Find all downloads under Save As, grouped by platform or by Image, Text and Outline, with the current format first when available",
       "Share named presets between PNG import and export, and pick the ink colour directly from a multicolour image",
       "Export TrueType, PostScript and WOFF outlines, including variable fonts with adjustable roundness and pixel size",
+      "Use Save As → Outline → UFO or the command line to export editable UFO 3 outlines in a .ufoz package",
       "Open and save BBC Micro DFS (.ssd), ZX Spectrum +3 (.dsk) and DISCiPLE or +D (.mgt) font disks",
       "Read and write Amstrad CPC fonts as BASIC SYMBOL definitions (.bas) or on CPC disk images (.dsk)",
       "Edit both Commodore 64 character banks in a single ROM, or open and save mixed-case and uppercase/graphics fonts separately",
