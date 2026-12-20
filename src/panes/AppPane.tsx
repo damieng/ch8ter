@@ -24,8 +24,10 @@ import {
 import { detectArchive, openArchive } from "../containers/archive"
 import { registerFileOpener } from "../fileOpener"
 import { parseWorkspaceFile } from "../persistence"
-import { type FontConversionData } from "../fontLoad"
-import { describeOpenedFile, type OpenOutcome } from "../openFile"
+import { loadFontFile, type FontConversionData } from "../fontLoad"
+import { describeOpenedFile, type FontDescriptor, type OpenOutcome } from "../openFile"
+import { DialogHeader, DialogActions } from "../components/DialogHeader"
+import { DialogOverlay } from "../components/DialogOverlay"
 import { parseOpenHash, summarizeLinkOffer, type OpenHashRequest, type LinkOfferSummary } from "../openHash"
 import { OpenLinkDialog } from "../dialogs/OpenLinkDialog"
 import { parseBmFont, buildFontFromPage, isBmFontText } from "../fileFormats/bmFontParser"
@@ -86,6 +88,8 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.fnt',          name: 'Atari ST GDOS' },
   { exts: '.bbc .ssd',     name: 'BBC Micro' },
   { exts: '.64c',          name: 'Commodore 64' },
+  { exts: '.bin .rom',     name: 'C64 Character ROM' },
+  { exts: '.fnt .msx',     name: 'MSX International' },
   { exts: '',              name: 'Commodore Amiga' },
   { exts: '.psf',          name: 'Linux console' },
   { exts: '.pdb',          name: 'PalmOS' },
@@ -163,6 +167,7 @@ export function AppPane() {
   }, [])
   const [pngFile, setPngFile] = useState<File | null>(null)
   const [rawFile, setRawFile] = useState<File | null>(null)
+  const [pendingFnt, setPendingFnt] = useState<FontDescriptor[]>([])
   const [error, setError] = useState<{ title: string; message: string } | null>(null)
   const [linkOffer, setLinkOffer] = useState<{
     fileName: string
@@ -228,6 +233,13 @@ export function AppPane() {
     }
   }
 
+  function chooseFnt(format?: 'dos' | 'msx') {
+    const { name, result } = pendingFnt[0]
+    setPendingFnt(queue => queue.slice(1))
+    if (format === 'dos') applyLoadResult(name, result)
+    if (format === 'msx') applyLoadResult(name, loadFontFile(name, Uint8Array.from(result.fontData).buffer, { inputFormat: 'msx' }))
+  }
+
   function applyOutcome(outcome: OpenOutcome) {
     switch (outcome.kind) {
       case 'error':
@@ -246,6 +258,10 @@ export function AppPane() {
         for (const d of outcome.descriptors) applyLoadResult(d.name, d.result)
         return
       case 'font':
+        if (outcome.descriptor.result.source === 'dos' && outcome.descriptor.result.glyphHeight === 8) {
+          setPendingFnt(queue => [...queue, outcome.descriptor])
+          return
+        }
         applyLoadResult(outcome.descriptor.name, outcome.descriptor.result)
         return
     }
@@ -393,7 +409,7 @@ export function AppPane() {
         return
       }
 
-      if (lower.endsWith(".bin") || lower.endsWith(".raw")) {
+      if (lower.endsWith(".raw")) {
         setRawFile(new File([buf], name))
         return
       }
@@ -492,8 +508,8 @@ export function AppPane() {
       source = 'Font data carried in the link'
     } else {
       fileName = urlFileName(request.url)
-      // PNG sheets and raw binaries open an import dialog, which is its own confirmation.
-      if (/\.(png|bin|raw)$/i.test(fileName)) return openFontUrl(request.url)
+      // A .bin may be a C64 ROM, so let the file dispatcher check it first.
+      if (/\.(png|raw)$/i.test(fileName)) return openFontUrl(request.url)
       source = request.url
       try {
         const response = await fetch(request.url)
@@ -532,7 +548,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.rom,.msx,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {
@@ -630,6 +646,22 @@ export function AppPane() {
         )}
         {pngFile && createPortal(
           <PngImportDialog file={pngFile} onClose={() => setPngFile(null)} />,
+          document.body,
+        )}
+        {pendingFnt.length > 0 && createPortal(
+          <DialogOverlay onClose={() => chooseFnt()} label="Choose Font Format">
+            <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col w-[440px]">
+              <DialogHeader title="Choose Font Format" />
+              <p class="p-5 text-sm break-words">
+                {pendingFnt[0].name} contains 256 8×8 glyphs without a header. Which character set should they use?
+              </p>
+              <DialogActions>
+                <Button onClick={() => chooseFnt()}>Cancel</Button>
+                <Button onClick={() => chooseFnt('msx')}>MSX International</Button>
+                <Button intent="primary" onClick={() => chooseFnt('dos')}>DOS (CP437)</Button>
+              </DialogActions>
+            </div>
+          </DialogOverlay>,
           document.body,
         )}
         {rawFile && createPortal(

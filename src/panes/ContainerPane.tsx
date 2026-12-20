@@ -9,6 +9,7 @@ import {
 } from '../store'
 import { ContainerPropertiesDialog } from '../dialogs/ContainerPropertiesDialog'
 import { bpr } from '../bitUtils'
+import { C64_ROM } from '../fileFormats/screenFontParser'
 import { drawGlyphToCtx } from '../drawGlyph'
 
 function FontPreview({ cf }: { cf: ContainerFont }) {
@@ -64,7 +65,9 @@ export function openContainerFont(container: FontContainer, cf: ContainerFont) {
   const w = fontWeight(cf).toLowerCase()
   if (w && w !== 'medium') parts.push(w)
   const isPalm = cf.meta?.format === 'Fonts4OS5'
-  const fileName = isPalm
+  const fileName = container.format === C64_ROM
+    ? container.fileName.replace(/\.(bin|rom)$/i, '') + (cf.charsetKey === 'c64' ? '.both.64c' : '.upper.64c')
+    : isPalm
     ? container.fileName.replace(/\.prc$/i, '') + ' - ' + cf.label + '.prc'
     : container.fileName + ` (${parts.join('-')})`
   const meta = cf.meta ? { ...cf.meta } : { properties: {} as Record<string, string> }

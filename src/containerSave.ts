@@ -8,8 +8,10 @@ import { writeFonLibrary } from './fileFormats/fonWriter'
 import { writePalmCollection } from './fileFormats/fonts4os5Writer'
 import { writeGeosCollection } from './fileFormats/geosWriter'
 import { writeTap } from './fileFormats/tapWriter'
+import { C64_ROM } from './fileFormats/screenFontParser'
+import { writeC64Rom } from './fileFormats/screenFontWriter'
 
-export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt'
+export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt' | 'c64rom'
 
 // numChars can be the populated count, with gaps between characters.
 function glyphCount(f: ContainerFont) {
@@ -40,7 +42,7 @@ function fitsCpi(fonts: ContainerFont[]) {
 }
 
 /** Check the entire collection before offering formats with limited sizes or character ranges. */
-export function containerFormats({ fonts }: FontContainer): ContainerFormat[] {
+export function containerFormats({ fonts, format }: FontContainer): ContainerFormat[] {
   if (!fonts.length || !fonts.every(f => f.startChar >= 0 && f.startChar + glyphCount(f) <= 256)) return []
   const keys: ContainerFormat[] = ['fon']
   if (fitsCpi(fonts)) keys.push('cpi')
@@ -50,6 +52,8 @@ export function containerFormats({ fonts }: FontContainer): ContainerFormat[] {
   if (fonts.length <= 15 && new Set(sizes).size === fonts.length &&
       sizes.every(n => n >= 1 && n <= 47) && fonts.every(f => inRange(f, 32, 127))) keys.push('geos')
   if (fonts.every(f => f.width === 8 && f.height === 8)) {
+    if (format === C64_ROM && fonts.length === 2 && fonts.every(f => f.fontData.length === 2048))
+      keys.push('c64rom')
     if (fonts.length <= 64) keys.push('cpcdsk')
     if (fonts.length <= 31 && fonts.every(f => inRange(f, 32, 255))) keys.push('ssd')
     if (fonts.length <= 64) keys.push('dsk')
@@ -68,12 +72,26 @@ function toWriter(f: ContainerFont): FontWriteData {
   }
 }
 
-export function saveContainerFile(key: ContainerFormat, container: FontContainer): Uint8Array {
+export function saveContainerFile(key: ContainerFormat, container: FontContainer, openBanks: FontWriteData[] = []): Uint8Array {
   if (!containerFormats(container).includes(key)) throw new Error('This format cannot store all the fonts in this container.')
   const entries = container.fonts
   const fonts = entries.map(toWriter)
   const name = baseName(container.fileName)
   switch (key) {
+    case 'c64rom': {
+      let rom: Uint8Array = new Uint8Array(4096)
+      rom.set(entries[0].fontData)
+      rom.set(entries[1].fontData, 2048)
+      const edited = new Set<number>()
+      for (const bank of openBanks) {
+        const index = Number(bank.meta?.properties.C64_BANK)
+        if (index !== 0 && index !== 1) throw new Error('Missing C64 bank number.')
+        if (edited.has(index)) throw new Error('Close duplicate copies of the same C64 bank before saving the ROM.')
+        edited.add(index)
+        rom = writeC64Rom({ ...bank, c64Rom: rom })
+      }
+      return rom
+    }
     case 'fon': return writeFonLibrary(fonts)
     case 'cpi': return writeCpiCollection(fonts.map((font, i) => ({
       ...font, codepage: entries[i].codepage, deviceName: entries[i].deviceName,

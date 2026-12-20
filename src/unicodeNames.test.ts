@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CHARSETS, cpToUnicode, type Charset } from './charsets'
+import { CHARSETS, type Charset } from './charsets'
 import { unicodeName, charName } from './unicodeNames'
 
 describe('unicodeName', () => {
@@ -26,15 +26,12 @@ describe('charName', () => {
     expect(charName(0xC9, 'cp437')).toBe('box drawings double down and right')
   })
 
-  it('names every glyph every codepage can produce, bar a few newer symbols', () => {
-    // Added after Unicode 15.1 (the data's version), used by the CPC and MSX codepages
-    const newer = new Set([0x1FA6E, 0x1FA6F, 0x1FA8C, 0x1FA8D, 0x1FA8E, 0x1FA8F])
+  it('names every glyph every codepage can produce', () => {
     const unnamed: string[] = []
     for (const key of Object.keys(CHARSETS) as Charset[]) {
       for (let cp = 0; cp <= 255; cp++) {
         if (charName(cp, key)) continue
-        const u = cpToUnicode(cp, key).codePointAt(0)!
-        if (!newer.has(u)) unnamed.push(`${key}:0x${cp.toString(16)}`)
+        unnamed.push(`${key}:0x${cp.toString(16)}`)
       }
     }
     expect(unnamed).toEqual([])

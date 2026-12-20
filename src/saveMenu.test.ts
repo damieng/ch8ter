@@ -39,11 +39,13 @@ describe('Save As menu', () => {
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(36)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(39)
     expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
     expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
-    for (const key of ['atari8', 'fnt', 'windows']) expect(saveAs).toHaveBeenCalledWith(key, '.fnt')
+    for (const key of ['atari8', 'fnt', 'windows', 'msx']) expect(saveAs).toHaveBeenCalledWith(key, '.fnt')
+    for (const key of ['bin', 'c64rom']) expect(saveAs).toHaveBeenCalledWith(key, '.bin')
+    for (const key of ['c64mixed', 'c64upper']) expect(saveAs).toHaveBeenCalledWith(key, '.64c')
     for (const key of ['psf', 'psf1']) expect(saveAs).toHaveBeenCalledWith(key, '.psf')
     expect(close).toHaveBeenCalledTimes(rows.length)
   })
@@ -114,7 +116,16 @@ describe('Save As menu', () => {
     expect(menu(false, 'bin')[0]).toMatchObject({ name: 'Raw Bitmap', group: '' })
   })
 
+  it('only offers C64 and MSX bitmaps for 8x8 fonts', () => {
+    for (const key of ['c64rom', 'c64upper', 'c64mixed', 'msx'] as const)
+      expect(menu(false, key).some(row => /^(C64 (Mixed|Uppercase|Character)|MSX )/.test(row.name))).toBe(false)
+  })
+
   it.each([
+    ['font.fnt', 'msx', undefined, 'msx'],
+    ['font.bin', 'c64', 'C64 Character ROM', 'c64rom'],
+    ['font.64c', 'c64', undefined, 'c64mixed'],
+    ['font.upper.64c', 'c64upper', undefined, 'c64upper'],
     ['font.fnt', 'atari', undefined, 'atari8'],
     ['font.fnt', 'atarist', undefined, 'fnt'],
     ['font.fnt', 'atarist', 'Atari 8-Bit', 'atari8'],

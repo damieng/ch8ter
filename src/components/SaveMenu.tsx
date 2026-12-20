@@ -2,6 +2,7 @@ import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
 import { MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
+import { C64_ROM, MSX_FONT } from '../fileFormats/screenFontParser'
 
 // The writer key identifies the format even when several share a file extension.
 const formats = {
@@ -25,7 +26,10 @@ const formats = {
   bbc: ['BBC Micro VDU 23', '.bbc'],
   ssd: ['BBC Micro DFS Disk', '.ssd'],
   amiga: ['Amiga Font', '.lha'],
-  '64c': ['C64', '.64c'],
+  c64mixed: ['C64 Mixed Case', '.64c'],
+  c64upper: ['C64 Uppercase / Graphics', '.64c'],
+  c64rom: ['C64 Character ROM', '.bin'],
+  msx: ['MSX International', '.fnt'],
   geos: ['C64 GEOS', '.cvt'],
   cpi: ['DOS Code Page', '.cpi'],
   ega: ['EGA/VGA', '.com'],
@@ -50,7 +54,10 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
   const extension = fileName.toLowerCase().replace(/ \(\d+×\d+\)$/, '').match(/\.\w+$/)?.[0]
   if (format === 'BMFont' || format === 'AngelCode BMFont') return 'bmfont'
   if (format === 'Amiga NFNT') return 'amiga'
+  if (format === C64_ROM) return 'c64rom'
+  if (format === MSX_FONT || extension === '.msx') return 'msx'
   switch (extension) {
+    case '.64c': return charset === 'c64upper' ? 'c64upper' : 'c64mixed'
     case '.raw': return 'bin'
     case '.psf':
     case '.psfu': return format === 'PSF1' ? 'psf1' : 'psf'
@@ -70,6 +77,7 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
       // Older workspaces only recorded the codepage for these formats.
       if (charset === 'atari') return 'atari8'
       if (charset === 'atarist') return 'fnt'
+      if (charset === 'msx') return 'msx'
       return undefined
     default:
       return (Object.keys(formats) as Format[]).find(key => formats[key][1] === extension)
@@ -113,7 +121,7 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
 
   return (
     <>
-      {current && (current !== 'ch8' || is8x8) && <>
+      {current && (is8x8 || !['ch8', 'msx', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />
       </>}
@@ -156,7 +164,9 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
       </SubMenu>
       <SubMenu label="Commodore & Amiga">
         {item('amiga')}
-        {item('64c')}
+        {is8x8 && item('c64mixed')}
+        {is8x8 && item('c64upper')}
+        {is8x8 && item('c64rom')}
         {item('geos')}
       </SubMenu>
       <SubMenu label="DOS & Windows">
@@ -170,6 +180,7 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
         {item('psf1')}
         {item('pcf')}
       </SubMenu>
+      {is8x8 && item('msx')}
       <SubMenu label="Palm OS">
         {item('pdb')}
         {item('prc')}

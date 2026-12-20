@@ -12,6 +12,7 @@ import type { ContainerFont, ContainerMeta, FontContainer } from './store'
 import type { Charset } from './charsets'
 import type { ComSingleResult } from './fileFormats/comOpener'
 import { parseFon } from './fileFormats/fonParser'
+import { C64_ROM, parseC64Rom, screenFormat } from './fileFormats/screenFontParser'
 import { parseCpi } from './fileFormats/cpiParser'
 import { decompressCpx } from './fileFormats/cpxDecoder'
 import { extractTapFonts } from './fileFormats/tapParser'
@@ -167,6 +168,14 @@ function openPrc(name: string, buf: ArrayBuffer): OpenOutcome {
   }
 }
 
+function openC64Rom(name: string, buf: ArrayBuffer): OpenOutcome {
+  return container(name, C64_ROM, parseC64Rom(buf).map(bank => ({
+    ...EMPTY_DEVICE, label: bank.meta.family, codepage: 0, charsetKey: bank.detectedCharset,
+    width: 8, height: 8, startChar: 0, numChars: 256, baseline: bank.baseline,
+    fontData: bank.fontData, meta: bank.meta,
+  })))
+}
+
 function openDisk(name: string, buf: ArrayBuffer): OpenOutcome {
   const { format, fonts } = parseFontDisk(name, buf)
   return container(name, format, fonts.map(f => ({
@@ -316,11 +325,13 @@ const ROUTES: FormatRoute[] = [
  */
 export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome {
   const lower = name.toLowerCase()
+  const screen = screenFormat(lower, buf)
+  if (screen === 'c64rom') return attempt('Failed to open C64 character ROM', () => openC64Rom(name, buf))
   const route = ROUTES.find(r => r.matches(lower, buf))
   if (route) return attempt(route.errorLabel, () => route.open(name, buf))
 
   // Headerless bitmaps need the user's dimensions before decoding in the editor.
-  if (lower.endsWith('.bin')) return { kind: 'raw', name, buffer: buf }
+  if (!screen && lower.endsWith('.bin')) return { kind: 'raw', name, buffer: buf }
 
   // Nothing specific matched: hand it to the generic loader, which detects the
   // format from the bytes, or offer the raw import dialog if it recognises none

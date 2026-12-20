@@ -33,7 +33,9 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | C64 GEOS | `.cvt` | ✓ | ✓ | One point size per VLIR record; opens as container |
 | Raw Bitmap | `.bin` | ✓ | ✓ | Headerless packed glyphs, configurable dimensions |
 | ZX Spectrum Bitmap | `.ch8` | ✓ | ✓ | Saving requires 8×8 glyphs |
-| Commodore 64 | `.64c` | ✓ | ✓ | |
+| Commodore 64 | `.64c` | ✓ | ✓ | Mixed case or uppercase/graphics, with a two-byte load address |
+| C64 Character ROM | `.bin`, `.rom` | ✓ | ✓ | Both character banks in a 4 KB image |
+| MSX International | `.fnt`, `.msx` | ✓ | ✓ | 256 8×8 characters, 2 KB without a header |
 | Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
 | DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
@@ -68,6 +70,9 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 **Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
+
+- **Tools → Fill Special...** starts with the font’s current charset and selects empty slots. Choose a system to preview its special characters at their native slot numbers. Use **All**, **Missing**, **Invert**, or **None** in the **Select** row, or toggle individual glyphs. An asterisk marks existing artwork. The preview flags selected slots that overlap letters or digits. Original 8×8 glyphs are centered in larger cells and reduced only in dimensions smaller than eight pixels. Undo restores the whole fill in one step.
+- The built-in tables cover ZX Spectrum, SAM Coupé, BBC Micro, Atari 8-bit, both C64 banks, CoCo 3, MSX International, Amstrad CPC and Amstrad CP/M Plus. The [Atari](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/atari/8-bit/atari-classic.yaff) and [SAM](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/sinclair/sam_coupe.draw) patterns are based on the Hoard of Bitfonts references.
 
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
@@ -154,6 +159,31 @@ Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`
 Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
 
 Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed transparently.
+
+### Commodore 64 and MSX
+
+These formats require 8×8 glyphs. Conversions map characters by their Unicode equivalents and leave missing symbols blank. No template files are needed.
+
+| CLI format | Default filename | Contents |
+|---|---|---|
+| `c64upper` | `name.upper.64c` | Uppercase and graphics |
+| `c64mixed` | `name.both.64c` | Uppercase and lowercase |
+| `c64rom` | `name-c64.bin` | Both banks, uppercase/graphics first for new ROMs |
+| `msx` | `name-msx.fnt` | MSX International |
+
+The editor opens a C64 ROM as a two-bank container. Saving the ROM includes edits from both open banks and preserves the original bank order. Ch8ter generates missing reverse-video characters and keeps custom reverse slots in native fonts. For plain `.64c` files the default is mixed case. Use `.upper.64c` or `--input-format c64upper` for uppercase/graphics.
+
+For a ROM with custom graphics in the reverse slots, use `.rom`, `-c64.bin` or `--input-format c64rom`. Use `--input-format bin` to force raw input. The CLI selects uppercase/graphics by default, or mixed case for `c64mixed` output. Use `--c64-bank upper` or `--c64-bank mixed` to choose explicitly.
+
+For an unmarked 2 KB bitmap with a `.fnt` extension, the editor offers DOS and MSX. The CLI defaults to DOS. Use `--input-format msx` or name the file `name-msx.fnt` or `name.msx` to select MSX directly.
+
+```sh
+pnpm convert sample.ch8 c64rom
+pnpm convert sample-c64.bin c64mixed
+pnpm convert sample-c64.bin bdf capitals.bdf --c64-bank upper
+pnpm convert sample.ch8 msx
+pnpm convert original.fnt bdf --input-format msx
+```
 
 ### OpenType and web fonts
 
