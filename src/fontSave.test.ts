@@ -64,7 +64,7 @@ describe('saveFontFile: dispatch', () => {
   it('covers the formats shared by Save As and the CLI', () => {
     // If a writer is added without a case here, this list makes it obvious
     const supported = [
-      'ch8', 'bdf', 'psf', 'yaff', 'draw', 'fzx', 'fnt', 'windows', 'pcf', 'pdb',
+      'ch8', 'bdf', 'psf', 'yaff', 'draw', 'fzx', 'fnt', 'windows', 'pcf', 'pdb', 'prc',
       'amiga', 'atari8', 'ega', 'bbc', 'com', 'cpi', 'fon', 'geos', '64c', 'tap', 'psf1',
       'ssd', 'dsk', 'mgt', 'cpcdsk', 'bas',
     ]
@@ -80,6 +80,7 @@ describe('saveFontFile: round-trips through the loader', () => {
   const singleFont: [string, string][] = [
     ['ch8', 'out.ch8'], ['bdf', 'out.bdf'], ['psf', 'out.psf'], ['yaff', 'out.yaff'],
     ['draw', 'out.draw'], ['fzx', 'out.fzx'], ['pcf', 'out.pcf'], ['pdb', 'out.pdb'],
+    ['prc', 'out.prc'],
     ['bbc', 'out.bbc'], ['64c', 'out.64c'], ['tap', 'out.tap'], ['ega', 'out.com'],
   ]
 

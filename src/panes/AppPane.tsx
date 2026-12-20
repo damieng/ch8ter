@@ -89,6 +89,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '',              name: 'Commodore Amiga' },
   { exts: '.psf',          name: 'Linux console' },
   { exts: '.pdb',          name: 'PalmOS' },
+  { exts: '.prc',          name: 'Palm OS Fonts4OS5' },
   { exts: '.com .cpi .cpx .fnt', name: 'PC DOS' },
   { exts: '.png',          name: 'PNG tile sheet' },
   { exts: '.bin .raw',     name: 'RAW binary' },
@@ -532,7 +533,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {

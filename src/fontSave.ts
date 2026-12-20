@@ -33,6 +33,7 @@ import { writeBbc } from './fileFormats/bbcWriter'
 import { writeEgaCom } from './fileFormats/egaComWriter'
 import { writeAtari8Bit } from './fileFormats/atari8BitWriter'
 import { writePdbFont } from './fileFormats/pdbFontWriter'
+import { writeFonts4OS5 } from './fileFormats/fonts4os5Writer'
 import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
 import { writeCpi } from './fileFormats/cpiWriter'
 import { writeFon } from './fileFormats/fonWriter'
@@ -67,6 +68,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'windows': return writeWindowsFnt(data)
     case 'pcf':   return writePcf(data)
     case 'pdb':   return writePdbFont(data)
+    case 'prc':   return writeFonts4OS5(data)
     case 'amiga': {
       // Full Amiga installation as an LHA archive: the .font directory file
       // plus the size-suffixed hunk font in the standard FONTS: layout

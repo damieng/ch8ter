@@ -39,6 +39,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
+| [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse styles at 72 and 144 dpi. Save the active 1-bit bitmap. |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
@@ -142,11 +143,20 @@ Batch convert fonts from the command line:
 ch8ter convert <input-file> <format> [output-file] [options]
 ```
 
-Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
+Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
 
-Options: `--width`, `--height`, `--start-char`, `--name`, `--baseline`
+Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
 
 Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed transparently.
+
+### Palm OS Fonts4OS5
+
+For Fonts4OS5 packages, `--prc-font N` selects a bitmap starting at 1. The CLI orders styles by Standard, Bold, Large and Large Bold, then by increasing density within each style. It defaults to the first available bitmap. Saving as `prc` (alias `fonts4os5`) creates a package containing only the selected 1-bit bitmap. Grayscale antialiasing data is omitted.
+
+```sh
+pnpm convert collection.prc bdf second.bdf --prc-font 2
+pnpm convert myfont.bdf prc myfont.prc
+```
 
 ### Disk images and CPC BASIC
 

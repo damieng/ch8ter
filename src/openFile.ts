@@ -7,7 +7,7 @@
 // descriptor; the component only applies the result.
 
 import type { FontConversionData } from './fontLoad'
-import { loadFontFile, UnknownFormatError } from './fontLoad'
+import { loadFontFile, loadPrcFonts, UnknownFormatError } from './fontLoad'
 import type { ContainerFont, ContainerMeta } from './store'
 import type { Charset } from './charsets'
 import type { ComSingleResult } from './fileFormats/comOpener'
@@ -150,6 +150,23 @@ function openCpi(name: string, buf: ArrayBuffer): OpenOutcome {
   return container(name, `CPI (${result.variant})`, fonts, { properties: result.properties })
 }
 
+function openPrc(name: string, buf: ArrayBuffer): OpenOutcome {
+  const fonts = loadPrcFonts(buf)
+  if (fonts.length === 1) return { kind: 'font', descriptor: { name, result: fonts[0] } }
+  return container(name, 'Palm OS Fonts4OS5', fonts.map(f => {
+    const properties = f.meta!.properties
+    const label = `${properties.PALM_STYLE} (${properties.PALM_DENSITY} dpi)`
+    return {
+      ...EMPTY_DEVICE,
+      label, codepage: 0, charsetKey: 'palmos',
+      width: f.glyphWidth, height: f.glyphHeight, startChar: f.startChar, numChars: f.glyphCount,
+      fontData: f.fontData, glyphMeta: f.glyphMeta, populated: f.populated,
+      baseline: f.baseline, spacingMode: f.spacingMode,
+      meta: f.meta,
+    }
+  }))
+}
+
 function openDisk(name: string, buf: ArrayBuffer): OpenOutcome {
   const { format, fonts } = parseFontDisk(name, buf)
   return container(name, format, fonts.map(f => ({
@@ -280,6 +297,7 @@ interface FormatRoute {
 }
 
 const ROUTES: FormatRoute[] = [
+  { errorLabel: 'Failed to open Fonts4OS5 font', matches: n => n.endsWith('.prc'), open: openPrc },
   { errorLabel: 'Failed to open disk image', matches: isFontDisk, open: openDisk },
   { errorLabel: 'Failed to open FON', matches: n => n.endsWith('.fon'), open: openFon },
   { errorLabel: 'Failed to decompress CPX', matches: n => n.endsWith('.cpx'), open: openCpx },
