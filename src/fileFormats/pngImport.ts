@@ -6,6 +6,7 @@ export interface PngImportSettings {
   scale: number
   glyphWidth: number
   glyphHeight: number
+  /** Spacing is measured in PNG pixels, independent of glyph scaling. */
   gapX: number
   gapY: number
   borderX: number
@@ -199,6 +200,38 @@ function colourKey(data: ImageData, x: number, y: number): number {
   const i = (y * data.width + x) * 4
   if (data.data[i + 3] < 128) return -1
   return (data.data[i] << 16) | (data.data[i + 1] << 8) | data.data[i + 2]
+}
+
+/** Keep the menu bounded for truecolor sheets. Pick can sample any other pixel. */
+export function pngPalette(data: ImageData): number[] {
+  const colors = new Set<number>()
+  for (let y = 0; y < data.height; y++) {
+    for (let x = 0; x < data.width; x++) {
+      colors.add(colourKey(data, x, y))
+      if (colors.size > 256) break
+    }
+    if (colors.size > 256) break
+  }
+  // Transparency counts as one background, never as selectable ink.
+  if (colors.size <= 2) return []
+  colors.delete(-1)
+  return [...colors].slice(0, 256)
+}
+
+/** Read the source, not the zoomed canvas with its grid and checkerboard. */
+export function pngColorAt(data: ImageData, x: number, y: number): number | null {
+  if (x < 0 || y < 0 || x >= data.width || y >= data.height) return null
+  const color = colourKey(data, Math.floor(x), Math.floor(y))
+  return color === -1 ? null : color
+}
+
+export function hasPngColor(data: ImageData, color: number): boolean {
+  for (let y = 0; y < data.height; y++) {
+    for (let x = 0; x < data.width; x++) {
+      if (colourKey(data, x, y) === color) return true
+    }
+  }
+  return false
 }
 
 // Detect integer upscaling: the largest s for which every s x s block of the
@@ -412,10 +445,10 @@ export function autoDetect(data: ImageData): PngImportSettings {
 
   if (horizontal) {
     glyphWidth = horizontal.pitch.cell
-    gapX = horizontal.pitch.gap
+    gapX = horizontal.pitch.gap * scale
   } else {
     const scaledW = contentW / scale
-    gapX = Math.round(legacy!.gapX / scale)
+    gapX = legacy!.gapX
     if (legacy!.gapX > 0) {
       const segs: number[] = []
       let segStart = -1
@@ -435,10 +468,10 @@ export function autoDetect(data: ImageData): PngImportSettings {
 
   if (vertical) {
     glyphHeight = vertical.pitch.cell
-    gapY = vertical.pitch.gap
+    gapY = vertical.pitch.gap * scale
   } else {
     const scaledH = contentH / scale
-    gapY = Math.round(legacy!.gapY / scale)
+    gapY = legacy!.gapY
     if (legacy!.gapY > 0) {
       const segs: number[] = []
       let segStart = -1
@@ -462,25 +495,31 @@ export function autoDetect(data: ImageData): PngImportSettings {
     glyphHeight: Math.max(1, glyphHeight),
     gapX,
     gapY,
-    borderX: Math.round(borderX / scale),
-    borderY: Math.round(borderY / scale),
+    borderX,
+    borderY,
   }
+}
+
+export function pngCellSize(s: PngImportSettings) {
+  const glyphW = s.glyphWidth * s.scale
+  const glyphH = s.glyphHeight * s.scale
+  return { glyphW, glyphH, cellW: glyphW + s.gapX, cellH: glyphH + s.gapY }
 }
 
 // Calculate how many glyphs fit with given settings
 export function calcGridSize(imgW: number, imgH: number, s: PngImportSettings): { cols: number; rows: number; total: number } {
-  const cellW = s.glyphWidth + s.gapX
-  const cellH = s.glyphHeight + s.gapY
-  const contentW = (imgW / s.scale) - s.borderX * 2 + s.gapX
-  const contentH = (imgH / s.scale) - s.borderY * 2 + s.gapY
+  const { cellW, cellH } = pngCellSize(s)
+  const contentW = imgW - s.borderX * 2 + s.gapX
+  const contentH = imgH - s.borderY * 2 + s.gapY
   const cols = Math.max(0, Math.floor(contentW / cellW))
   const rows = Math.max(0, Math.floor(contentH / cellH))
   return { cols, rows, total: cols * rows }
 }
 
 // Extract glyphs from image data using given settings
-export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapping?: string): PngImportResult {
-  const { scale, glyphWidth, glyphHeight, gapX, gapY, borderX, borderY } = settings
+export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapping?: string, inkColor: number | null = null): PngImportResult {
+  const { scale, glyphWidth, glyphHeight, borderX, borderY } = settings
+  const { cellW, cellH } = pngCellSize(settings)
   const { cols, rows, total } = calcGridSize(data.width, data.height, settings)
 
   const rowBytes = bpr(glyphWidth)
@@ -488,8 +527,8 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
   const fontData = new Uint8Array(total * bpg)
   const populated = new Set<number>()
 
-  const transparentBg = hasTransparentBackground(data)
-  const bg = getBackgroundColor(data)
+  const transparentBg = inkColor === null && hasTransparentBackground(data)
+  const bg = inkColor === null ? getBackgroundColor(data) : null
 
   // Space detection: find first all-empty glyph
   let spaceIndex = -1
@@ -497,8 +536,8 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const idx = row * cols + col
-      const px = (borderX + col * (glyphWidth + gapX)) * scale
-      const py = (borderY + row * (glyphHeight + gapY)) * scale
+      const px = borderX + col * cellW
+      const py = borderY + row * cellH
       let hasPixels = false
 
       for (let y = 0; y < glyphHeight; y++) {
@@ -507,7 +546,7 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
           const sx = px + Math.floor((x + 0.5) * scale)
           const sy = py + Math.floor((y + 0.5) * scale)
 
-          const foreground = isForeground(data, sx, sy, transparentBg, bg)
+          const foreground = bg ? isForeground(data, sx, sy, transparentBg, bg) : colourKey(data, sx, sy) === inkColor
 
           if (foreground) {
             setBit(fontData, idx * bpg + y * rowBytes, x)

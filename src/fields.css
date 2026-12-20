@@ -50,6 +50,24 @@ html.dark {
 .field-unit, .field-hint, .field-error { width: fit-content; color: var(--control-muted); font-size: 12px; }
 .field-error { color: var(--field-error-ink); max-width: 28ch; overflow-wrap: anywhere; }
 .field-hint, .field-error { margin-top: var(--control-gap); }
+.field-body:has(.field-hint[role="tooltip"]) { position: relative; }
+.field-hint[role="tooltip"] {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 0;
+  top: 100%;
+  width: max-content;
+  max-width: 100%;
+  padding: 6px 10px;
+  background: var(--popup-face);
+  color: var(--control-ink);
+  border: 1px solid var(--popup-edge);
+  border-radius: var(--control-radius);
+  box-shadow: 0 4px 12px rgb(0 0 0 / .15);
+  pointer-events: none;
+}
+.field:is(:hover, :focus-within) .field-hint[role="tooltip"] { display: block; }
 
 .field-input {
   min-width: 0;
