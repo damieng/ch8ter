@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.12.0",
+    "date": "2026-12-20",
+    "changes": [
+      "Use Tools → Fill Special to add missing symbols or replace selected glyphs from 10 character sets, with a preview and one-step undo",
+      "Find all downloads under Save As, grouped by platform or by Image, Text and Outline, with the current format first when available",
+      "Share named presets between PNG import and export, and pick the ink colour directly from a multicolour image",
+      "Export TrueType, PostScript and WOFF outlines, including variable fonts with adjustable roundness and pixel size",
+      "Open and save BBC Micro DFS (.ssd), ZX Spectrum +3 (.dsk) and DISCiPLE or +D (.mgt) font disks",
+      "Read and write Amstrad CPC fonts as BASIC SYMBOL definitions (.bas) or on CPC disk images (.dsk)",
+      "Edit both Commodore 64 character banks in a single ROM, or open and save mixed-case and uppercase/graphics fonts separately",
+      "Open and save MSX International fonts (.fnt and .msx) with their own character map",
+      "Browse Palm OS Fonts4OS5 packages (.prc) at 72 and 144 dpi and save individual fonts or the complete package",
+      "Use Save Container As to download a whole font collection in one file",
+      "Save raw bitmaps of any glyph size as .bin and 8×8 ZX Spectrum bitmaps as .ch8",
+      "Convert the new font and disk formats and export outline fonts from the command line"
+    ]
+  },
+  {
     "version": "0.11.1",
     "date": "2026-12-20",
     "changes": [
