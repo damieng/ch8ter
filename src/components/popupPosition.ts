@@ -15,3 +15,18 @@ export function popupPosition(
   const top = flip ? anchor.top - gap - Math.min(height, maxHeight) : anchor.bottom + gap
   return { left, top, maxHeight }
 }
+
+/** Overlap the trigger slightly so the pointer can cross into the flyout. */
+export function flyoutPosition(
+  anchor: Pick<DOMRect, 'left' | 'right' | 'top'>,
+  width: number, height: number, viewportWidth: number, viewportHeight: number,
+) {
+  const edge = 8
+  const rightSpace = viewportWidth - anchor.right
+  const flip = width + edge > rightSpace && anchor.left > rightSpace
+  const x = flip ? anchor.left - width + 4 : anchor.right - 4
+  return {
+    left: Math.max(edge, Math.min(x, viewportWidth - width - edge)),
+    top: Math.max(edge, Math.min(anchor.top - 4, viewportHeight - height - edge)),
+  }
+}

@@ -12,6 +12,7 @@ import { SourceExportDialog } from '../dialogs/SourceExportDialog'
 import { PngExportDialog } from '../dialogs/PngExportDialog'
 import { ErrorDialog } from '../dialogs/ErrorDialog'
 import { Dropdown } from './Dropdown'
+import { SaveMenu } from './SaveMenu'
 import { baseName } from '../fontLoad'
 import { saveFontFile, TEXT_FORMATS } from '../fontSave'
 import { packBmFontAtlas, renderAtlasRgba, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
@@ -44,38 +45,10 @@ export function SaveBar({ font }: { font: FontInstance }) {
     }
   }
 
-  const btn = (label: string, formatKey: string, fileExt: string, close: () => void) => (
-    <MenuItem onSelect={() => { saveAs(formatKey, fileExt); close() }}>{label}</MenuItem>
-  )
-
   return (
     <>
-      <Dropdown icon={<Save />} label="Save" iconOnly>
-        {(close) => (
-          <>
-            {is8x8 && btn('Save as .ch8', 'ch8', '.ch8', close)}
-            {btn('Save as .bdf', 'bdf', '.bdf', close)}
-            {btn('Save as .psf', 'psf', '.psf', close)}
-            {btn('Save as .psf1', 'psf1', '.psf', close)}
-            {btn('Save as .yaff', 'yaff', '.yaff', close)}
-            {btn('Save as .draw', 'draw', '.draw', close)}
-            {btn('Save as .fzx', 'fzx', '.fzx', close)}
-           {btn('Save as Atari ST .fnt', 'fnt', '.fnt', close)}
-           {btn('Save as Windows .fnt', 'windows', '.fnt', close)}
-            {btn('Save as X11 .pcf', 'pcf', '.pcf', close)}
-            {btn('Save as Palm .pdb', 'pdb', '.pdb', close)}
-            {btn('Save as Atari 8-bit .fnt', 'atari8', '.fnt', close)}
-            {btn('Save as Amiga Font (.lha)', 'amiga', '.lha', close)}
-            {btn('Save as EGA/VGA .com', 'ega', '.com', close)}
-            {btn('Save as BBC Micro .bbc', 'bbc', '.bbc', close)}
-            {btn('Save as CP/M Plus .com', 'com', '.com', close)}
-            {btn('Save as DOS .cpi', 'cpi', '.cpi', close)}
-            {btn('Save as Windows .fon', 'fon', '.fon', close)}
-            {btn('Save as C64 GEOS .cvt', 'geos', '.cvt', close)}
-            {btn('Save as C64 .64c', '64c', '.64c', close)}
-            {btn('Save as ZX Spectrum .tap', 'tap', '.tap', close)}
-          </>
-        )}
+      <Dropdown icon={<Save />} label="Save As" iconOnly>
+        {close => <SaveMenu is8x8={is8x8} saveAs={saveAs} close={close} />}
       </Dropdown>
       {error !== null && <ErrorDialog title="Failed to save font" message={error} onClose={() => setError(null)} />}
     </>

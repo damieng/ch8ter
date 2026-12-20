@@ -5,7 +5,7 @@ import { SortHeader } from './components/TableControls'
 import { Dropdown, Select } from './components/Dropdown'
 import { TitleBar, fullTitle } from './components/TitleBar'
 import { integerError, submitFields } from './components/Fields'
-import { popupPosition } from './components/popupPosition'
+import { flyoutPosition, popupPosition } from './components/popupPosition'
 
 describe('control semantics', () => {
   it('keeps an applied filter distinct from an expanded panel', () => {
@@ -118,6 +118,12 @@ describe('popup placement', () => {
   it('flips above the trigger and bounds tall menus', () => {
     expect(popupPosition(anchor, 150, 180, 600, 400)).toMatchObject({ top: 116, maxHeight: 288 })
     expect(popupPosition(anchor, 150, 500, 600, 400).top).toBe(8)
+  })
+
+  it('keeps flyouts beside their row or within the viewport on small screens', () => {
+    expect(flyoutPosition(anchor, 180, 100, 800, 600)).toEqual({ left: 446, top: 296 })
+    expect(flyoutPosition(anchor, 180, 100, 540, 380)).toEqual({ left: 224, top: 272 })
+    expect(flyoutPosition({ left: 20, right: 210, top: 0 }, 180, 100, 320, 380)).toEqual({ left: 132, top: 8 })
   })
 })
 

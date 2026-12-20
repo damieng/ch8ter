@@ -1,8 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Button } from './Controls'
-
-const EDGE = 8 // keep the flyout this far inside the viewport
+import { flyoutPosition } from './popupPosition'
 
 /**
  * A menu row that opens a flyout of further items beside it. Opens on hover
@@ -14,26 +13,28 @@ export function SubMenu({ label, children }: { label: string; children: Componen
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const [left, setLeft] = useState(false)
-  const [shift, setShift] = useState(0)
   const flyoutRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    if (!open) { setShift(0); return }
+    const button = trigger.current
     const el = flyoutRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    const anchor = trigger.current!.getBoundingClientRect()
-    setLeft(anchor.right + rect.width + EDGE > window.innerWidth && anchor.left > window.innerWidth - anchor.right)
-    // Measured at the unshifted position, so the overshoot is exact
-    const overshoot = rect.bottom + shift - (window.innerHeight - EDGE)
-    const next = overshoot > 0 ? Math.min(overshoot, Math.max(0, rect.top + shift - EDGE)) : 0
-    if (next !== shift) setShift(next)
-  }, [open, shift])
+    if (!open || !el || !button) return
+    // A fixed flyout escapes the scrolling popup's clip while staying inside
+    // its DOM for hover, keyboard focus and outside-click handling.
+    const popup = button.closest('.control-popup')
+    const position = () => {
+      const { left, top } = flyoutPosition(button.getBoundingClientRect(),
+        el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight)
+      el.style.left = left + 'px'
+      el.style.top = top + 'px'
+    }
+    position()
+    popup?.addEventListener('scroll', position)
+    return () => popup?.removeEventListener('scroll', position)
+  }, [open])
 
   return (
     <div
-      class="relative"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={e => {
         if (!e.currentTarget.contains(document.activeElement)) setOpen(false)
@@ -61,8 +62,8 @@ export function SubMenu({ label, children }: { label: string; children: Componen
         <div
           ref={flyoutRef}
           id={id}
-          class={`control-popup absolute top-0 w-max min-w-44 overflow-y-auto ${left ? 'right-full -mr-1' : 'left-full -ml-1'}`}
-          style={{ marginTop: -4 - shift, maxHeight: `calc(100vh - ${EDGE * 2}px)` }}
+          class="control-popup fixed w-max min-w-44 overflow-y-auto"
+          style={{ maxHeight: 'calc(100vh - 16px)' }}
         >
           {children}
         </div>
