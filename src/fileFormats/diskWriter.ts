@@ -101,33 +101,64 @@ function plus3Code(font: FontWriteData): Uint8Array {
   return file
 }
 
+type DskSystem = 'plus3' | 'cpc'
+
+const dskTracks = 40
+const dskSectors = 9
+const dskTrackBytes = dskSectors * 512
+const dskBlockBytes = 1024
+const dskDirectoryBlocks = 2
+const dskFileLimit = 64
+
+function dskFiles(fonts: FontWriteData[], system: DskSystem) {
+  return fonts.map(font => system === 'cpc' ? ascii.encode(writeCpcBasic(font) + '\x1a') : plus3Code(font))
+}
+
+function dskDirectoryOffset(system: DskSystem) {
+  return system === 'cpc' ? 0 : dskTrackBytes
+}
+
+function fitsDsk(files: Uint8Array[], system: DskSystem) {
+  let used = dskDirectoryBlocks
+  for (const file of files) {
+    const blocks = Math.ceil(file.length / dskBlockBytes)
+    if (blocks > 16) return false
+    used += blocks
+  }
+  return dskDirectoryOffset(system) + used * dskBlockBytes <= dskTracks * dskTrackBytes
+}
+
+export function canWriteDsk(fonts: FontWriteData[], system: DskSystem) {
+  return fonts.length <= dskFileLimit && fonts.every(font => font.glyphCount > 0)
+    && fitsDsk(dskFiles(fonts, system), system)
+}
+
 /** Standard CPCEMU DSK with one CP/M extent per font. CPC DATA and +3 use different sector IDs. */
-export function writeDsk(input: FontWriteData | FontWriteData[], system: 'plus3' | 'cpc'): Uint8Array {
+export function writeDsk(input: FontWriteData | FontWriteData[], system: DskSystem): Uint8Array {
   const cpc = system === 'cpc'
   const fonts = Array.isArray(input) ? input : [input]
-  if (fonts.length > 64) throw new Error('A DSK directory holds up to 64 files')
+  if (fonts.length > dskFileLimit) throw new Error('A DSK directory holds up to 64 files')
+  const files = dskFiles(fonts, system)
+  if (!fitsDsk(files, system)) throw new Error('The collection does not fit on a DSK image')
   const names = diskNames(fonts, 8)
-  const tracks = 40, sectors = 9, trackBytes = sectors * 512
+  const tracks = dskTracks, sectors = dskSectors, trackBytes = dskTrackBytes
   const logical = new Uint8Array(tracks * trackBytes).fill(0xe5)
   // +3 reserves track zero and describes the disk in its first sector.
   if (!cpc) {
     logical.fill(0, 0, 512)
     logical.set([0, 0, tracks, sectors, 2, 1, 3, 2, 42, 82])
   }
-  const directory = cpc ? 0 : trackBytes
-  let block = 2 // blocks 0 and 1 hold the directory
-  for (const [i, font] of fonts.entries()) {
-    const file = cpc ? ascii.encode(writeCpcBasic(font) + '\x1a') : plus3Code(font)
-    const blocks = Math.ceil(file.length / 1024)
-    if (blocks > 16 || directory + (block + blocks) * 1024 > logical.length)
-      throw new Error('The collection does not fit on a DSK image')
+  const directory = dskDirectoryOffset(system)
+  let block = dskDirectoryBlocks
+  for (const [i, file] of files.entries()) {
+    const blocks = Math.ceil(file.length / dskBlockBytes)
     const entry = logical.subarray(directory + i * 32, directory + (i + 1) * 32)
     entry.fill(0)
     entry.set(names[i], 1)
     entry.set(ascii.encode(cpc ? 'BAS' : 'BIN'), 9)
     entry[13] = file.length % 128
     entry[15] = Math.ceil(file.length / 128)
-    logical.set(file, directory + block * 1024)
+    logical.set(file, directory + block * dskBlockBytes)
     for (let n = 0; n < blocks; n++) entry[16 + n] = block++
   }
 

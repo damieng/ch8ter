@@ -16,9 +16,9 @@ export function buildEditableOutlines(font: FontConversionData) {
   for (const [code, id] of mapping) codes.set(id, code)
   const names = new Set<string>()
   const nextSuffix = new Map<string, number>()
-  const named = glyphs.map(({ contours, advanceWidth }, id) => {
+  const named = glyphs.map(({ sourceIndex, contours, advanceWidth }, id) => {
     const code = codes.get(id)
-    const source = font.glyphMeta?.[id - 1]?.name
+    const source = sourceIndex === undefined ? undefined : font.glyphMeta?.[sourceIndex]?.name
     const base = source && /^[A-Za-z_][A-Za-z0-9._-]*$/.test(source) ? source : glyphName(code, id)
     let name = base
     let suffix = nextSuffix.get(base) ?? 1

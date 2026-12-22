@@ -244,8 +244,13 @@ async function main() {
   // Apply overrides
   if (fontName) fontData.fontName = fontName
   if (baselineOverride !== undefined) fontData.baseline = baselineOverride
-  // start-char is an override for every format, not just raw inputs
-  if (startChar !== undefined) fontData.startChar = startChar
+  if (startChar !== undefined) {
+    const offset = startChar - fontData.startChar
+    if (fontData.encodings) {
+      fontData.encodings = fontData.encodings.map(code => code < 0 ? code : code + offset)
+    }
+    fontData.startChar = startChar
+  }
 
   // Write output
   let output: Uint8Array | string

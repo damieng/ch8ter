@@ -111,7 +111,7 @@ function populatedFromGlyphMeta(glyphMeta: (GlyphMeta | null)[]): Set<number> {
 }
 
 function detectPropSpacing(glyphMeta: (GlyphMeta | null)[] | null, glyphWidth: number): boolean {
-  return glyphMeta?.some(gm => gm?.dwidth && gm.dwidth[0] > 0 && gm.dwidth[0] !== glyphWidth) ?? false
+  return glyphMeta?.some(gm => gm?.dwidth && gm.dwidth[0] >= 0 && gm.dwidth[0] !== glyphWidth) ?? false
 }
 
 function detectBdfCharset(meta: FontMeta | null): string {

@@ -3,7 +3,7 @@ import type { FontWriteData } from './fontSave'
 import { bpr } from './bitUtils'
 import { baseName } from './fontLoad'
 import { writeCpiCollection } from './fileFormats/cpiWriter'
-import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
+import { canWriteDsk, writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
 import { writeFonLibrary } from './fileFormats/fonWriter'
 import { writePalmCollection } from './fileFormats/fonts4os5Writer'
 import { writeGeosCollection } from './fileFormats/geosWriter'
@@ -54,9 +54,10 @@ export function containerFormats({ fonts, format }: FontContainer): ContainerFor
   if (fonts.every(f => f.width === 8 && f.height === 8)) {
     if (format === C64_ROM && fonts.length === 2 && fonts.every(f => f.fontData.length === 2048))
       keys.push('c64rom')
-    if (fonts.length <= 64) keys.push('cpcdsk')
+    const diskFonts = fonts.map(toWriter)
+    if (canWriteDsk(diskFonts, 'cpc')) keys.push('cpcdsk')
     if (fonts.length <= 31 && fonts.every(f => inRange(f, 32, 255))) keys.push('ssd')
-    if (fonts.length <= 64) keys.push('dsk')
+    if (canWriteDsk(diskFonts, 'plus3')) keys.push('dsk')
     if (fonts.length <= 80) keys.push('mgt')
     keys.push('tap')
   }

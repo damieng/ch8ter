@@ -69,6 +69,20 @@ describe('container downloads', () => {
     expect(() => saveContainerFile('dsk', c)).toThrow(/all the fonts/)
   })
 
+  it('offers each DSK only when its allocation blocks fit the collection', () => {
+    const fonts = Array.from({ length: 64 }, () => entry(255, 8, 0, 256))
+    for (const font of fonts) font.fontData.fill(255)
+    expect(containerFormats(collection(...fonts))).not.toContain('dsk')
+    expect(containerFormats(collection(...fonts))).not.toContain('cpcdsk')
+
+    // +3 can fit 57 three-block payloads after its reserved track and directory.
+    expect(containerFormats(collection(...fonts.slice(0, 58)))).not.toContain('dsk')
+    expect(reload('dsk', collection(...fonts.slice(0, 57)))).toHaveLength(57)
+    // CPC stores a BASIC listing, which takes more blocks than the binary payload.
+    expect(containerFormats(collection(...fonts.slice(0, 14)))).not.toContain('cpcdsk')
+    expect(reload('cpcdsk', collection(...fonts.slice(0, 13)))).toHaveLength(13)
+  })
+
   it('groups CPI sizes by device and code page', () => {
     const c = collection(entry(1), entry(2, 14), { ...entry(3), codepage: 850, deviceName: 'VGA' })
     const fonts = reload('cpi', c)

@@ -1,7 +1,13 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { createFont } from '../fontModel'
 import { fontToConversionData, setPixel } from '../fontOps'
-import { writeOpenType } from './openType'
+import { loadFontFile } from '../fontLoad'
+import { buildOutlines, writeOpenType } from './openType'
+import { buildEditableOutlines } from './editableOutlines'
 import { saveFontFile, saveFontFileAsync } from '../fontSave'
 import { ttfToWoff } from './woffExport'
 import { calcChecksum, assembleTtf } from './ttfUtils'
@@ -33,6 +39,48 @@ function tables(buf: ArrayBuffer): Map<string, { offset: number; length: number 
   }
   return out
 }
+
+// A missing B lies between A and a zero-advance glyph. The blank D is intentional.
+const sparseBdf = [
+  'STARTFONT 2.1', 'FONT Sample', 'SIZE 8 75 75', 'FONTBOUNDINGBOX 8 8 0 0',
+  'STARTPROPERTIES 2', 'FONT_ASCENT 8', 'FONT_DESCENT 0', 'ENDPROPERTIES', 'CHARS 3',
+  'STARTCHAR A', 'ENCODING 65', 'SWIDTH 1000 0', 'DWIDTH 8 0', 'BBX 8 1 0 0', 'BITMAP', '80', 'ENDCHAR',
+  'STARTCHAR mark', 'ENCODING 67', 'SWIDTH 0 0', 'DWIDTH 0 0', 'BBX 3 1 0 7', 'BITMAP', '80', 'ENDCHAR',
+  'STARTCHAR D', 'ENCODING 68', 'SWIDTH 1000 0', 'DWIDTH 8 0', 'BBX 0 0 0 0', 'BITMAP', 'ENDCHAR',
+  'ENDFONT',
+].join('\n')
+
+describe('sparse BDF outline export', () => {
+  it('keeps the bottom-edge baseline and exports only present glyphs and their advances', () => {
+    const font = loadFontFile('sample.bdf', new TextEncoder().encode(sparseBdf).buffer)
+    const outline = buildOutlines(font)
+    expect([outline.ascent, outline.descent]).toEqual([800, 0])
+    expect([...outline.mapping]).toEqual([[65, 1], [67, 2], [68, 3]])
+    expect(outline.glyphs.map(g => g.advanceWidth)).toEqual([800, 800, 0, 800])
+    expect(buildEditableOutlines(font).glyphs.map(g => g.name)).toEqual(['.notdef', 'A', 'mark', 'D'])
+    expect(writeOpenType(font, 'ttf').byteLength).toBeGreaterThan(0)
+
+    font.fontData[8] = 128
+    expect([...buildOutlines(font).mapping.keys()]).toEqual([65, 66, 67, 68])
+  })
+
+  it('rebases explicit BDF encodings through the CLI and preserves gaps', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'ch8ter-outline-'))
+    const input = join(folder, 'sample.bdf')
+    const output = join(folder, 'sample.glyphs')
+    try {
+      writeFileSync(input, sparseBdf, 'utf8')
+      execFileSync(process.execPath, ['--import', 'tsx', 'src/cli.ts',
+        'convert', input, 'glyphs', output, '--start-char', '97'], { stdio: 'pipe' })
+      const encodings = [...readFileSync(output, 'utf8').matchAll(/unicode = (\d+);/g)].map(match => Number(match[1]))
+      expect(encodings).toEqual([97, 99, 100])
+    } finally {
+      rmSync(input, { force: true })
+      rmSync(output, { force: true })
+      rmdirSync(folder)
+    }
+  })
+})
 
 describe('calcChecksum', () => {
   it('sums 32-bit big-endian words', () => {

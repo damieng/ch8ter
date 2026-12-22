@@ -5,6 +5,7 @@ import { BinaryWriter, buildCmap, buildName, buildPost, assembleTtf } from './tt
 import { trueTypeTables } from './ttfExport'
 import { buildFvar, buildStat } from './ttfVarExport'
 import { cffTables } from './cffExport'
+import { isGlyphEmpty } from './glyphUtils'
 
 // --- Pixel contour tracing ---
 
@@ -129,6 +130,7 @@ function traceGlyphContours(
 }
 
 export interface OutlineGlyph {
+  sourceIndex?: number
   pixels: Pt[]
   contours: Pt[][]  // font coordinates
   xMin: number; yMin: number; xMax: number; yMax: number
@@ -161,10 +163,11 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
   if (!count || count + (mode === 'variableTtf' ? 2 : 1) > 65535)
     throw new Error('Too many or too few glyphs for outline export')
   if (scale < 2 || w < 1 || h < 1 || data.length !== count * rowBytes * h ||
-      font.baseline < 0 || font.baseline >= h)
+      font.baseline < 0 || font.baseline > h)
     throw new Error('Invalid outline font dimensions or baseline')
   const unitsPerEm = h * scale
-  const ascent = (font.baseline + 1) * scale
+  // The editor and BDF import also allow a baseline at the bottom edge.
+  const ascent = Math.min(font.baseline + 1, h) * scale
   const descent = unitsPerEm - ascent
   const fixed = font.spacingMode !== 'proportional'
   const family = (font.fontName || 'Ch8ter') + (variable ? ' Variable' : '')
@@ -175,15 +178,19 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
     glyphs.push({ ...emptyGlyph(w * scale), xMin: -half, yMin: -half, xMax: half, yMax: half, lsb: -half })
   }
   const mapping = new Map<number, number>()
+  const glyphBytes = rowBytes * h
   for (let i = 0; i < count; i++) {
+    const gm = font.glyphMeta?.[i]
+    // Retain intentionally blank glyphs and artwork added to previously missing slots.
+    if (font.populated && !font.populated.has(i) && !gm && isGlyphEmpty(data, i * glyphBytes, glyphBytes)) continue
     const code = character(font, i)
     if (code >= 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) && !mapping.has(code))
       mapping.set(code, glyphs.length)
-    const gm = font.glyphMeta?.[i]
-    const width = fixed ? w : gm?.dwidth?.[0] || gm?.bbx?.[0] || w
+    const boxWidth = gm?.bbx?.[0] || w
+    const width = fixed ? w : (gm?.dwidth?.[0] ?? boxWidth)
     const advance = Math.round(width * scale)
     if (advance < 0 || advance > 32767) throw new Error('Glyph advance exceeds the outline export range')
-    const g = emptyGlyph(advance)
+    const g = { ...emptyGlyph(advance), sourceIndex: i }
     if (variable) {
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -192,7 +199,7 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
         }
       }
     } else {
-      g.contours = traceGlyphContours(data, i, w, h, rowBytes, rowBytes * h)
+      g.contours = traceGlyphContours(data, i, w, h, rowBytes, glyphBytes)
         .map(c => c.map(p => ({ x: p.x * scale, y: ascent - p.y * scale })))
     }
     const points = variable ? g.pixels : g.contours.flat()
@@ -214,7 +221,7 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
 }
 
 export function writeOpenType(font: FontConversionData, format: OutlineFormat): ArrayBuffer {
-  const { glyphCount: count, xHeight = 0, capHeight = 0 } = font
+  const { xHeight = 0, capHeight = 0 } = font
   const variable = format === 'variableTtf' || format === 'variableCff2'
   const trueType = format === 'ttf' || format === 'variableTtf'
   const { glyphs, mapping, family, scale, unitsPerEm, ascent, descent, fixed } =
@@ -230,7 +237,7 @@ export function writeOpenType(font: FontConversionData, format: OutlineFormat): 
   const fontYMax = Math.max(...ink.map(g => g.yMax))
   const minRight = Math.min(...ink.map(g => g.advanceWidth - g.xMax))
   const maxAdvance = Math.max(...glyphs.map(g => g.advanceWidth))
-  const widths = glyphs.slice(-count).map(g => g.advanceWidth).filter(Boolean)
+  const widths = glyphs.slice(format === 'variableTtf' ? 2 : 1).map(g => g.advanceWidth).filter(Boolean)
   const averageAdvance = Math.round(widths.reduce((a, b) => a + b, 0) / (widths.length || 1))
 
   // Build hmtx table
