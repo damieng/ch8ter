@@ -296,6 +296,8 @@ inkMinBounds    : Metrics (12 bytes) - minimum ink metrics
 inkMaxBounds    : Metrics (12 bytes) - maximum ink metrics
 ```
 
+The table is therefore 48 bytes long, or 72 with ink bounds. `bdftopcf` always records its size as 100 in the table of contents, and usually writes it last, so its stated end can lie past the end of the file. Readers must accept that.
+
 The Metrics sub-structure is the same as an uncompressed METRICS entry (6 Int16 fields = 12 bytes): leftBearing, rightBearing, characterWidth, ascent, descent, attributes.
 
 ### SWIDTHS Table (PCF_SWIDTHS)

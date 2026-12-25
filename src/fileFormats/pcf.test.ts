@@ -27,6 +27,8 @@ describe('parseEncodings', () => {
 })
 
 import { parsePcf } from './pcfParser'
+import { writePcf } from './pcfWriter'
+import { loadFontFile } from '../fontLoad'
 import { bpr, getBit } from '../bitUtils'
 
 /** Minimal PCF: compressed metrics + bitmaps (MSBit-first, 1-byte rows), no encodings or accelerators. */
@@ -83,5 +85,43 @@ describe('parsePcf negative left bearing', () => {
     for (let x = 0; x < 4; x++) expect(bit(0, x), `A col ${x}`).toBe(true)
     expect(bit(0, 4)).toBe(false)
     for (let x = 2; x < 8; x++) expect(bit(1, x), `B col ${x}`).toBe(true)
+  })
+})
+
+describe('parsePcf table sizes', () => {
+  const PCF_BITMAPS = 1 << 3
+  const PCF_BDF_ACCELERATORS = 1 << 8
+  const font = loadFontFile('sample.ch8', Uint8Array.from({ length: 96 * 8 }, (_, i) => i * 37).buffer)
+
+  /** A written PCF, and the position of the size field for one of its tables. */
+  function pcfWithTable(type: number) {
+    const bytes = writePcf(font).slice()
+    const view = new DataView(bytes.buffer)
+    const count = view.getInt32(4, true)
+    for (let i = 0; i < count; i++) {
+      const entry = 8 + i * 16
+      if (view.getInt32(entry, true) === type) return { bytes, view, size: entry + 8, offset: view.getInt32(entry + 12, true) }
+    }
+    throw new Error('No such table')
+  }
+
+  // bdftopcf writes 72 bytes with ink bounds and 48 without
+  it.each([72, 48])('accepts the 100-byte size that bdftopcf gives a %i-byte accelerator table', length => {
+    const { bytes, view, size, offset } = pcfWithTable(PCF_BDF_ACCELERATORS)
+    expect(bytes.length - offset).toBe(72) // the last table, as in X11's own files
+    view.setInt32(size, 100, true)
+    expect(parsePcf(bytes.slice(0, offset + length).buffer).fontData).toEqual(parsePcf(writePcf(font).slice().buffer).fontData)
+  })
+
+  it('still rejects a file cut off inside the accelerator table', () => {
+    const { bytes, view, size, offset } = pcfWithTable(PCF_BDF_ACCELERATORS)
+    view.setInt32(size, 100, true)
+    expect(() => parsePcf(bytes.slice(0, offset + 47).buffer)).toThrow('PCF table extends past the end of the file')
+  })
+
+  it('still rejects any other table that runs past the end of the file', () => {
+    const { bytes, view, size, offset } = pcfWithTable(PCF_BITMAPS)
+    view.setInt32(size, bytes.length - offset + 1, true)
+    expect(() => parsePcf(bytes.buffer)).toThrow('PCF table extends past the end of the file')
   })
 })

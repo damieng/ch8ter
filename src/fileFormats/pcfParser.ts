@@ -26,6 +26,9 @@ const PCF_SWIDTHS = 1 << 6
 const PCF_GLYPH_NAMES = 1 << 7
 const PCF_BDF_ACCELERATORS = 1 << 8
 
+// Bytes of an accelerator table up to the end of maxbounds, all that is read here
+const ACCELERATORS_SIZE = 48
+
 // Format bits
 const PCF_BYTE_ORDER = 1 << 2  // 0=LSByte first, 1=MSByte first
 const PCF_BIT_ORDER = 1 << 3   // 0=LSBit first, 1=MSBit first
@@ -91,9 +94,14 @@ export function parsePcf(buffer: ArrayBuffer): PcfParseResult {
   // Every table offset and size comes from the file, so a truncated or corrupt
   // file can point outside it. Validate up front rather than letting the table
   // parsers trip over an out-of-range DataView read.
+  // bdftopcf records every accelerator table as 100 bytes but writes 48 or 72.
+  // It is usually the last table, so its stated end lies past the end of a
+  // perfectly good file: check only the part that is read.
   for (const entry of toc.values()) {
+    const accelerators = entry.type === PCF_ACCELERATORS || entry.type === PCF_BDF_ACCELERATORS
+    const needed = accelerators ? ACCELERATORS_SIZE : entry.size
     if (entry.offset < 0 || entry.size < 0 ||
-        entry.offset + entry.size > bytes.length) {
+        entry.offset + needed > bytes.length) {
       throw new Error('PCF table extends past the end of the file')
     }
   }
