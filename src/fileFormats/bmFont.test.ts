@@ -65,6 +65,29 @@ describe('bmFontParser', () => {
     expect(on(2, 2)).toBe(false)  // source (1,0): off
   })
 
+  it('keeps every glyph inside its own cell whatever its offsets', () => {
+    const char = (id: number, width: number, height: number, xoffset: number, yoffset: number) =>
+      `char id=${id} x=0 y=0 width=${width} height=${height} xoffset=${xoffset} yoffset=${yoffset} xadvance=8 page=0 chnl=15`
+    const desc = parseBmFont([
+      'info face="Offsets" size=8',
+      'common lineHeight=8 base=6 scaleW=32 scaleH=32 pages=1 packed=0',
+      'page id=0 file="p.png"',
+      char(65, 8, 2, 1, 0),   // widest glyph, pushed past its own width
+      char(66, 2, 2, -3, -1), // overhangs the origin on both sides
+      char(67, 1, 8, 0, 0),
+    ].join('\n'))
+    // Ink covers the glyphs only, so the page's background stays the common colour
+    const built = buildFontFromPage(desc, 0, makeImage(32, 32, (x, y) => x < 8 && y < 8))
+
+    expect(built.glyphWidth).toBe(9)
+    expect(built.glyphHeight).toBe(8)
+    const rows = (glyph: number) => Array.from({ length: 8 }, (_, y) =>
+      (built.fontData[(glyph * 8 + y) * 2] << 8) | built.fontData[(glyph * 8 + y) * 2 + 1])
+    expect(rows(0)).toEqual([0x7f80, 0x7f80, 0, 0, 0, 0, 0, 0])
+    expect(rows(1)).toEqual([0xc000, 0xc000, 0, 0, 0, 0, 0, 0])
+    expect(rows(2)).toEqual(Array(8).fill(0x8000))
+  })
+
   it('rejects missing pages and oversized ranges', () => {
     const desc = parseBmFont(DESCRIPTOR)
     expect(() => buildFontFromPage(desc, 3, makeImage(8, 8, () => false))).toThrow('no chars')

@@ -4,6 +4,8 @@
 // common text format. A descriptor references one or more PNG texture pages
 // that hold the actual glyph pixels.
 
+import { setBit } from '../bitUtils'
+
 export interface BmFontChar {
   id: number       // unicode codepoint
   x: number
@@ -158,8 +160,12 @@ export function buildFontFromPage(
     throw new Error(`BMFont character range too large (${minId}..${maxId}). Maximum is 65536 glyphs.`)
   }
 
-  const cellW = Math.max(1, Math.max(...chars.map(c => c.width)))
-  const cellH = Math.max(1, Math.max(...chars.map(c => c.yoffset + c.height)))
+  // The cell has to hold each glyph where its offsets put it. There is no room
+  // left of or above the cell, so a glyph that overhangs there starts at the edge.
+  const left = (c: BmFontChar) => Math.max(0, c.xoffset)
+  const top = (c: BmFontChar) => Math.max(0, c.yoffset)
+  const cellW = Math.max(1, ...chars.map(c => left(c) + c.width))
+  const cellH = Math.max(1, ...chars.map(c => top(c) + c.height))
   const bpr = Math.ceil(cellW / 8)
   const bpg = cellH * bpr
   const fontData = new Uint8Array(span * bpg)
@@ -175,8 +181,7 @@ export function buildFontFromPage(
         const sy = c.y + y
         if (sx < 0 || sx >= image.width || sy < 0 || sy >= image.height) continue
         if (!isOn(sx, sy)) continue
-        const row = (c.yoffset + y) * bpr
-        fontData[idx * bpg + row + ((c.xoffset + x) >> 3)] |= 0x80 >> ((c.xoffset + x) & 7)
+        setBit(fontData, idx * bpg + (top(c) + y) * bpr, left(c) + x)
       }
     }
     populated.add(idx)
