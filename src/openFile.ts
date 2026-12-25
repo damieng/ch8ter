@@ -12,6 +12,7 @@ import type { ContainerFont, ContainerMeta, FontContainer } from './store'
 import type { Charset } from './charsets'
 import type { ComSingleResult } from './fileFormats/comOpener'
 import { parseFon } from './fileFormats/fonParser'
+import { isWindowsFnt, windowsFntCharset } from './fileFormats/windowsFntParser'
 import { C64_ROM, parseC64Rom, screenFormat } from './fileFormats/screenFontParser'
 import { parseCpi } from './fileFormats/cpiParser'
 import { decompressCpx } from './fileFormats/cpxDecoder'
@@ -98,6 +99,7 @@ function openFon(name: string, buf: ArrayBuffer): OpenOutcome {
   const fonts: ContainerFont[] = result.fonts.map(f => ({
     label: `${f.fnt.glyphWidth}x${f.fnt.glyphHeight}`,
     codepage: winCharsetToCodepage(parseInt(f.fnt.meta?.properties?.CHARSET ?? '1')),
+    charsetKey: windowsFntCharset(f.fnt.meta),
     ...EMPTY_DEVICE,
     startChar: f.fnt.startChar,
     width: f.fnt.glyphWidth,
@@ -308,7 +310,7 @@ interface FormatRoute {
 const ROUTES: FormatRoute[] = [
   { errorLabel: 'Failed to open Fonts4OS5 font', matches: n => n.endsWith('.prc'), open: openPrc },
   { errorLabel: 'Failed to open disk image', matches: isFontDisk, open: openDisk },
-  { errorLabel: 'Failed to open FON', matches: n => n.endsWith('.fon'), open: openFon },
+  { errorLabel: 'Failed to open FON', matches: (n, buf) => n.endsWith('.fon') && !isWindowsFnt(buf), open: openFon },
   { errorLabel: 'Failed to decompress CPX', matches: n => n.endsWith('.cpx'), open: openCpx },
   { errorLabel: 'Failed to open CPI', matches: n => n.endsWith('.cpi'), open: openCpi },
   { errorLabel: 'Failed to open TAP', matches: n => n.endsWith('.tap'), open: openTap },

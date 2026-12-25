@@ -15,6 +15,7 @@ import { parseYaff } from './fileFormats/yaffParser'
 import { parseDraw } from './fileFormats/drawParser'
 import { parseFzx } from './fileFormats/fzxParser'
 import { openFnt } from './fileFormats/fntOpener'
+import { isWindowsFnt, windowsFntCharset } from './fileFormats/windowsFntParser'
 import { openCom } from './fileFormats/comOpener'
 import { parsePcf } from './fileFormats/pcfParser'
 import { parsePdbFont } from './fileFormats/pdbFontParser'
@@ -238,7 +239,8 @@ export function loadFontFile(
     })
   }
 
-  if (lower.endsWith('.fnt')) {
+  // Some .fon files are a bare FNT resource, without the library around it
+  if (lower.endsWith('.fnt') || (lower.endsWith('.fon') && isWindowsFnt(buf))) {
     const result = openFnt(buf)
     const meta = result.source === 'atari8bit' ? { format: 'Atari 8-Bit', properties: {} }
       : result.source === 'gdos' ? { ...result.meta, format: 'Atari ST GDOS' }
@@ -250,7 +252,7 @@ export function loadFontFile(
       detectedCharset: result.source === 'atari8bit' ? 'atari'
         : result.source === 'gdos' ? 'atarist'
         : result.source === 'vfont' || result.source === 'dos' ? 'cp437'
-        : 'iso8859_1',
+        : (result.source === 'windows' && windowsFntCharset(result.meta)) || 'iso8859_1',
       useCalcMissing: true, source: result.source,
       ascender: result.source === 'gdos' ? result.ascender : undefined,
       descender: result.source === 'gdos' ? result.descender : undefined,

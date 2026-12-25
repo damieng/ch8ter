@@ -5,6 +5,8 @@ import { writeTap } from './fileFormats/tapWriter'
 import { writeFzx } from './fileFormats/fzxWriter'
 import { writeEgaCom } from './fileFormats/egaComWriter'
 import { writeFon } from './fileFormats/fonWriter'
+import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
+import { loadFontFile } from './fontLoad'
 import { writeGeosCvt } from './fileFormats/geosWriter'
 
 function toBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -196,6 +198,34 @@ describe('describeOpenedFile: FON containers', () => {
     expect(font.height).toBe(8)
     // A numeric codepage or 0 for DEFAULT/SYMBOL, never undefined
     expect(typeof font.codepage).toBe('number')
+  })
+})
+
+describe('Windows font charsets', () => {
+  const fnt = (charset: number) => toBuffer(writeWindowsFnt(fontData({ meta: { properties: { CHARSET: String(charset) } } }) as never))
+
+  it.each([[0, 'win1252'], [204, 'win1251'], [161, 'win1253'], [238, 'win1250'], [255, 'cp437']])(
+    'opens a .fnt with dfCharSet %i as %s', (charset, expected) => {
+      expect(loadFontFile('font.fnt', fnt(charset)).detectedCharset).toBe(expected)
+    })
+
+  it('keeps Latin-1 for charsets that name no code page', () => {
+    for (const charset of [1, 2, 128]) expect(loadFontFile('font.fnt', fnt(charset)).detectedCharset).toBe('iso8859_1')
+  })
+
+  it('passes the charset on for fonts in a .fon library', () => {
+    const lib = writeFon(fontData({ meta: { properties: { CHARSET: '204' } } }) as never)
+    const out = describeOpenedFile('cyr.fon', toBuffer(lib))
+    if (out.kind !== 'container') throw new Error(out.kind)
+    expect(out.descriptor.fonts[0].charsetKey).toBe('win1251')
+    expect(out.descriptor.fonts[0].codepage).toBe(1251)
+  })
+
+  it('opens a .fon that is a bare FNT, without the library around it', () => {
+    const out = describeOpenedFile('FixedMedium9x15.fon', fnt(255))
+    if (out.kind !== 'font') throw new Error(out.kind)
+    expect(out.descriptor.result.detectedCharset).toBe('cp437')
+    expect(out.descriptor.result.glyphCount).toBe(96)
   })
 })
 
