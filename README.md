@@ -28,6 +28,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | AngelCode BMFont | `.fnt` + `.png` / `.tga` | ✓ | ✓ | Loads text and binary descriptors; saves text + PNG. Drop descriptor and pages together |
 | Atari 8-bit | `.fnt` | ✓ | ✓ | |
 | Atari ST GDOS | `.fnt` | ✓ | ✓ | Source auto-detected |
+| Atari ST screen font | `.fnt` | ✓ | ✗ | 8×16 DEGAS fonts and system font replacements |
 | BBC Micro | `.bbc` | ✓ | ✓ | Also detected by magic bytes |
 | BBC Micro DFS | `.ssd` | ✓ | ✓ | VDU 23 fonts on a single-sided disk |
 | C64 GEOS | `.cvt` | ✓ | ✓ | One point size per VLIR record; opens as container. Also opens without the extension, and geoPublish mega fonts |

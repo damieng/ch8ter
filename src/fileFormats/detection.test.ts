@@ -194,6 +194,45 @@ describe('openFnt detection', () => {
     }
   })
 
+  it('reads a DEGAS font: 128 glyphs of 8×16 and a trailing word', () => {
+    const data = new Uint8Array(2048)
+    data.set([0x10, 0x28, 0x44], 65 * 16)
+    for (const [size, word] of [[2050, 0], [2050, 1], [2176, 1]]) {
+      const bytes = new Uint8Array(size)
+      bytes.set(data)
+      bytes[2049] = word
+      const font = loadFontFile('SCRIPT.FNT', bytes.buffer)
+      expect(font.source).toBe('atarist')
+      expect(font.detectedCharset).toBe('atarist')
+      expect([font.glyphWidth, font.glyphHeight, font.glyphCount, font.startChar]).toEqual([8, 16, 128, 0])
+      expect(font.fontData).toEqual(data)
+    }
+  })
+
+  it('does not take other files of a DEGAS size for a DEGAS font', () => {
+    const word = new Uint8Array(2050).fill(0, 0, 2048)
+    word.set([0x12, 0x34], 2048)
+    expect(() => openFnt(word.buffer)).toThrow()
+    const padding = new Uint8Array(2176)
+    padding[2100] = 1
+    expect(() => openFnt(padding.buffer)).toThrow()
+  })
+
+  it('tells an Atari ST row-by-row font from a DOS dump by its blank space', () => {
+    const glyphs = new Uint8Array(4096)
+    for (let glyph = 0; glyph < 256; glyph++)
+      for (let row = 0; row < 16; row++) glyphs[glyph * 16 + row] = glyph === 32 ? 0 : glyph ^ (row * 7) || 1
+    const rows = new Uint8Array(4096)
+    for (let i = 0; i < 4096; i++) rows[(i % 16) * 256 + (i >> 4)] = glyphs[i]
+
+    const st = loadFontFile('system.fnt', rows.buffer)
+    expect(st.detectedCharset).toBe('atarist')
+    expect(st.fontData).toEqual(glyphs)
+    const dos = loadFontFile('VGA.FNT', glyphs.buffer)
+    expect(dos.detectedCharset).toBe('cp437')
+    expect(dos.fontData).toEqual(glyphs)
+  })
+
   it('still reports the GDOS error for a file that is not 256 DOS glyphs', () => {
     expect(() => openFnt(new ArrayBuffer(2000))).toThrow()
   })
