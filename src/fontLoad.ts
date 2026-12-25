@@ -202,7 +202,7 @@ export function loadFontFile(
   const comFormat = isComFormat(input) ? input : undefined
   if (comFormat || lower.endsWith('.com')) {
     const { id, charset, fonts } = openCom(buf, comFormat)
-    return makeResult({ ...fonts[0], fontName: name, detectedCharset: charset, source: id })
+    return makeResult({ ...fonts[0], fontName: fonts[0].fontName ?? name, detectedCharset: charset, source: id })
   }
 
   if (lower.endsWith('.draw')) {

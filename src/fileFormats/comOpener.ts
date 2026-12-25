@@ -9,12 +9,15 @@ import { isEgaCom, parseEgaCom } from './egaComParser'
 import { isTsrCom, parseTsrCom } from './tsrComParser'
 import { isCpmCom, parseCpm } from './cpmParser'
 import { isFontManiaCom, parseFontManiaCom } from './fontManiaComParser'
+import { isVfontCom, parseVfontCom } from './vfontComParser'
 
 export interface ComFont {
   fontData: Uint8Array
   startChar: number
   glyphWidth: number
   glyphHeight: number
+  /** Name stored in the file, which tells fonts of one size apart. */
+  fontName?: string
 }
 
 interface ComFormat<Id extends string> extends FormatCandidate<ComFont, Id> {
@@ -29,6 +32,7 @@ export const COM_FORMATS = registry([
   { id: 'tsr', label: 'PC Magazine TSR', charset: 'cp437', accepts: isTsrCom, parse: parseTsrCom },
   { id: 'ega', label: 'EGA/VGA', charset: 'cp437', accepts: isEgaCom, parse: buf => [parseEgaCom(buf)] },
   { id: 'fontmania', label: 'Font Mania', charset: 'cp437', accepts: isFontManiaCom, parse: buf => [parseFontManiaCom(buf)] },
+  { id: 'vfont', label: 'VFONT', charset: 'cp437', accepts: isVfontCom, parse: parseVfontCom },
   { id: 'cpm', label: 'CP/M Plus', charset: 'cpm', accepts: isCpmCom, parse: buf => [parseCpm(buf)] },
 ])
 

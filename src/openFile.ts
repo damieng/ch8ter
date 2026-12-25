@@ -287,8 +287,8 @@ function comFonts(name: string, match: ComMatch): OpenOutcome {
     kind: 'fonts',
     charsetKey: match.charset,
     descriptors: match.fonts.map(font => ({
-      // Several fonts in one .com are told apart by their cell size
-      name: match.fonts.length > 1 ? `${name} (${font.glyphWidth}×${font.glyphHeight})` : name,
+      // Several fonts in one .com are told apart by their name or cell size
+      name: match.fonts.length > 1 ? `${name} (${font.fontName ?? `${font.glyphWidth}×${font.glyphHeight}`})` : name,
       result: comFontToConversionData(font, match),
     })),
   }
@@ -368,7 +368,7 @@ function comFontToConversionData(result: ComFont, match: ComMatch): FontConversi
     encodings: null,
     glyphMeta: null,
     populated: null,
-    fontName: '',
+    fontName: result.fontName ?? '',
     spacingMode: 'monospace',
     detectedCharset: match.charset,
     useCalcMissing: false,
