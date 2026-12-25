@@ -323,7 +323,7 @@ export function PngImportDialog({ file, onClose }: Props) {
             selectColor(inkColor)
           }
         }}>
-        <DialogHeader title={title} onClose={onClose} />
+        <DialogHeader title={title} />
         <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
         {/* Settings bar */}
         <ControlGroup surface="row" layout="settings" label="PNG import settings">
