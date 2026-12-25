@@ -14,7 +14,7 @@ import { parsePsf, type PsfParseResult } from './fileFormats/psfParser'
 import { parseYaff } from './fileFormats/yaffParser'
 import { parseDraw } from './fileFormats/drawParser'
 import { parseFzx } from './fileFormats/fzxParser'
-import { openFnt } from './fileFormats/fntOpener'
+import { openFnt, parseDosHeightFont } from './fileFormats/fntOpener'
 import { isWindowsFnt, windowsFntCharset } from './fileFormats/windowsFntParser'
 import { isComFormat, openCom, type ComFormatId } from './fileFormats/comOpener'
 import { parsePcf } from './fileFormats/pcfParser'
@@ -267,6 +267,11 @@ export function loadFontFile(
       descender: result.source === 'gdos' ? result.descender : undefined,
     })
   }
+
+  // No `source`: the extension leaves no doubt that this is a DOS font, so the
+  // app need not ask about MSX as it does for an 8-row .fnt
+  const dosFont = parseDosHeightFont(lower, buf)
+  if (dosFont) return makeResult({ ...dosFont, fontName: name, detectedCharset: 'cp437', useCalcMissing: true })
 
   if (lower.endsWith('.pcf')) {
     const result = parsePcf(buf)
