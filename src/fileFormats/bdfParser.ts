@@ -46,6 +46,21 @@ function hexByte(a: number, b: number): number {
   return (H[a] << 4) | H[b]
 }
 
+/** [width, height, x offset, y offset] of the box around every glyph's own BBX. */
+function glyphBounds(lines: string[]): [number, number, number, number] {
+  let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity
+  for (const line of lines) {
+    if (!line.startsWith('BBX ')) continue
+    const [w, h, x, y] = line.split(/\s+/).slice(1).map(Number)
+    if (!(w > 0 && h > 0) || !Number.isFinite(x) || !Number.isFinite(y)) continue
+    left = Math.min(left, x)
+    bottom = Math.min(bottom, y)
+    right = Math.max(right, x + w)
+    top = Math.max(top, y + h)
+  }
+  return right > left ? [right - left, top - bottom, left, bottom] : [0, 0, 0, 0]
+}
+
 export function parseBdf(text: string): BdfParseResult {
   const lines = text.split(/\r?\n/)
   let fontBBW = 0, fontBBH = 0, fontBBOffX = 0, fontBBOffY = 0
@@ -97,6 +112,9 @@ export function parseBdf(text: string): BdfParseResult {
     }
     i++
   }
+
+  // A piece cut from a larger font has no header, so its glyphs set the cell
+  if (!(fontBBW > 0 && fontBBH > 0)) [fontBBW, fontBBH, fontBBOffX, fontBBOffY] = glyphBounds(lines)
 
   // Scan for encoding range and count (fast pre-scan)
   let minEnc = 0x7FFFFFFF, maxEnc = -1
