@@ -580,7 +580,12 @@ function loadDefaultCharset(): Charset {
  */
 export const defaultCharset = signal<Charset>(loadDefaultCharset())
 if (hasLocalStorage) {
-  effect(() => { localStorage.setItem(CHARSET_KEY, defaultCharset.value) })
+  effect(() => {
+    const charset = defaultCharset.value
+    try {
+      localStorage.setItem(CHARSET_KEY, charset)
+    } catch { /* Storage is full; only the remembered default is lost */ }
+  })
 }
 
 // --- Pure charset utilities ---

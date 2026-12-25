@@ -23,7 +23,7 @@ import {
 } from "../store"
 import { detectArchive, openArchive } from "../containers/archive"
 import { registerFileOpener } from "../fileOpener"
-import { parseWorkspaceFile } from "../persistence"
+import { autosaveWarning, parseWorkspaceFile } from "../persistence"
 import { loadFontFile, type FontConversionData } from "../fontLoad"
 import { describeOpenedFile, type FontDescriptor, type OpenOutcome } from "../openFile"
 import { DialogHeader, DialogActions } from "../components/DialogHeader"
@@ -706,6 +706,14 @@ export function AppPane() {
         )}
         {error && createPortal(
           <ErrorDialog title={error.title} message={error.message} onClose={() => setError(null)} />,
+          document.body,
+        )}
+        {autosaveWarning.value && createPortal(
+          <ErrorDialog
+            title="Autosave is not working"
+            message={"This browser's storage is full or unavailable, so your latest changes are not being autosaved. If you reload, you will go back to the last autosave.\n\nYou can keep working. To keep your changes, save your fonts or choose Export Workspace… from the Workspace menu. Autosave starts again when everything fits, for example after you close a large font."}
+            onClose={() => { autosaveWarning.value = false }}
+          />,
           document.body,
         )}
         {confirmAction && (

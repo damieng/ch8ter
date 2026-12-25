@@ -21,6 +21,11 @@ describe('dialogs opened by dropping a file or following a link', () => {
   }
 })
 
+it('tells the user when autosave stops working', () => {
+  const appPane = readFileSync(join(__dirname, 'panes', 'AppPane.tsx'), 'utf8')
+  expect(appPane).toMatch(/autosaveWarning\.value && createPortal\(\s*<ErrorDialog\b/)
+})
+
 describe('dialog chrome', () => {
   it('finds the dialogs', () => {
     expect(dialogs.length).toBeGreaterThan(10)
