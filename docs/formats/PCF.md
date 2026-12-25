@@ -298,6 +298,14 @@ inkMaxBounds    : Metrics (12 bytes) - maximum ink metrics
 
 The table is therefore 48 bytes long, or 72 with ink bounds. `bdftopcf` always records its size as 100 in the table of contents, and usually writes it last, so its stated end can lie past the end of the file. Readers must accept that.
 
+X11 trusts this table without checking the glyphs, so a writer must calculate it from their metrics:
+
+- `maxOverlap` is the largest `rightBearing - characterWidth`
+- `noOverlap` is set when `maxOverlap` is no more than the smallest left bearing
+- `constantMetrics` is set when `minBounds` equals `maxBounds`, and `constantWidth` when only their widths need to match
+- `terminalFont` is set when the metrics are constant and each glyph exactly fills its cell
+- `inkInside` is set when no glyph reaches outside its advance width or the font's ascent and descent
+
 The Metrics sub-structure is the same as an uncompressed METRICS entry (6 Int16 fields = 12 bytes): leftBearing, rightBearing, characterWidth, ascent, descent, attributes.
 
 ### SWIDTHS Table (PCF_SWIDTHS)

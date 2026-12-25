@@ -56,6 +56,15 @@ export function writePcf(params: FontWriteData): Uint8Array {
     }
   })
 
+  // Font-wide summary of the metrics. X11 trusts it and never checks the glyphs,
+  // so a proportional font must not claim one width. Only the advance varies here.
+  const widths = glyphMetrics.map(m => m.characterWidth)
+  const min = { ...glyphMetrics[0], characterWidth: widths.reduce((a, b) => Math.min(a, b)) }
+  const max = { ...glyphMetrics[0], characterWidth: widths.reduce((a, b) => Math.max(a, b)) }
+  const constantWidth = min.characterWidth === max.characterWidth
+  const terminalFont = constantWidth && max.characterWidth === w
+  const maxOverlap = w - min.characterWidth
+
   // Build glyph names
   const glyphNamesList = included.map(({ srcIdx, cp }) => {
     const gm = glyphMeta?.[srcIdx]
@@ -97,8 +106,8 @@ export function writePcf(params: FontWriteData): Uint8Array {
   addProp('POINT_SIZE', (meta?.pointSize || h) * 10, false)
   addProp('RESOLUTION_X', meta?.xDpi || 75, false)
   addProp('RESOLUTION_Y', meta?.yDpi || 75, false)
-  addProp('SPACING', 'C', true)
-  addProp('AVERAGE_WIDTH', w * 10, false)
+  addProp('SPACING', terminalFont ? 'C' : constantWidth ? 'M' : 'P', true)
+  addProp('AVERAGE_WIDTH', Math.round(widths.reduce((a, b) => a + b) * 10 / numGlyphs), false)
   addProp('CHARSET_REGISTRY', 'ISO10646', true)
   addProp('CHARSET_ENCODING', '1', true)
   addProp('FONT_ASCENT', baseline, false)
@@ -306,47 +315,23 @@ export function writePcf(params: FontWriteData): Uint8Array {
   const accelView = new DataView(accelTable.buffer)
   let ap = 0
   accelView.setInt32(ap, FORMAT_MSBYTE_MSBIT, true); ap += 4
-  // Flags: noOverlap=1, constantMetrics=0, terminalFont=1, constantWidth=1,
-  //        inkInside=1, inkMetrics=0, drawDirection=0, padding=0
-  accelView.setUint8(ap, 1); ap += 1 // noOverlap
-  accelView.setUint8(ap, 0); ap += 1 // constantMetrics
-  accelView.setUint8(ap, 1); ap += 1 // terminalFont
-  accelView.setUint8(ap, 1); ap += 1 // constantWidth
-  accelView.setUint8(ap, 1); ap += 1 // inkInside
+  accelView.setUint8(ap, Number(maxOverlap <= min.leftBearing)); ap += 1 // noOverlap
+  accelView.setUint8(ap, Number(constantWidth)); ap += 1 // constantMetrics: nothing else varies
+  accelView.setUint8(ap, Number(terminalFont)); ap += 1 // terminalFont
+  accelView.setUint8(ap, Number(constantWidth)); ap += 1 // constantWidth
+  accelView.setUint8(ap, Number(maxOverlap <= 0)); ap += 1 // inkInside: every glyph fills the cell vertically
   accelView.setUint8(ap, 0); ap += 1 // inkMetrics
   accelView.setUint8(ap, 0); ap += 1 // drawDirection
   accelView.setUint8(ap, 0); ap += 1 // padding
   accelView.setInt32(ap, baseline, false); ap += 4  // fontAscent
   accelView.setInt32(ap, descent, false); ap += 4   // fontDescent
-  accelView.setInt32(ap, 0, false); ap += 4         // maxOverlap
-  // minbounds (uncompressed: 6 int16)
-  accelView.setInt16(ap, 0, false); ap += 2     // leftBearing
-  accelView.setInt16(ap, w, false); ap += 2     // rightBearing
-  accelView.setInt16(ap, w, false); ap += 2     // characterWidth
-  accelView.setInt16(ap, baseline, false); ap += 2  // ascent
-  accelView.setInt16(ap, descent, false); ap += 2   // descent
-  accelView.setInt16(ap, 0, false); ap += 2     // attributes
-  // maxbounds
-  accelView.setInt16(ap, 0, false); ap += 2     // leftBearing
-  accelView.setInt16(ap, w, false); ap += 2     // rightBearing
-  accelView.setInt16(ap, w, false); ap += 2     // characterWidth
-  accelView.setInt16(ap, baseline, false); ap += 2  // ascent
-  accelView.setInt16(ap, descent, false); ap += 2   // descent
-  accelView.setInt16(ap, 0, false); ap += 2     // attributes
-  // ink minbounds (same)
-  accelView.setInt16(ap, 0, false); ap += 2
-  accelView.setInt16(ap, w, false); ap += 2
-  accelView.setInt16(ap, w, false); ap += 2
-  accelView.setInt16(ap, baseline, false); ap += 2
-  accelView.setInt16(ap, descent, false); ap += 2
-  accelView.setInt16(ap, 0, false); ap += 2
-  // ink maxbounds (same)
-  accelView.setInt16(ap, 0, false); ap += 2
-  accelView.setInt16(ap, w, false); ap += 2
-  accelView.setInt16(ap, w, false); ap += 2
-  accelView.setInt16(ap, baseline, false); ap += 2
-  accelView.setInt16(ap, descent, false); ap += 2
-  accelView.setInt16(ap, 0, false); ap += 2
+  accelView.setInt32(ap, maxOverlap, false); ap += 4 // maxOverlap
+  // minbounds, maxbounds, then the same again for ink (uncompressed: 6 int16)
+  for (const m of [min, max, min, max]) {
+    for (const v of [m.leftBearing, m.rightBearing, m.characterWidth, m.ascent, m.descent, 0]) {
+      accelView.setInt16(ap, v, false); ap += 2
+    }
+  }
 
   // Assemble all tables
   const tables: { type: number; data: Uint8Array }[] = [

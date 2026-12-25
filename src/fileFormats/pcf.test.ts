@@ -88,6 +88,48 @@ describe('parsePcf negative left bearing', () => {
   })
 })
 
+describe('writePcf accelerators', () => {
+  const PCF_ACCELERATORS = 1 << 1
+  const PCF_BDF_ACCELERATORS = 1 << 8
+
+  /** Two 8-pixel cells, "A" and "B", with the given advance widths. */
+  function fontWithAdvances(...advances: number[]) {
+    const font = loadFontFile('sample.ch8', new Uint8Array(16).fill(0x80).buffer, { startChar: 65 })
+    return { ...font, glyphMeta: advances.map(width => ({ dwidth: [width, 0] as [number, number] })) }
+  }
+
+  function accelerators(bytes: Uint8Array, type: number) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset)
+    for (let i = 0; i < view.getInt32(4, true); i++) {
+      const entry = 8 + i * 16
+      if (view.getInt32(entry, true) !== type) continue
+      const at = view.getInt32(entry + 12, true)
+      const [noOverlap, constantMetrics, terminalFont, constantWidth, inkInside] = bytes.subarray(at + 4)
+      return {
+        noOverlap, constantMetrics, terminalFont, constantWidth, inkInside,
+        maxOverlap: view.getInt32(at + 20), minWidth: view.getInt16(at + 28), maxWidth: view.getInt16(at + 40),
+      }
+    }
+  }
+
+  it.each([
+    ['a character cell font', [8, 8], 'C', '80',
+      { noOverlap: 1, constantMetrics: 1, terminalFont: 1, constantWidth: 1, inkInside: 1, maxOverlap: 0, minWidth: 8, maxWidth: 8 }],
+    ['one width that is not the cell width', [6, 6], 'M', '60',
+      { noOverlap: 0, constantMetrics: 1, terminalFont: 0, constantWidth: 1, inkInside: 0, maxOverlap: 2, minWidth: 6, maxWidth: 6 }],
+    ['a proportional font', [2, 9], 'P', '55',
+      { noOverlap: 0, constantMetrics: 0, terminalFont: 0, constantWidth: 0, inkInside: 0, maxOverlap: 6, minWidth: 2, maxWidth: 9 }],
+  ])('describes %s', (_, advances, spacing, averageWidth, expected) => {
+    const bytes = writePcf(fontWithAdvances(...advances))
+    expect(accelerators(bytes, PCF_ACCELERATORS)).toEqual(expected)
+    expect(accelerators(bytes, PCF_BDF_ACCELERATORS)).toEqual(expected)
+
+    const read = parsePcf(bytes.slice().buffer)
+    expect(read.meta.properties).toMatchObject({ SPACING: spacing, AVERAGE_WIDTH: averageWidth })
+    expect(read.glyphMeta?.map(g => g?.dwidth?.[0])).toEqual(advances)
+  })
+})
+
 describe('parsePcf table sizes', () => {
   const PCF_BITMAPS = 1 << 3
   const PCF_BDF_ACCELERATORS = 1 << 8
