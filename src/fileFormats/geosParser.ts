@@ -17,15 +17,21 @@
 // difference of its end and start coordinates.
 //
 // Mega fonts (geoPublish) split the bitmap across records 48-53 ($20-$2F,
-// $30-$3F, ... $70-$7F); record 54 holds only an x-coordinate table.
+// $30-$3F, ... $70-$7F), each with its own x-coordinate table in which the
+// other characters are 1 pixel wide; record 54 holds only the x-coordinate
+// table for the whole set.
 //
-// CVT container layout (254-byte blocks):
-//   block 0  directory entry (30 bytes) + "PRG formatted GEOS file V1.0"
-//   block 1  INFO block (font id at $80, record lengths at $61, point
-//            sizes at $82)
-//   block 2  VLIR record index: byte pairs (sector count, bytes in last
-//            sector), $00 $FF = record absent, $00 $00 = end
-//   block 3+ record data, concatenated in record order
+// CVT container layout. Each block is a 256-byte disk sector without its two
+// link bytes, so offsets are two less than in descriptions of GEOS sectors:
+//   block 0  directory entry (30 bytes, GEOS file type at 22: 8 = font) +
+//            "PRG formatted GEOS file V1.0" (or SEQ)
+//   block 1  INFO block (record lengths at $5F, font id at $7E, point
+//            sizes at $80)
+//   block 2  VLIR record index: 127 byte pairs (sector count, position of the
+//            last byte in the last sector), $00 $FF = record absent,
+//            $00 $00 = end. Positions count the link bytes, so a full sector
+//            is 255 and a last sector holds one byte less than its position.
+//   block 3+ record data in record order, each record starting on a new block
 //
 // References: Bits'N'Picas "GEOS Font Format" (R. Bettencourt),
 // "CVT (ConVerT containers)" (J. Forster/STA), pagetable.com geoWrite #3.
@@ -44,13 +50,24 @@ export interface GeosFontSet {
 export const GEOS_FIRST_CHAR = 0x20
 const GEOS_NUM_CHARS = 96
 const BLOCK_SIZE = 254
+const NUM_RECORDS = BLOCK_SIZE / 2
+const GEOS_TYPE = 22
+const GEOS_TYPE_FONT = 8
 
 /** Check the CVT signature at offset 30. */
 export function isGeosCvt(bytes: Uint8Array): boolean {
   if (bytes.length < 30 + 28) return false
   const sig = String.fromCharCode(...bytes.subarray(30, 30 + 28))
-  return sig === 'PRG formatted GEOS file V1.0'
-    || sig === 'PRG truncated GEOS file V1.0'
+  return /^(PRG|SEQ) (formatted|truncated) GEOS file V1\.0$/.test(sig)
+}
+
+/**
+ * ch8ter 0.12.0 and earlier wrote records end to end, one byte short in the
+ * index and with file type 6. Its INFO block starts with a pointer where a
+ * real one has the icon size, which tells those files apart.
+ */
+function isUnpadded(bytes: Uint8Array): boolean {
+  return bytes[GEOS_TYPE] === 6 && bytes[BLOCK_SIZE] === 0x40 && bytes[BLOCK_SIZE + 1] === 0
 }
 
 interface RecordEntry {
@@ -61,17 +78,18 @@ interface RecordEntry {
 /** Split the CVT into VLIR records using the record index block. */
 function readRecords(bytes: Uint8Array): Map<number, RecordEntry> {
   const records = new Map<number, RecordEntry>()
+  const unpadded = isUnpadded(bytes)
   const indexOff = 2 * BLOCK_SIZE
   let dataOff = 3 * BLOCK_SIZE
 
-  for (let rec = 1; rec <= 127; rec++) {
+  for (let rec = 1; rec < NUM_RECORDS; rec++) {
     const p = indexOff + rec * 2
     if (p + 2 > bytes.length) break
     const count = bytes[p]
     const lastIdx = bytes[p + 1]
     if (count === 0 && lastIdx === 0) break          // end of record chain
     if (count === 0 && lastIdx === 0xFF) continue    // record absent
-    const length = (count - 1) * BLOCK_SIZE + lastIdx
+    const length = (count - 1) * BLOCK_SIZE + (unpadded ? lastIdx : lastIdx - 1)
     if (length <= 0) continue
     if (dataOff + length > bytes.length) {
       // Truncated CVT: take what is there
@@ -79,7 +97,7 @@ function readRecords(bytes: Uint8Array): Map<number, RecordEntry> {
       break
     }
     records.set(rec, { offset: dataOff, length })
-    dataOff += length
+    dataOff += unpadded ? length : count * BLOCK_SIZE
   }
   return records
 }
@@ -124,6 +142,12 @@ function parseRecord(
       widths.push(end - start)
     }
   }
+  if (onlyChars) {
+    for (let i = 0; i < GEOS_NUM_CHARS; i++) {
+      const charCode = GEOS_FIRST_CHAR + i
+      if (charCode < onlyChars[0] || charCode > onlyChars[1]) widths[i] = 0
+    }
+  }
 
   const cellW = Math.max(1, ...widths)
   const cellH = height
@@ -134,8 +158,6 @@ function parseRecord(
   const glyphMeta: ({ dwidth: [number, number] } | null)[] = new Array(GEOS_NUM_CHARS).fill(null)
 
   for (let i = 0; i < GEOS_NUM_CHARS; i++) {
-    const charCode = GEOS_FIRST_CHAR + i
-    if (onlyChars && (charCode < onlyChars[0] || charCode > onlyChars[1])) continue
     const width = widths[i]
     if (width <= 0) continue
 
@@ -165,10 +187,37 @@ function parseRecord(
   }
 }
 
+/** Combine the records of a mega font, each of which holds 16 of the characters. */
+function mergeParts(parts: GeosFontSet[]): GeosFontSet {
+  // Each part is only as wide as its own widest character
+  const glyphWidth = Math.max(...parts.map(p => p.glyphWidth))
+  const glyphHeight = Math.max(...parts.map(p => p.glyphHeight))
+  const outBpr = Math.ceil(glyphWidth / 8)
+  const outBpg = glyphHeight * outBpr
+  const fontData = new Uint8Array(GEOS_NUM_CHARS * outBpg)
+  const populated = new Set<number>()
+  const glyphMeta: GeosFontSet['glyphMeta'] = new Array(GEOS_NUM_CHARS).fill(null)
+  for (const part of parts) {
+    const partBpr = Math.ceil(part.glyphWidth / 8)
+    for (const i of part.populated) {
+      populated.add(i)
+      glyphMeta[i] = part.glyphMeta[i]
+      for (let y = 0; y < part.glyphHeight; y++) {
+        const src = (i * part.glyphHeight + y) * partBpr
+        fontData.set(part.fontData.subarray(src, src + partBpr), i * outBpg + y * outBpr)
+      }
+    }
+  }
+  return { size: 0, ascent: parts[0].ascent, glyphWidth, glyphHeight, fontData, populated, glyphMeta }
+}
+
 /** Parse a .cvt GEOS font file into one glyph set per point size. */
 export function parseGeosCvt(bytes: Uint8Array): GeosFontSet[] {
   if (!isGeosCvt(bytes)) {
     throw new Error('Not a GEOS CVT file (missing "PRG formatted GEOS file V1.0" signature)')
+  }
+  if (bytes[GEOS_TYPE] !== GEOS_TYPE_FONT && !isUnpadded(bytes)) {
+    throw new Error(`This GEOS file is not a font (GEOS file type ${bytes[GEOS_TYPE]})`)
   }
 
   const records = readRecords(bytes)
@@ -190,7 +239,6 @@ export function parseGeosCvt(bytes: Uint8Array): GeosFontSet[] {
     })()
 
   if (isMega) {
-    let merged: GeosFontSet | null = null
     const parts: GeosFontSet[] = []
     for (let r = 0; r < 6; r++) {
       const entry = records.get(48 + r)
@@ -199,18 +247,7 @@ export function parseGeosCvt(bytes: Uint8Array): GeosFontSet[] {
       const part = parseRecord(rec, 0, [GEOS_FIRST_CHAR + r * 16, GEOS_FIRST_CHAR + r * 16 + 15])
       if (part) parts.push(part)
     }
-    if (parts.length > 0) {
-      // Merge parts into one glyph set (all share the same metrics)
-      const proto = parts[0]
-      const fontData = new Uint8Array(proto.fontData.length)
-      const populated = new Set<number>()
-      for (const part of parts) {
-        fontData.set(part.fontData)
-        for (const i of part.populated) populated.add(i)
-      }
-      merged = { ...proto, fontData, populated }
-      results.push(merged)
-    }
+    if (parts.length > 0) results.push(mergeParts(parts))
     return results
   }
 

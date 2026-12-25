@@ -15,6 +15,7 @@ import { parseYaff } from './fileFormats/yaffParser'
 import { parseDraw } from './fileFormats/drawParser'
 import { parseFzx } from './fileFormats/fzxParser'
 import { openFnt } from './fileFormats/fntOpener'
+import { isWindowsFnt, windowsFntCharset } from './fileFormats/windowsFntParser'
 import { isComFormat, openCom, type ComFormatId } from './fileFormats/comOpener'
 import { parsePcf } from './fileFormats/pcfParser'
 import { parsePdbFont } from './fileFormats/pdbFontParser'
@@ -27,7 +28,7 @@ import { parseSbit, isSbitFont } from './fileFormats/sbitParser'
 import { pickTapFont } from './fileFormats/tapParser'
 import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseCpcBasic } from './fileFormats/cpcBasicParser'
-import { parseGeosCvt } from './fileFormats/geosParser'
+import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { bdfCharsetMap } from './charsets'
 import { bpr } from './bitUtils'
 
@@ -247,7 +248,8 @@ export function loadFontFile(
     })
   }
 
-  if (lower.endsWith('.fnt')) {
+  // Some .fon files are a bare FNT resource, without the library around it
+  if (lower.endsWith('.fnt') || (lower.endsWith('.fon') && isWindowsFnt(buf))) {
     const result = openFnt(buf)
     const meta = result.source === 'atari8bit' ? { format: 'Atari 8-Bit', properties: {} }
       : result.source === 'gdos' ? { ...result.meta, format: 'Atari ST GDOS' }
@@ -259,7 +261,7 @@ export function loadFontFile(
       detectedCharset: result.source === 'atari8bit' ? 'atari'
         : result.source === 'gdos' ? 'atarist'
         : result.source === 'vfont' || result.source === 'dos' ? 'cp437'
-        : 'iso8859_1',
+        : (result.source === 'windows' && windowsFntCharset(result.meta)) || 'iso8859_1',
       useCalcMissing: true, source: result.source,
       ascender: result.source === 'gdos' ? result.ascender : undefined,
       descender: result.source === 'gdos' ? result.descender : undefined,
@@ -369,8 +371,9 @@ export function loadFontFile(
   }
 
   // C64 GEOS font — CVT container; the app opens every point size as a
-  // container, the CLI takes the smallest (most bitmap-friendly) size
-  if (lower.endsWith('.cvt')) {
+  // container, the CLI takes the smallest (most bitmap-friendly) size. Files
+  // off a GEOS disk usually have no extension.
+  if (lower.endsWith('.cvt') || isGeosCvt(new Uint8Array(buf))) {
     const sets = parseGeosCvt(new Uint8Array(buf))
     if (sets.length === 0) {
       throw new Error('GEOS CVT file contains no glyph data')

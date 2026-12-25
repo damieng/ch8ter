@@ -12,6 +12,7 @@
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
 import { bpr, setBit } from '../bitUtils'
+import type { Charset } from '../charsets'
 
 export interface WindowsFntParseResult {
   fontData: Uint8Array
@@ -202,6 +203,24 @@ export function parseWindowsFnt(buffer: ArrayBuffer): WindowsFntParseResult {
 }
 
 /** Check if a buffer looks like a Windows FNT file (vs GDOS GEM). */
+/** The charset that dfCharSet names; undefined for DEFAULT, SYMBOL and sets ch8ter lacks. */
+export function windowsFntCharset(meta: FontMeta | null | undefined): Charset | undefined {
+  switch (Number(meta?.properties.CHARSET ?? NaN)) {
+    case 0: return 'win1252'
+    case 77: return 'macroman'
+    case 161: return 'win1253'
+    case 162: return 'win1254'
+    case 163: return 'win1258'
+    case 177: return 'win1255'
+    case 178: return 'win1256'
+    case 186: return 'win1257'
+    case 204: return 'win1251'
+    case 238: return 'win1250'
+    case 255: return 'cp437'
+    default: return undefined
+  }
+}
+
 export function isWindowsFnt(buffer: ArrayBuffer): boolean {
   if (buffer.byteLength < 118) return false
   const view = new DataView(buffer)

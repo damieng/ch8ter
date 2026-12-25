@@ -90,6 +90,35 @@ describe('disk image integration', () => {
     expect(() => loadFontFile('bad.dsk', buffer(disk))).toThrow(/No supported fonts/)
   })
 
+  /** An extended image of a CPC disk, listing `extraTracks` more tracks of size zero. */
+  function extendedDsk(extraTracks: number) {
+    const disk = writeDsk(full, 'cpc')
+    disk.set(ascii.encode('EXTENDED CPC DSK File\r\nDisk-Info\r\n'))
+    disk[48] = 40 + extraTracks
+    disk.fill(0, 50, 52)
+    disk.fill(19, 52, 92)
+    for (let t = 0; t < 40; t++) {
+      for (let i = 0; i < 9; i++) disk[256 + t * 4864 + 31 + i * 8] = 2
+    }
+    return disk
+  }
+
+  it('reads an extended DSK that lists unformatted tracks', () => {
+    expect(loadFontFile('full.dsk', buffer(extendedDsk(3))).fontData).toEqual(full.fontData)
+  })
+
+  it('does not make up data for a file stored on an unformatted track', () => {
+    // The font's blocks run from track 0 into track 1. Drop track 1 and close the gap.
+    const disk = extendedDsk(0)
+    disk[52 + 1] = 0
+    disk.copyWithin(256 + 4864, 256 + 2 * 4864)
+    expect(() => loadFontFile('full.dsk', buffer(disk))).toThrow(/No supported fonts/)
+    // Track 0 identifies the disk, so it cannot be missing
+    const blank = extendedDsk(0)
+    blank[52] = 0
+    expect(() => loadFontFile('blank.dsk', buffer(blank))).toThrow(/track 0/)
+  })
+
   it('reads a fragmented MGT chain across sides and rejects a loop', () => {
     const disk = writeMgt(full)
     expect([...disk.slice(11, 16)]).toEqual([0, 5, 4, 1, 31])

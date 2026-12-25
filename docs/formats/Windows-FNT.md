@@ -256,7 +256,7 @@ Read the first two bytes as UInt16LE:
 - `0x0300` → FNT v3 (header is 148 bytes, char entries are 6 bytes)
 - `0x0100` → FNT v1 (rarely encountered, not documented here)
 
-To distinguish a standalone `.fnt` from a `.fon` container, check for the DOS MZ signature (`"MZ"` or `"ZM"`) at offset 0.
+To distinguish a standalone `.fnt` from a `.fon` container, check for the DOS MZ signature (`"MZ"` or `"ZM"`) at offset 0. Some files named `.fon` are a bare FNT, so check the content and not only the extension.
 
 ## Limitations
 

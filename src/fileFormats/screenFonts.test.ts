@@ -93,6 +93,15 @@ describe('C64 screen codes', () => {
     expect(write('64c', font)).toEqual(bytes)
   })
 
+  it('opens a 4 KB .64c as a character ROM', () => {
+    const rom = write('c64rom', sample())
+    const result = describeOpenedFile('CORRECT.64C', rom.buffer as ArrayBuffer)
+    if (result.kind !== 'container') throw new Error(result.kind)
+    expect(result.descriptor.fonts.map(f => f.charsetKey)).toEqual(['c64upper', 'c64'])
+    expect(saveContainerFile('c64rom', { ...result.descriptor, id: 'x' })).toEqual(rom)
+    expect(loadFontFile('CORRECT.64C', rom.buffer as ArrayBuffer, { c64Bank: 'mixed' }).detectedCharset).toBe('c64')
+  })
+
   it('leaves unrelated raw bitmaps alone and supports explicit ROMs without inverses', () => {
     const buf = new ArrayBuffer(4096)
     expect(describeOpenedFile('dump.bin', buf).kind).toBe('raw')
