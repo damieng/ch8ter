@@ -8,6 +8,7 @@
 - `pnpm convert` — CLI font converter (`tsx src/cli.ts convert`)
 - Package manager is pnpm (see `packageManager` in `package.json`)
 - Any code change is NOT complete until `pnpm build` passes cleanly with zero errors
+- `.github/workflows/checks.yml` runs the type check, tests and build on every pull request to `dev`
 
 ## Editing files — encoding warning
 
