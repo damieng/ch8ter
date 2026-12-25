@@ -3,6 +3,7 @@
 export type ScreenFormat = 'msx' | 'c64rom' | 'c64upper' | 'c64mixed'
 export type C64Charset = 'c64' | 'c64upper'
 export const C64_ROM = 'C64 Character ROM'
+const C64_ROM_SIZE = 4096
 export const MSX_FONT = 'MSX International'
 
 /** Keep the platform/bank in names for file extensions shared with raw and DOS fonts. */
@@ -15,10 +16,12 @@ export function screenOutputBase(base: string, key: string) {
 export function screenFormat(name: string, buf: ArrayBuffer): ScreenFormat | undefined {
   const file = name.toLowerCase().split(/[\\/]/).pop()!
   if (file.endsWith('.msx') || (buf.byteLength === 2048 && /(?:^|[._ -])msx\.(fnt|bin)$/.test(file))) return 'msx'
+  // A .64c this size is a whole character ROM, saved without a load address
+  if (file.endsWith('.64c') && buf.byteLength === C64_ROM_SIZE) return 'c64rom'
   if (file.endsWith('.64c'))
     return /(?:^|[._ -])(upper|uppercase|graphics)\.64c$/.test(file) ? 'c64upper' : 'c64mixed'
   if (file === 'chargen' || file.endsWith('.rom')) return 'c64rom'
-  if (buf.byteLength !== 4096) return
+  if (buf.byteLength !== C64_ROM_SIZE) return
   if (/(?:^|[._ -])(?:c64|chargen|c64rom)\.bin$/.test(file)) return 'c64rom'
   if (!file.endsWith('.bin')) return
   // A standard character ROM has two banks with 128 inverse characters
@@ -64,7 +67,7 @@ function sharedCapitals(upper: Uint8Array, mixed: Uint8Array) {
 }
 
 export function parseC64Rom(buf: ArrayBuffer) {
-  if (buf.byteLength !== 4096) throw new Error('A C64 character ROM requires exactly 4096 bytes')
+  if (buf.byteLength !== C64_ROM_SIZE) throw new Error('A C64 character ROM requires exactly 4096 bytes')
   const first = new Uint8Array(buf.slice(0, 2048))
   const second = new Uint8Array(buf.slice(2048))
   const mixedFirst = sharedCapitals(second, first) > sharedCapitals(first, second)

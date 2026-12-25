@@ -66,7 +66,7 @@ export function openContainerFont(container: FontContainer, cf: ContainerFont) {
   if (w && w !== 'medium') parts.push(w)
   const isPalm = cf.meta?.format === 'Fonts4OS5'
   const fileName = container.format === C64_ROM
-    ? container.fileName.replace(/\.(bin|rom)$/i, '') + (cf.charsetKey === 'c64' ? '.both.64c' : '.upper.64c')
+    ? container.fileName.replace(/\.(bin|rom|64c)$/i, '') + (cf.charsetKey === 'c64' ? '.both.64c' : '.upper.64c')
     : isPalm
     ? container.fileName.replace(/\.prc$/i, '') + ' - ' + cf.label + '.prc'
     : container.fileName + ` (${parts.join('-')})`
