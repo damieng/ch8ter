@@ -2,7 +2,7 @@ import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
 import { MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
-import { C64_ROM, MSX_FONT } from '../fileFormats/screenFontParser'
+import { C64_ROM, MSX_BSAVE, MSX_FONT } from '../fileFormats/screenFontParser'
 
 // The writer key identifies the format even when several share a file extension.
 const formats = {
@@ -32,6 +32,7 @@ const formats = {
   c64upper: ['C64 Uppercase / Graphics', '.64c'],
   c64rom: ['C64 Character ROM', '.bin'],
   msx: ['MSX International', '.fnt'],
+  msxbsave: ['MSX with BSAVE Header', '.alf'],
   geos: ['C64 GEOS', '.cvt'],
   cpi: ['DOS Code Page', '.cpi'],
   ega: ['EGA/VGA', '.com'],
@@ -57,6 +58,7 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
   if (format === 'BMFont' || format === 'AngelCode BMFont') return 'bmfont'
   if (format === 'Amiga NFNT') return 'amiga'
   if (format === C64_ROM) return 'c64rom'
+  if (format === MSX_BSAVE) return 'msxbsave'
   if (format === MSX_FONT || extension === '.msx') return 'msx'
   switch (extension) {
     case '.64c': return charset === 'c64upper' ? 'c64upper' : 'c64mixed'
@@ -123,7 +125,7 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
 
   return (
     <>
-      {current && (is8x8 || !['ch8', 'msx', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
+      {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />
       </>}
@@ -184,7 +186,10 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
         {item('psf1')}
         {item('pcf')}
       </SubMenu>
-      {is8x8 && item('msx')}
+      {is8x8 && <SubMenu label="MSX">
+        {item('msx')}
+        {item('msxbsave')}
+      </SubMenu>}
       <SubMenu label="Palm OS">
         {item('pdb')}
         {item('prc')}

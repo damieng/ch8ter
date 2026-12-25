@@ -35,7 +35,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | ZX Spectrum Bitmap | `.ch8` | ✓ | ✓ | Saving requires 8×8 glyphs |
 | Commodore 64 | `.64c` | ✓ | ✓ | Mixed case or uppercase/graphics, with a two-byte load address. A 4 KB file opens as a character ROM |
 | C64 Character ROM | `.bin`, `.rom` | ✓ | ✓ | Both character banks in a 4 KB image |
-| MSX International | `.fnt`, `.msx`, `.alf` | ✓ | ✓ | 256 8×8 characters, 2 KB. Loads with or without a BSAVE header, as in Graphos III `.alf` files |
+| MSX International | `.fnt`, `.msx`, `.alf` | ✓ | ✓ | 256 8×8 characters, 2 KB. With or without a BSAVE header, as in Graphos III `.alf` files |
 | Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. If a file fits several formats the editor asks which to use, and the CLI takes `--input-format`. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | Font Mania | `.com` | ✓ | ✗ | DOS loader programs written by REXXCOM Font Mania |
 | VFONT / Courier Font | `.com` | ✓ | ✗ | clySmic VGAFONT 4.04 and VFONT 4.36, and COURDOS. Opens every font in the program |
@@ -175,10 +175,13 @@ These formats require 8×8 glyphs. Conversions map characters by their Unicode e
 | `c64mixed` | `name.both.64c` | Uppercase and lowercase |
 | `c64rom` | `name-c64.bin` | Both banks, uppercase/graphics first for new ROMs |
 | `msx` | `name-msx.fnt` | MSX International |
+| `msx-bsave` | `name.alf` | MSX International with a BSAVE header |
 
 The editor opens a C64 ROM as a two-bank container. Saving the ROM includes edits from both open banks and preserves the original bank order. Ch8ter generates missing reverse-video characters and keeps custom reverse slots in native fonts. For plain `.64c` files the default is mixed case. Use `.upper.64c` or `--input-format c64upper` for uppercase/graphics.
 
 For a ROM with custom graphics in the reverse slots, use `.rom`, `-c64.bin` or `--input-format c64rom`. Use `--input-format bin` to force raw input. The CLI selects uppercase/graphics by default, or mixed case for `c64mixed` output. Use `--c64-bank upper` or `--c64-bank mixed` to choose explicitly.
+
+An MSX font opened with a BSAVE header saves with the same header by default. Its start and run addresses are the `BSAVE_START` and `BSAVE_RUN` font properties. **Save As → MSX** offers both kinds. A font that never had a header gets the addresses Graphos III uses, `&H9200` for both.
 
 For an unmarked 2 KB bitmap with a `.fnt` extension, the editor offers DOS and MSX. The CLI defaults to DOS. Use `--input-format msx` or name the file `name-msx.fnt` or `name.msx` to select MSX directly.
 

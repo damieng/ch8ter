@@ -1,3 +1,5 @@
+import type { FontMeta } from './bdfParser'
+
 // Screen-code bitmaps have no magic bytes. Only assume a platform from an
 // explicit file name or a strong structural match, never just a .bin size.
 export type ScreenFormat = 'msx' | 'c64rom' | 'c64upper' | 'c64mixed'
@@ -5,6 +7,7 @@ export type C64Charset = 'c64' | 'c64upper'
 export const C64_ROM = 'C64 Character ROM'
 const C64_ROM_SIZE = 4096
 export const MSX_FONT = 'MSX International'
+export const MSX_BSAVE = 'MSX BSAVE'
 
 /** Keep the platform/bank in names for file extensions shared with raw and DOS fonts. */
 export function screenOutputBase(base: string, key: string) {
@@ -37,26 +40,33 @@ export function screenFormat(name: string, buf: ArrayBuffer): ScreenFormat | und
 }
 
 const MSX_FONT_SIZE = 2048
-const BSAVE_HEADER = 7
+export const BSAVE_HEADER = 7
 
 /**
  * MSX programs such as Graphos III save fonts with BASIC's BSAVE, which puts
  * FE and the start, end and run addresses in front. Whatever follows the end
  * address is left over from the disk sector.
  */
-function msxFontBytes(buf: ArrayBuffer): Uint8Array {
-  if (buf.byteLength === MSX_FONT_SIZE) return new Uint8Array(buf.slice(0))
-  const view = new DataView(buf)
-  if (buf.byteLength >= BSAVE_HEADER + MSX_FONT_SIZE && view.getUint8(0) === 0xFE
-    && view.getUint16(3, true) - view.getUint16(1, true) + 1 === MSX_FONT_SIZE)
-    return new Uint8Array(buf.slice(BSAVE_HEADER, BSAVE_HEADER + MSX_FONT_SIZE))
+function msxFontBytes(buf: ArrayBuffer): { fontData: Uint8Array; meta: FontMeta } {
+  if (buf.byteLength === MSX_FONT_SIZE)
+    return { fontData: new Uint8Array(buf.slice(0)), meta: { format: MSX_FONT, properties: {} } }
+  if (buf.byteLength >= BSAVE_HEADER + MSX_FONT_SIZE) {
+    const view = new DataView(buf)
+    const start = view.getUint16(1, true)
+    if (view.getUint8(0) === 0xFE && view.getUint16(3, true) - start + 1 === MSX_FONT_SIZE)
+      return {
+        fontData: new Uint8Array(buf.slice(BSAVE_HEADER, BSAVE_HEADER + MSX_FONT_SIZE)),
+        // Kept for saving. The end address follows from the start.
+        meta: { format: MSX_BSAVE, properties: { BSAVE_START: String(start), BSAVE_RUN: String(view.getUint16(5, true)) } },
+      }
+  }
   throw new Error('MSX International fonts require exactly 2048 bytes (256 × 8×8), with or without a BSAVE header')
 }
 
 export function parseMsxFont(buf: ArrayBuffer) {
   return {
-    fontData: msxFontBytes(buf), glyphWidth: 8, glyphHeight: 8, startChar: 0,
-    detectedCharset: 'msx', baseline: 6, meta: { format: MSX_FONT, properties: {} },
+    ...msxFontBytes(buf), glyphWidth: 8, glyphHeight: 8, startChar: 0,
+    detectedCharset: 'msx', baseline: 6,
   }
 }
 

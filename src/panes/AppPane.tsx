@@ -90,7 +90,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.bbc .ssd',     name: 'BBC Micro' },
   { exts: '.64c',          name: 'Commodore 64' },
   { exts: '.bin .rom',     name: 'C64 Character ROM' },
-  { exts: '.fnt .msx',     name: 'MSX International' },
+  { exts: '.fnt .msx .alf', name: 'MSX International' },
   { exts: '',              name: 'Commodore Amiga' },
   { exts: '.psf',          name: 'Linux console' },
   { exts: '.pdb',          name: 'PalmOS' },
@@ -557,7 +557,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.rom,.msx,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {
