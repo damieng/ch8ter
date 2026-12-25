@@ -14,6 +14,8 @@ The file is nothing but the glyph data:
 
 The height is the file size divided by 256: 2048 bytes for 8×8, 3584 for 8×14 (EGA), 4096 for 8×16 (VGA). Examples: `EVAFONT` (`8X8!FONT.FNT`, `EGA!FONT.FNT`, `VGA!FONT.FNT`), Simtel `msdos/screen/evafont.zip`.
 
+The same dumps are also named after their height: `GREEK.F06`, `CP850.F08`, `LCD.F14`. Extensions `.F06` to `.F32` are read when the file size is exactly 256 × that height. Other programs use such extensions for numbered parts, so a size that disagrees leaves the file unrecognised.
+
 ## VFONT
 
 Written by Cove Software's VFONT loader (Chris Dunford, 1989, public domain) and by the LETTERS font editor (Yonah Schmeidler, 1991), which uses it.

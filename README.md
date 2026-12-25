@@ -42,7 +42,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | VFONT / Courier Font | `.com` | ✓ | ✗ | clySmic VGAFONT 4.04 and VFONT 4.36, and COURDOS. Opens every font in the program |
 | HP 100LX/200LX | `.com` | ✓ | ✗ | Font loaders made by FCL. Only the characters the font changes are present |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
-| DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
+| DOS EGA/VGA font | `.fnt`, `.f06`–`.f32` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
 | [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse 72 and 144 dpi styles. Save the complete package or a single bitmap. |

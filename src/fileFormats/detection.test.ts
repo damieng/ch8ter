@@ -246,6 +246,31 @@ describe('openFnt detection', () => {
   })
 })
 
+describe('DOS fonts named after their height', () => {
+  it('opens .F06 to .F32 when the size agrees', () => {
+    for (const height of [6, 8, 14, 16, 32]) {
+      const bytes = new Uint8Array(256 * height)
+      bytes[65 * height] = 0x18
+      const name = `LCD.F${String(height).padStart(2, '0')}`
+      const font = loadFontFile(name, bytes.buffer)
+      expect([font.glyphWidth, font.glyphHeight, font.glyphCount, font.startChar]).toEqual([8, height, 256, 0])
+      expect(font.detectedCharset).toBe('cp437')
+      expect(font.fontName).toBe('LCD')
+      expect(font.fontData).toEqual(bytes)
+    }
+  })
+
+  it('does not ask whether an .F08 is an MSX font', () => {
+    // The app offers that choice for 8-row fonts whose source is 'dos'
+    expect(loadFontFile('CP437.F08', new ArrayBuffer(2048)).source).toBeUndefined()
+  })
+
+  it('leaves other files with such names alone', () => {
+    for (const [name, size] of [['part.F01', 256], ['K24X24.F00', 0], ['LCD.F14', 4096], ['LCD.F14', 3585], ['big.F64', 256 * 64]] as const)
+      expect(() => loadFontFile(name, new ArrayBuffer(size)), name).toThrow('Unknown font format')
+  })
+})
+
 // --- .com opener detection ---
 
 describe('openCom detection', () => {

@@ -191,3 +191,12 @@ export function openFnt(buffer: ArrayBuffer): FntParseResult {
     return { ...dosFont(new Uint8Array(buffer), 0, raw), source: 'dos' }
   }
 }
+
+/**
+ * DOS font tools also named dumps after their height: LCD.F14, CP850.F08.
+ * Other programs use .F01, .F02… for numbered parts, so the size must agree.
+ */
+export function parseDosHeightFont(name: string, buffer: ArrayBuffer): DosFntParseResult | null {
+  const height = Number(/\.f(\d\d)$/i.exec(name)?.[1])
+  return height > 0 && height === rawDosHeight(buffer) ? dosFont(new Uint8Array(buffer), 0, height) : null
+}
