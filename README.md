@@ -33,7 +33,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | C64 GEOS | `.cvt` | ✓ | ✓ | One point size per VLIR record; opens as container |
 | Raw Bitmap | `.bin` | ✓ | ✓ | Headerless packed glyphs, configurable dimensions |
 | ZX Spectrum Bitmap | `.ch8` | ✓ | ✓ | Saving requires 8×8 glyphs |
-| Commodore 64 | `.64c` | ✓ | ✓ | Mixed case or uppercase/graphics, with a two-byte load address |
+| Commodore 64 | `.64c` | ✓ | ✓ | Mixed case or uppercase/graphics, with a two-byte load address. A 4 KB file opens as a character ROM |
 | C64 Character ROM | `.bin`, `.rom` | ✓ | ✓ | Both character banks in a 4 KB image |
 | MSX International | `.fnt`, `.msx` | ✓ | ✓ | 256 8×8 characters, 2 KB without a header |
 | Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
