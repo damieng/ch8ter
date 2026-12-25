@@ -25,4 +25,4 @@ The reader recognises literal decimal, hexadecimal and binary values in ASCII or
 
 ## DSK layout
 
-The reader accepts standard and extended [CPCEMU DSK images](https://www.cpcwiki.eu/index.php/Format%3ADSK_disk_image_file_format) with a single side, nine 512-byte sectors per track, 1 KiB blocks and two directory blocks. It restores logical sector order by ID before reading CP/M allocation blocks. First IDs of 1, 65 and 193 identify +3, CPC System and CPC DATA layouts respectively. The writers emit standard 40-track images.
+The reader accepts standard and extended [CPCEMU DSK images](https://www.cpcwiki.eu/index.php/Format%3ADSK_disk_image_file_format) with a single side, nine 512-byte sectors per track, 1 KiB blocks and two directory blocks. Extended images give a track that was never formatted a size of zero. The reader skips those tracks and ignores any file stored on one. It restores logical sector order by ID before reading CP/M allocation blocks. First IDs of 1, 65 and 193 identify +3, CPC System and CPC DATA layouts respectively. The writers emit standard 40-track images.
