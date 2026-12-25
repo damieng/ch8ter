@@ -1,3 +1,4 @@
+import { isAmigaHunk } from './amigaFontParser'
 import type { FontMeta } from './bdfParser'
 
 // Screen-code bitmaps have no magic bytes. Only assume a platform from an
@@ -19,9 +20,11 @@ export function screenOutputBase(base: string, key: string) {
 export function screenFormat(name: string, buf: ArrayBuffer): ScreenFormat | undefined {
   const file = name.toLowerCase().split(/[\\/]/).pop()!
   if (file.endsWith('.msx') || file.endsWith('.alf') || (buf.byteLength === 2048 && /(?:^|[._ -])msx\.(fnt|bin)$/.test(file))) return 'msx'
+  // An Amiga colour font 64 pixels tall with 16 colours or more is also a "64C"
+  const is64c = file.endsWith('.64c') && !isAmigaHunk(buf)
   // A .64c this size is a whole character ROM, saved without a load address
-  if (file.endsWith('.64c') && buf.byteLength === C64_ROM_SIZE) return 'c64rom'
-  if (file.endsWith('.64c'))
+  if (is64c && buf.byteLength === C64_ROM_SIZE) return 'c64rom'
+  if (is64c)
     return /(?:^|[._ -])(upper|uppercase|graphics)\.64c$/.test(file) ? 'c64upper' : 'c64mixed'
   if (file === 'chargen' || file.endsWith('.rom')) return 'c64rom'
   if (buf.byteLength !== C64_ROM_SIZE) return

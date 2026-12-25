@@ -62,7 +62,10 @@ export function parseBbc(buf: ArrayBuffer): BbcParseResult {
   }
 }
 
-/** Check if a buffer looks like a BBC soft-font (contains VDU23 sequences). */
+/**
+ * Check if a buffer looks like a BBC soft-font: a file made up mostly of VDU23
+ * sequences. Any larger binary contains a few by chance, about one per 300 bytes.
+ */
 export function isBbcFont(buf: ArrayBuffer): boolean {
   const bytes = new Uint8Array(buf)
   let vdu23Count = 0
@@ -75,5 +78,6 @@ export function isBbcFont(buf: ArrayBuffer): boolean {
       pos++
     }
   }
-  return vdu23Count >= 4 // at least 4 character definitions to be confident
+  // At least 4 character definitions, filling half the file
+  return vdu23Count >= 4 && vdu23Count * 10 * 2 >= bytes.length
 }

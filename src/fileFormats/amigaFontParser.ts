@@ -32,6 +32,12 @@
 //   [+40..+43]: tf_CharLoc (offset to location table)
 //   [+44..+47]: tf_CharSpace (offset to spacing table, or 0)
 //   [+48..+51]: tf_CharKern (offset to kerning table, or 0)
+//
+// Colour fonts (FSF_COLORFONT in tf_Style) extend this to a ColorTextFont:
+//   [+52..+53]: ctf_Flags
+//   [+54]:      ctf_Depth (number of bitplanes)
+//   [+55..+63]: colour range, plane selection and ctf_ColorFontColors
+//   [+64..+95]: ctf_CharData (offsets to 8 bitplanes, each laid out like tf_CharData)
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
 import { bpr, getBit, setBit } from '../bitUtils'
@@ -48,6 +54,8 @@ export interface AmigaFontParseResult {
 }
 
 const HUNK_HEADER = 0x000003F3
+const FSF_COLORFONT = 0x40
+const MAX_PLANES = 8
 
 function extractHunkData(buf: ArrayBuffer): Uint8Array {
   const view = new DataView(buf)
@@ -82,6 +90,22 @@ function extractHunkData(buf: ArrayBuffer): Uint8Array {
   return bytes.slice(pos, pos + dataSize * 4)
 }
 
+/**
+ * Offsets of the bitmaps that make up the glyphs. A plain font has one. In a
+ * colour font each plane is one bit of a pixel's colour, and tf_CharData only
+ * repeats the first, so on its own it holds an arbitrary part of each glyph.
+ */
+function planeOffsets(view: DataView, tf: number, charData: number): number[] {
+  if (!(view.getUint8(tf + 22) & FSF_COLORFONT) || view.byteLength < tf + 96) return [charData]
+  const planes: number[] = []
+  const depth = Math.min(view.getUint8(tf + 54), MAX_PLANES)
+  for (let i = 0; i < depth; i++) {
+    const offset = view.getUint32(tf + 64 + i * 4, false)
+    if (offset) planes.push(offset)
+  }
+  return planes.length > 0 ? planes : [charData]
+}
+
 export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
   const d = extractHunkData(buf)
   const view = new DataView(d.buffer, d.byteOffset, d.byteLength)
@@ -94,7 +118,8 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
   // Read font name
   const nameBytes = d.slice(26, 58)
   const nameEnd = nameBytes.indexOf(0)
-  const fontName = String.fromCharCode(...nameBytes.slice(0, nameEnd > 0 ? nameEnd : 32))
+  // Many fonts leave the name empty or pad it with spaces
+  const fontName = String.fromCharCode(...nameBytes.slice(0, nameEnd < 0 ? 32 : nameEnd)).trim()
 
   // TextFont starts at offset 58
   const tf = 58
@@ -122,7 +147,8 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
   // Validate offsets
   if (charLocOff + numEntries * 4 > d.length)
     throw new Error('CharLoc table out of bounds')
-  if (charDataOff + modulo * ySize > d.length)
+  const planes = planeOffsets(view, tf, charDataOff)
+  if (planes.some(offset => offset + modulo * ySize > d.length))
     throw new Error('CharData bitmap out of bounds')
 
   // Find max glyph width
@@ -167,10 +193,12 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
     const glyphBase = i * bpg
 
     for (let row = 0; row < ySize; row++) {
-      const srcRow = charDataOff + row * modulo
+      const srcRow = row * modulo
       const dstRow = glyphBase + row * rowBytes
       for (let px = 0; px < bitWidth; px++) {
-        if (srcRow + ((bitOffset + px) >> 3) < d.length && getBit(d, srcRow, bitOffset + px)) {
+        const srcBit = bitOffset + px
+        // Any colour but the background (pen 0) counts as ink
+        if (planes.some(p => p + srcRow + (srcBit >> 3) < d.length && getBit(d, p + srcRow, srcBit))) {
           setBit(fontData, dstRow, px)
           hasPixels = true
         }
