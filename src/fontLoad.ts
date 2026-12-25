@@ -259,7 +259,7 @@ export function loadFontFile(
       fontName: (result.meta as { family?: string } | null)?.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
       detectedCharset: result.source === 'atari8bit' ? 'atari'
-        : result.source === 'gdos' ? 'atarist'
+        : result.source === 'gdos' || result.source === 'atarist' ? 'atarist'
         : result.source === 'vfont' || result.source === 'dos' ? 'cp437'
         : (result.source === 'windows' && windowsFntCharset(result.meta)) || 'iso8859_1',
       useCalcMissing: true, source: result.source,

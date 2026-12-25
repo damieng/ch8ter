@@ -1,13 +1,17 @@
 // Determine whether a .fnt file is Atari 8-bit, Windows FNT, DOS VFONT, Atari ST
-// GDOS GEM, or a raw DOS EGA/VGA font, and dispatch to the appropriate parser.
+// GDOS GEM, a headerless Atari ST font, or a raw DOS EGA/VGA font, and dispatch
+// to the appropriate parser.
 //
 // Detection strategy:
 //   - Atari 8-bit: exactly 1024 bytes, first 8 bytes all zero (space glyph)
 //   - Windows FNT: first 2 bytes (UInt16LE) are 0x0100, 0x0200, or 0x0300,
 //     and bytes 2-5 (UInt32LE dfSize) plausibly match the buffer length.
 //   - DOS VFONT: "FV" 0 height, then 256 * height bytes.
-//   - GDOS GEM: everything else, unless the GDOS parser rejects it and the
-//     size is exactly 256 glyphs of 8 pixels wide (a raw DOS font dump).
+//   - GDOS GEM: everything else. If the GDOS parser rejects it, the headerless
+//     layouts are tried:
+//     - DEGAS: 2050 bytes ending in a word of 0 or 1.
+//     - Atari ST system font: 4096 bytes in the ROM's row order.
+//     - DOS: any other size of exactly 256 glyphs of 8 pixels wide.
 
 import { isWindowsFnt, parseWindowsFnt } from './windowsFntParser'
 import { parseGdosFont, type GdosFontParseResult } from './gdosFontParser'
@@ -109,10 +113,60 @@ function rawDosHeight(buffer: ArrayBuffer): number | null {
   return height >= DOS_MIN_HEIGHT && height <= DOS_MAX_HEIGHT ? height : null
 }
 
+/** A headerless 8×16 Atari ST screen font. */
+export interface AtariStFntParseResult {
+  fontData: Uint8Array
+  startChar: number
+  glyphWidth: number
+  glyphHeight: number
+  glyphMeta: null
+  meta: { format: string; properties: Record<string, string> }
+}
+
+const ST_HEIGHT = 16
+const DEGAS_GLYPHS = 128
+const DEGAS_DATA = DEGAS_GLYPHS * ST_HEIGHT
+
+function atariStFont(fontData: Uint8Array, format: string): AtariStFntParseResult {
+  return { fontData, startChar: 0, glyphWidth: 8, glyphHeight: ST_HEIGHT, glyphMeta: null, meta: { format, properties: {} } }
+}
+
+/**
+ * DEGAS paint program font: 128 glyphs of 8×16, then a word that is 0 or 1.
+ * Transfers in 128-byte blocks can leave it padded with zeros to 2176 bytes.
+ */
+function parseDegasFont(buffer: ArrayBuffer): AtariStFntParseResult | null {
+  if (buffer.byteLength !== DEGAS_DATA + 2 && buffer.byteLength !== DEGAS_DATA + 128) return null
+  const bytes = new Uint8Array(buffer)
+  if (new DataView(buffer).getUint16(DEGAS_DATA, false) > 1) return null
+  if (bytes.subarray(DEGAS_DATA + 2).some(b => b !== 0)) return null
+  return atariStFont(bytes.slice(0, DEGAS_DATA), 'Atari ST DEGAS')
+}
+
+/**
+ * A 256-glyph 8×16 font in the order the ST's ROM keeps it: row 0 of every
+ * glyph, then row 1, and so on. DOS dumps of the same size store whole glyphs,
+ * so the space character tells them apart: it is blank in the right order only.
+ */
+function parseAtariStSystemFont(buffer: ArrayBuffer): AtariStFntParseResult | null {
+  if (buffer.byteLength !== 256 * ST_HEIGHT) return null
+  const bytes = new Uint8Array(buffer)
+  const SPACE = 32
+  if (!bytes.subarray(SPACE * ST_HEIGHT, (SPACE + 1) * ST_HEIGHT).some(b => b !== 0)) return null
+  for (let row = 0; row < ST_HEIGHT; row++) if (bytes[row * 256 + SPACE] !== 0) return null
+
+  const fontData = new Uint8Array(bytes.length)
+  for (let glyph = 0; glyph < 256; glyph++)
+    for (let row = 0; row < ST_HEIGHT; row++)
+      fontData[glyph * ST_HEIGHT + row] = bytes[row * 256 + glyph]
+  return atariStFont(fontData, 'Atari ST System Font')
+}
+
 export type FntParseResult =
   | (GdosFontParseResult & { source: 'gdos' })
   | (WindowsFntParseResult & { source: 'windows' })
   | (Atari8BitParseResult & { source: 'atari8bit' })
+  | (AtariStFntParseResult & { source: 'atarist' })
   | (DosFntParseResult & { source: 'vfont' | 'dos' })
 
 export function openFnt(buffer: ArrayBuffer): FntParseResult {
@@ -129,8 +183,9 @@ export function openFnt(buffer: ArrayBuffer): FntParseResult {
   try {
     return { ...parseGdosFont(buffer), source: 'gdos' }
   } catch (err) {
-    // GDOS has a real header, so it gets the first say; a file it cannot make
-    // sense of that is exactly 256 DOS glyphs long is a raw font dump.
+    // GDOS has a real header, so it gets the first say on anything headerless
+    const atariSt = parseDegasFont(buffer) ?? parseAtariStSystemFont(buffer)
+    if (atariSt) return { ...atariSt, source: 'atarist' }
     const raw = rawDosHeight(buffer)
     if (raw === null) throw err
     return { ...dosFont(new Uint8Array(buffer), 0, raw), source: 'dos' }

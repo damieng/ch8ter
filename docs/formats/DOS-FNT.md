@@ -35,7 +35,8 @@ VFONT's own documentation gives the signature as "VF", but every file it shipped
 2. Windows FNT (version word and `dfSize`)
 3. VFONT (`FV`, 0, a height of 1–32, and at least 4 + 256 × height bytes)
 4. GEM/GDOS, which has a real header and gets the first say on anything else
-5. Headerless dump, but only when the GDOS parser rejects the file and its size is 256 × height for a height of 6–32
+5. [Headerless Atari ST fonts](Atari-ST-FNT.md), when the GDOS parser rejects the file
+6. Headerless dump, when none of those match and the size is 256 × height for a height of 6–32
 
 Both DOS layouts load with the CP437 charset, starting at character 0.
 
