@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { writeGeosCvt } from './geosWriter'
+import { writeGeosCollection, writeGeosCvt } from './geosWriter'
+import { describeOpenedFile } from '../openFile'
+import { loadFontFile } from '../fontLoad'
 import { parseGeosCvt, isGeosCvt } from './geosParser'
 import { bpr, getBit } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
@@ -77,3 +79,146 @@ describe('writeGeosCvt / parseGeosCvt', () => {
     expect(() => parseGeosCvt(new Uint8Array(1024))).toThrow('Not a GEOS CVT')
   })
 })
+
+// The layout below was checked against fonts from real GEOS disks (LABEL-FONT,
+// TECH FONT, CS-FONT, MEGA AMERICA and others). It is built here by hand, not
+// with the writer, so that a mistake shared by both sides cannot pass.
+
+/** One record: 96 characters of the given widths, every pixel set. */
+function solidRecord(height: number, widths: (code: number) => number): Uint8Array {
+  const edges = [0]
+  for (let code = 0x20; code < 0x80; code++) edges.push(edges[edges.length - 1] + widths(code))
+  const rowLength = Math.ceil(edges[96] / 8)
+  const record = new Uint8Array(0xCA + height * rowLength).fill(0xFF, 0xCA)
+  const view = new DataView(record.buffer)
+  record[0] = height - 1
+  view.setUint16(1, rowLength, true)
+  record[3] = height
+  view.setUint16(4, 8, true)
+  view.setUint16(6, 0xCA, true)
+  edges.forEach((x, i) => view.setUint16(8 + i * 2, x, true))
+  return record
+}
+
+/** A CVT as GEOS tools write it: every record padded to whole 254-byte blocks except the last. */
+function realCvt(records: Record<number, Uint8Array>, { signature = 'PRG formatted GEOS file V1.0', type = 8 } = {}) {
+  const head = new Uint8Array(3 * 254)
+  head[0] = 0x83
+  head[21] = 1
+  head[22] = type
+  head.set(new TextEncoder().encode(signature), 30)
+  head.set([3, 21, 0xBF], 254)
+  const numbers = Object.keys(records).map(Number)
+  const last = Math.max(...numbers)
+  const parts = [head]
+  for (let n = 0; n <= last; n++) {
+    const data = records[n]
+    if (!data) { head[508 + n * 2 + 1] = 0xFF; continue }
+    const sectors = Math.ceil(data.length / 254)
+    head[508 + n * 2] = sectors
+    head[508 + n * 2 + 1] = data.length - (sectors - 1) * 254 + 1
+    const padded = new Uint8Array(n === last ? data.length : sectors * 254)
+    padded.set(data)
+    parts.push(padded)
+  }
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let offset = 0
+  for (const part of parts) { out.set(part, offset); offset += part.length }
+  return out
+}
+
+const allSet = (set: { fontData: Uint8Array; glyphWidth: number; glyphHeight: number }, glyph: number, width: number) => {
+  const stride = bpr(set.glyphWidth)
+  for (let y = 0; y < set.glyphHeight; y++) {
+    for (let x = 0; x < set.glyphWidth; x++) {
+      expect(getBit(set.fontData, (glyph * set.glyphHeight + y) * stride, x), `glyph ${glyph} at ${x},${y}`).toBe(x < width)
+    }
+  }
+}
+
+describe('real GEOS CVT layout', () => {
+  const two = { 10: solidRecord(10, () => 7), 14: solidRecord(14, () => 9) }
+
+  it('reads every point size of a font whose records are padded to whole blocks', () => {
+    const sets = parseGeosCvt(realCvt(two))
+    expect(sets.map(s => [s.size, s.glyphWidth, s.glyphHeight])).toEqual([[10, 7, 10], [14, 9, 14]])
+    for (const set of sets) {
+      expect(set.populated.size).toBe(96)
+      allSet(set, 0, set.glyphWidth)
+      allSet(set, 95, set.glyphWidth) // the last byte of the record
+    }
+  })
+
+  it('does not read record data as an extra index entry', () => {
+    // All 127 entries are in use up to 126, so nothing marks the end of the table
+    const cvt = realCvt({ 10: solidRecord(10, () => 7), 126: solidRecord(12, () => 8) })
+    expect(parseGeosCvt(cvt).map(s => s.size)).toEqual([10, 126])
+  })
+
+  it('accepts SEQ files, and files without an extension', () => {
+    const seq = realCvt(two, { signature: 'SEQ formatted GEOS file V1.0' })
+    const opened = describeOpenedFile('TECH FONT', toBuffer(seq))
+    if (opened.kind !== 'container') throw new Error(JSON.stringify(opened))
+    expect(opened.descriptor.fonts.map(f => f.label)).toEqual(['10 pt', '14 pt'])
+    expect(loadFontFile('TECH FONT', toBuffer(seq)).glyphHeight).toBe(10)
+  })
+
+  it('says so when a GEOS file is not a font', () => {
+    expect(() => parseGeosCvt(realCvt(two, { type: 7 }))).toThrow('This GEOS file is not a font (GEOS file type 7)')
+  })
+
+  it('joins a mega font from records of different widths', () => {
+    // Record 48 + n holds 16 characters; the others are 1 pixel wide in it
+    const records: Record<number, Uint8Array> = {}
+    for (let n = 0; n < 6; n++) records[48 + n] = solidRecord(48, code => (code - 0x20) >> 4 === n ? 10 + n * 6 : 1)
+    records[54] = solidRecord(48, () => 20).slice(0, 0xCA)
+    const sets = parseGeosCvt(realCvt(records))
+    expect(sets).toHaveLength(1)
+    expect(sets[0]).toMatchObject({ size: 0, glyphWidth: 40, glyphHeight: 48 })
+    expect(sets[0].populated.size).toBe(96)
+    for (let n = 0; n < 6; n++) {
+      expect(sets[0].glyphMeta[n * 16]).toEqual({ dwidth: [10 + n * 6, 0] })
+      allSet(sets[0], n * 16 + 15, 10 + n * 6)
+    }
+  })
+
+  it('writes that layout', () => {
+    const font = makeFont()
+    const tall = { ...font, glyphHeight: 16, fontData: new Uint8Array(4 * 16).fill(0xFF), baseline: 13 }
+    tall.glyphMeta = Array.from({ length: 4 }, () => ({ dwidth: [8, 0] }))
+    const cvt = writeGeosCollection([{ ...font, pointSize: 8 }, { ...tall, pointSize: 16 }], 'Two Sizes')
+    const view = new DataView(cvt.buffer)
+    const small = 0xCA + 8 * 3, large = 0xCA + 16 * 4
+    expect(cvt[22]).toBe(8)
+    expect(view.getUint16(28, true)).toBe(5) // INFO, index and three data sectors
+    expect([...cvt.slice(254, 257)]).toEqual([3, 21, 0xBF])
+    expect([...cvt.slice(254 + 0x42, 254 + 0x45)]).toEqual([0x83, 8, 1])
+    expect([view.getUint16(254 + 0x5F, true), view.getUint16(254 + 0x61, true)]).toEqual([small, large])
+    const id = view.getUint16(254 + 0x7E, true)
+    expect([view.getUint16(254 + 0x80, true), view.getUint16(254 + 0x82, true)]).toEqual([id * 64 + 8, id * 64 + 16])
+    expect([...cvt.slice(508 + 16, 508 + 18)]).toEqual([1, small + 1])
+    expect([...cvt.slice(508 + 32, 508 + 34)]).toEqual([2, large - 254 + 1])
+    expect(cvt[762 + 254]).toBe(13) // the second record starts on a block boundary
+    expect(cvt.length).toBe(762 + 254 + large)
+    expect(parseGeosCvt(cvt).map(s => s.size)).toEqual([8, 16])
+  })
+
+  it('still reads files saved by ch8ter 0.12.0, which were not padded', () => {
+    const padded = realCvt(two, { type: 6 })
+    const a = two[10], b = two[14]
+    const old = new Uint8Array(762 + a.length + b.length)
+    old.set(padded.subarray(0, 762))
+    old.set([0x40, 0], 254)
+    old[508 + 21]--
+    old[508 + 29]--
+    old.set(a, 762)
+    old.set(b, 762 + a.length)
+    const sets = parseGeosCvt(old)
+    expect(sets.map(s => s.size)).toEqual([10, 14])
+    for (const set of sets) allSet(set, 95, set.glyphWidth)
+  })
+})
+
+function toBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.slice().buffer as ArrayBuffer
+}

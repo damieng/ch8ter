@@ -27,7 +27,7 @@ import { parseSbit, isSbitFont } from './fileFormats/sbitParser'
 import { pickTapFont } from './fileFormats/tapParser'
 import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseCpcBasic } from './fileFormats/cpcBasicParser'
-import { parseGeosCvt } from './fileFormats/geosParser'
+import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { bdfCharsetMap } from './charsets'
 import { bpr } from './bitUtils'
 
@@ -369,8 +369,9 @@ export function loadFontFile(
   }
 
   // C64 GEOS font — CVT container; the app opens every point size as a
-  // container, the CLI takes the smallest (most bitmap-friendly) size
-  if (lower.endsWith('.cvt')) {
+  // container, the CLI takes the smallest (most bitmap-friendly) size. Files
+  // off a GEOS disk usually have no extension.
+  if (lower.endsWith('.cvt') || isGeosCvt(new Uint8Array(buf))) {
     const sets = parseGeosCvt(new Uint8Array(buf))
     if (sets.length === 0) {
       throw new Error('GEOS CVT file contains no glyph data')

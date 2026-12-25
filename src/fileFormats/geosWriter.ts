@@ -6,9 +6,10 @@
 // ($20-$7F plus final end), and a bitmap with all glyphs concatenated
 // horizontally, MSB = leftmost pixel.
 //
-// CVT container layout (254-byte blocks): signature block with directory
-// entry, INFO block (font id at $80, record length at $61, point size id at
-// $82), VLIR record index, then the record data.
+// CVT container layout (254-byte blocks, each a disk sector without its link
+// bytes): signature block with directory entry, INFO block, VLIR record index,
+// then the record data with every record starting on a new block. geosParser.ts
+// lists the offsets.
 
 import type { FontWriteData } from '../fontSave'
 import { bpr, getBit } from '../bitUtils'
@@ -16,6 +17,10 @@ import { bpr, getBit } from '../bitUtils'
 const BLOCK_SIZE = 254
 const FIRST_CHAR = 0x20
 const NUM_CHARS = 96
+const FONT_ID = 1023 // unassigned
+const USR_FILE = 0x83
+const GEOS_TYPE_FONT = 8
+const STRUCTURE_VLIR = 1
 
 function petasciiName(name: string): Uint8Array {
   const out = new Uint8Array(16).fill(0xA0)
@@ -101,36 +106,49 @@ export function writeGeosCollection(fonts: (FontWriteData & { pointSize: number 
   if (!fonts.length || fonts.length > 15) throw new Error('GEOS supports up to 15 point sizes')
   const records = [...fonts].sort((a, b) => a.pointSize - b.pointSize)
     .map(font => ({ size: font.pointSize, bytes: writeRecord(font) }))
+  const blockCounts = records.map(r => Math.ceil(r.bytes.length / BLOCK_SIZE))
   // --- CVT container ---
   const sigBlock = new Uint8Array(BLOCK_SIZE)
+  const sigView = new DataView(sigBlock.buffer)
   const name = petasciiName(fontName)
-  sigBlock[0] = 0x83
+  sigBlock[0] = USR_FILE
   sigBlock.set(name, 3)                    // filename (16 bytes, $A0 padded)
-  sigBlock[21] = 0x01                      // GEOS structure: VLIR
-  sigBlock[22] = 0x06                      // GEOS type: font
+  sigBlock[21] = STRUCTURE_VLIR
+  sigBlock[22] = GEOS_TYPE_FONT
+  sigBlock.set([88, 1, 1, 0, 0], 23)       // year, month, day, hour, minute
+  sigView.setUint16(28, blockCounts.reduce((a, b) => a + b, 2), true) // sectors on disk
   sigBlock.set(new TextEncoder().encode('PRG formatted GEOS file V1.0\u0000'), 30)
 
   const infoBlock = new Uint8Array(BLOCK_SIZE)
   const infoView = new DataView(infoBlock.buffer)
-  infoView.setUint16(0, 0x40, true)        // pointer to directory entry copy
-  infoBlock.set(sigBlock.subarray(0, 30), 0x40)
-  infoView.setUint16(0x80, 1023, true) // unassigned font ID
+  infoBlock.set([3, 21, 0xBF], 0)          // icon: 3 bytes by 21 rows, uncompressed
+  for (let y = 0; y < 21; y++) {           // a plain box
+    infoBlock.set(y === 0 || y === 20 ? [0xFF, 0xFF, 0xFF] : [0x80, 0, 1], 3 + y * 3)
+  }
+  infoBlock.set([USR_FILE, GEOS_TYPE_FONT, STRUCTURE_VLIR], 0x42)
+  infoView.setUint16(0x47, 0xFFFF, true)   // end address: none
+  infoBlock.set(new TextEncoder().encode('ch8ter      V1.0'), 0x4B) // class
+  infoView.setUint16(0x7E, FONT_ID, true)
   const indexBlock = new Uint8Array(BLOCK_SIZE)
-  const out = new Uint8Array(records.reduce((n, r) => n + r.bytes.length, 3 * BLOCK_SIZE))
+  // Every record starts on a new block; the last one need not fill its own
+  const out = new Uint8Array(3 * BLOCK_SIZE
+    + blockCounts.slice(0, -1).reduce((n, count) => n + count * BLOCK_SIZE, 0)
+    + records[records.length - 1].bytes.length)
   let offset = 3 * BLOCK_SIZE
   let next = 1
   for (const [i, { size, bytes }] of records.entries()) {
     if (size < next || size > 47) throw new Error('GEOS needs distinct point sizes from 1 to 47')
     while (next < size) indexBlock[2 * next++ + 1] = 0xff
     next = size + 1
-    const count = Math.ceil(bytes.length / BLOCK_SIZE)
+    const count = blockCounts[i]
     if (count > 255) throw new Error('GEOS record exceeds 255 blocks')
-    infoView.setUint16(0x61 + 2 * i, bytes.length, true)
-    infoView.setUint16(0x82 + 2 * i, 1023 * 64 + size, true)
+    infoView.setUint16(0x5F + 2 * i, bytes.length, true)
+    infoView.setUint16(0x80 + 2 * i, FONT_ID * 64 + size, true)
     indexBlock[size * 2] = count
-    indexBlock[size * 2 + 1] = bytes.length - (count - 1) * BLOCK_SIZE
+    // Position of the last byte in a sector that starts with two link bytes
+    indexBlock[size * 2 + 1] = bytes.length - (count - 1) * BLOCK_SIZE + 1
     out.set(bytes, offset)
-    offset += bytes.length
+    offset += count * BLOCK_SIZE
   }
   out.set(sigBlock, 0)
   out.set(infoBlock, BLOCK_SIZE)
