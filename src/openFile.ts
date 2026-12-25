@@ -17,7 +17,7 @@ import { parseCpi } from './fileFormats/cpiParser'
 import { decompressCpx } from './fileFormats/cpxDecoder'
 import { extractTapFonts } from './fileFormats/tapParser'
 import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
-import { parseGeosCvt } from './fileFormats/geosParser'
+import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
 import { openCom } from './fileFormats/comOpener'
 import { isBmFontText } from './fileFormats/bmFontParser'
@@ -312,7 +312,8 @@ const ROUTES: FormatRoute[] = [
   { errorLabel: 'Failed to decompress CPX', matches: n => n.endsWith('.cpx'), open: openCpx },
   { errorLabel: 'Failed to open CPI', matches: n => n.endsWith('.cpi'), open: openCpi },
   { errorLabel: 'Failed to open TAP', matches: n => n.endsWith('.tap'), open: openTap },
-  { errorLabel: 'Failed to open GEOS font', matches: n => n.endsWith('.cvt'), open: openCvt },
+  // CVT files usually come off a GEOS disk without an extension
+  { errorLabel: 'Failed to open GEOS font', matches: (n, buf) => n.endsWith('.cvt') || isGeosCvt(new Uint8Array(buf)), open: openCvt },
   { errorLabel: 'Failed to open TTF', matches: n => n.endsWith('.ttf') || n.endsWith('.otf'), open: openTtf },
   { errorLabel: 'Failed to open font', matches: n => n.endsWith('.com'), open: openComFile },
   // A BMFont descriptor is recognised by content, not just extension
