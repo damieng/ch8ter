@@ -33,7 +33,7 @@ The left pixel is the top bit of a row's first byte. Bits past the cell's width 
 | 4 | 8×8 | 80×25 text |
 | 8 | 10×11 | 64×18 text |
 
-Codepages are written as BCD, so 0850 hex is CP850. The compiler knows 437, 850, 852, 860, 863 and 865, and 0 for a font that applies to any codepage. Ch8ter opens 0 and 852 as CP437, because it has no CP852 table.
+Codepages are written as BCD, so 0850 hex is CP850. The compiler knows 437, 850, 852, 860, 863 and 865, and 0 for a font that applies to any codepage. Ch8ter opens 0 as CP437.
 
 ## Missing Glyphs
 

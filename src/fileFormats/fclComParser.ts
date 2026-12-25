@@ -35,12 +35,12 @@ const CELLS: Record<number, { width: number; height: number; baseline: number }>
   8: { width: 10, height: 11, baseline: 9 },  // 64×18 text
 }
 
-/** Codepages are stored as BCD. Ch8ter has no CP852 table, so those open as CP437. */
+/** Codepages are stored as BCD. */
 const CODEPAGES: Record<number, Charset> = {
   0x000: 'cp437', // applies to any codepage
   0x437: 'cp437',
   0x850: 'cp850',
-  0x852: 'cp437',
+  0x852: 'cp852',
   0x860: 'cp860',
   0x863: 'cp863',
   0x865: 'cp865',

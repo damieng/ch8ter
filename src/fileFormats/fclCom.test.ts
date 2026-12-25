@@ -3,6 +3,7 @@ import { isFclCom, parseFclCom } from './fclComParser'
 import { matchCom } from './comOpener'
 import { describeOpenedFile } from '../openFile'
 import { loadFontFile } from '../fontLoad'
+import { cpToUnicode } from '../charsets'
 
 const END = [0xFF, 0xFF]
 const word = (n: number) => [n & 0xFF, n >> 8]
@@ -45,6 +46,12 @@ describe('HP palmtop FCL loaders', () => {
     expect(fonts.map(f => [f.glyphWidth, f.glyphHeight, f.detectedCharset])).toEqual([[6, 8, 'cp437'], [16, 12, 'cp865']])
     expect(fonts[0].fontData[8]).toBe(0xFC)
     expect([...fonts[1].fontData.subarray(-2)]).toEqual([0x80, 0x01])
+  })
+
+  it('opens Central European fonts with the CP852 charset', () => {
+    const [font852] = parseFclCom(loader(font(4, 0x852, 8), glyph(0x9F, eight(0xFF00)), END))
+    expect(font852.detectedCharset).toBe('cp852')
+    expect(cpToUnicode(0x9F, font852.detectedCharset)).toBe('č')
   })
 
   it('opens through the .com router with each font keeping its codepage and gaps', () => {

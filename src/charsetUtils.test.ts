@@ -162,6 +162,22 @@ describe('codepage extends chains', () => {
   })
 })
 
+describe('CP852', () => {
+  it('maps every byte from 0x80 as DOS does', () => {
+    const high = Array.from({ length: 128 }, (_, i) => cpToUnicode(0x80 + i, 'cp852')).join('')
+    expect(high).toBe(
+      'ÇüéâäůćçłëŐőîŹÄĆ' + 'ÉĹĺôöĽľŚśÖÜŤťŁ×č' +
+      'áíóúĄąŽžĘę¬źČş«»' + '░▒▓│┤ÁÂĚŞ╣║╗╝Żż┐' +
+      '└┴┬├─┼Ăă╚╔╩╦╠═╬¤' + 'đĐĎËďŇÍÎě┘┌█▄ŢŮ▀' +
+      'ÓßÔŃńňŠšŔÚŕŰýÝţ´' + '\u00AD˝˛ˇ˘§÷¸°¨˙űŘř■\u00A0')
+  })
+
+  it('shares the DOS symbols below 0x20 and finds bytes from characters', () => {
+    expect(cpToUnicode(0x01, 'cp852')).toBe('\u263A')
+    expect(buildUnicodeReverse('cp852').get('ő')).toBe(0x8B)
+  })
+})
+
 describe('every codepage is usable', () => {
   it('builds a reverse map without throwing, for all of them', () => {
     for (const key of Object.keys(CHARSETS) as Charset[]) {
