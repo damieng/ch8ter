@@ -141,6 +141,7 @@ describe('Save As menu', () => {
     ['font.com', 'cp437', 'PC Magazine TSR', undefined],
     ['font.com', 'cp437', 'Font Mania', undefined],
     ['font.com', 'cp437', 'VFONT', undefined],
+    ['font.com', 'cp437', 'HP Palmtop FCL', undefined],
     ['font.dsk', 'zx', 'Amstrad CPC DSK', 'cpcdsk'],
     ['font.dsk', 'cpc', 'ZX Spectrum +3 DSK', 'dsk'],
     ['font.PRC', 'palmos', 'Fonts4OS5', 'prc'],

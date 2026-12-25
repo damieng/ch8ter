@@ -39,6 +39,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. If a file fits several formats the editor asks which to use, and the CLI takes `--input-format`. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | Font Mania | `.com` | ✓ | ✗ | DOS loader programs written by REXXCOM Font Mania |
 | VFONT / Courier Font | `.com` | ✓ | ✗ | clySmic VGAFONT 4.04 and VFONT 4.36, and COURDOS. Opens every font in the program |
+| HP 100LX/200LX | `.com` | ✓ | ✗ | Font loaders made by FCL. Only the characters the font changes are present |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
 | DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |

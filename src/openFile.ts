@@ -360,17 +360,17 @@ function comFontToConversionData(result: ComFont, match: ComMatch): FontConversi
     glyphHeight: result.glyphHeight,
     startChar: result.startChar,
     glyphCount: bpg > 0 ? Math.floor(result.fontData.length / bpg) : 0,
-    baseline: result.glyphHeight - 1,
+    baseline: result.baseline ?? result.glyphHeight - 1,
     meta: {
       format: match.label,
       properties: {},
     },
     encodings: null,
     glyphMeta: null,
-    populated: null,
+    populated: result.populated ?? null,
     fontName: result.fontName ?? '',
     spacingMode: 'monospace',
-    detectedCharset: match.charset,
+    detectedCharset: result.detectedCharset ?? match.charset,
     useCalcMissing: false,
   }
 }

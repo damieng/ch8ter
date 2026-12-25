@@ -10,6 +10,7 @@ import { isTsrCom, parseTsrCom } from './tsrComParser'
 import { isCpmCom, parseCpm } from './cpmParser'
 import { isFontManiaCom, parseFontManiaCom } from './fontManiaComParser'
 import { isVfontCom, parseVfontCom } from './vfontComParser'
+import { isFclCom, parseFclCom } from './fclComParser'
 
 export interface ComFont {
   fontData: Uint8Array
@@ -18,6 +19,11 @@ export interface ComFont {
   glyphHeight: number
   /** Name stored in the file, which tells fonts of one size apart. */
   fontName?: string
+  baseline?: number
+  /** Set when the file defines only some of the glyphs. */
+  populated?: Set<number>
+  /** Set when the file records a codepage, which then replaces the format's own. */
+  detectedCharset?: Charset
 }
 
 interface ComFormat<Id extends string> extends FormatCandidate<ComFont, Id> {
@@ -33,6 +39,7 @@ export const COM_FORMATS = registry([
   { id: 'ega', label: 'EGA/VGA', charset: 'cp437', accepts: isEgaCom, parse: buf => [parseEgaCom(buf)] },
   { id: 'fontmania', label: 'Font Mania', charset: 'cp437', accepts: isFontManiaCom, parse: buf => [parseFontManiaCom(buf)] },
   { id: 'vfont', label: 'VFONT', charset: 'cp437', accepts: isVfontCom, parse: parseVfontCom },
+  { id: 'fcl', label: 'HP Palmtop FCL', charset: 'cp437', accepts: isFclCom, parse: parseFclCom },
   { id: 'cpm', label: 'CP/M Plus', charset: 'cpm', accepts: isCpmCom, parse: buf => [parseCpm(buf)] },
 ])
 
