@@ -13,10 +13,17 @@ function logicalDisk(image: Uint8Array) {
   if (!tracks || tracks > 84 || image[0x31] !== 1) throw new Error('Expected a single-sided DSK image')
   const view = new DataView(image.buffer, image.byteOffset, image.length)
   const disk = new Uint8Array(tracks * trackBytes)
+  const unformatted = new Set<number>()
   let firstId = 0
   let offset = 256
   for (let t = 0; t < tracks; t++) {
     const size = extended ? image[0x34 + t] * 256 : view.getUint16(0x32, true)
+    // An extended image gives a track that was never formatted a size of zero
+    // and stores nothing for it. Track zero must exist to identify the disk.
+    if (extended && size === 0 && t > 0) {
+      unformatted.add(t)
+      continue
+    }
     if (size < trackBytes + 256 || offset + size > image.length ||
         text.decode(image.subarray(offset, offset + 10)) !== 'Track-Info') {
       throw new Error('Missing or truncated DSK track ' + t)
@@ -36,11 +43,11 @@ function logicalDisk(image: Uint8Array) {
     }
     offset += size
   }
-  return { disk, firstId }
+  return { disk, firstId, unformatted }
 }
 
 export function readDsk(image: Uint8Array) {
-  const { disk, firstId } = logicalDisk(image)
+  const { disk, firstId, unformatted } = logicalDisk(image)
   // CPC DATA, CPC System and +3DOS use 1K blocks and two directory blocks.
   const reserved = firstId === 0xc1 ? 0 : firstId === 0x41 ? 2 : 1
   if (firstId !== 1 && firstId !== 0xc1 && firstId !== 0x41) throw new Error('Unknown DSK sector IDs')
@@ -50,6 +57,10 @@ export function readDsk(image: Uint8Array) {
   }
   const volume = disk.subarray(reserved * trackBytes)
   if (volume.length < 2048 || volume.length > 256 * 1024) throw new Error('Unsupported CP/M volume size')
+  const readable = (pos: number, count: number) =>
+    pos + count <= volume.length &&
+    !unformatted.has(reserved + Math.floor(pos / trackBytes)) &&
+    !unformatted.has(reserved + Math.floor((pos + count - 1) / trackBytes))
   const files = new Map<string, { name: string; ext: string; parts: Map<number, Uint8Array> }>()
   for (let pos = 0; pos < 2048; pos += 32) {
     const entry = volume.subarray(pos, pos + 32)
@@ -63,7 +74,7 @@ export function readDsk(image: Uint8Array) {
     for (let i = 16; written < data.length; i++) {
       const block = entry[i] * 1024
       const count = Math.min(1024, data.length - written)
-      if (block < 2048 || block + count > volume.length) break
+      if (block < 2048 || !readable(block, count)) break
       data.set(volume.subarray(block, block + count), written)
       written += count
     }
