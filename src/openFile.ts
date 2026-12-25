@@ -10,7 +10,6 @@ import type { FontConversionData } from './fontLoad'
 import { loadFontFile, loadPrcFonts, UnknownFormatError } from './fontLoad'
 import type { ContainerFont, ContainerMeta, FontContainer } from './store'
 import type { Charset } from './charsets'
-import type { ComSingleResult } from './fileFormats/comOpener'
 import { parseFon } from './fileFormats/fonParser'
 import { isWindowsFnt, windowsFntCharset } from './fileFormats/windowsFntParser'
 import { C64_ROM, parseC64Rom, screenFormat } from './fileFormats/screenFontParser'
@@ -20,7 +19,7 @@ import { extractTapFonts } from './fileFormats/tapParser'
 import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
-import { openCom } from './fileFormats/comOpener'
+import { matchCom, type ComFont, type ComMatch } from './fileFormats/comOpener'
 import { isBmFontText } from './fileFormats/bmFontParser'
 
 /** A font ready to be added, plus the codepage to remember as the default. */
@@ -33,7 +32,13 @@ export interface FontDescriptor {
 
 export type ContainerDescriptor = Omit<FontContainer, 'id'>
 
-/** What opening a file produced: fonts, a container, a raw-import prompt, or an error. */
+/** One way to read an ambiguous file, and what opening it that way gives. */
+export interface FormatChoice {
+  label: string
+  outcome: OpenOutcome
+}
+
+/** What opening a file produced: fonts, a container, a choice of formats, a raw-import prompt, or an error. */
 export type OpenOutcome =
   /** One font to open directly (the generic path). */
   | { kind: 'font'; descriptor: FontDescriptor }
@@ -41,6 +46,8 @@ export type OpenOutcome =
   | { kind: 'fonts'; descriptors: FontDescriptor[]; charsetKey: Charset }
   /** Several fonts, shown as a container. */
   | { kind: 'container'; descriptor: ContainerDescriptor }
+  /** The file fits several formats; the user picks which outcome to apply. */
+  | { kind: 'choice'; name: string; choices: FormatChoice[] }
   /** Not a recognised font; hand it to the raw import dialog. */
   | { kind: 'raw'; name: string; buffer: ArrayBuffer }
   /** Nothing usable; show this to the user. */
@@ -273,18 +280,18 @@ function openTtf(name: string, buf: ArrayBuffer): OpenOutcome {
 
 /** .com: DOS/CP/M executables holding one or more fonts on a shared codepage. */
 function openComFile(name: string, buf: ArrayBuffer): OpenOutcome {
-  const results = openCom(buf)
-  if (results.length === 0) {
-    return noFonts('No fonts in COM', `${name} contains no font data.`)
-  }
-  const charsetKey: Charset = results[0].source === 'cpm' ? 'cpm' : 'cp437'
+  const choices = matchCom(buf).map(match => ({ label: match.label, outcome: comFonts(name, match) }))
+  return choices.length === 1 ? choices[0].outcome : { kind: 'choice', name, choices }
+}
+
+function comFonts(name: string, match: ComMatch): OpenOutcome {
   return {
     kind: 'fonts',
-    charsetKey,
-    descriptors: results.map(result => ({
-      // Several fonts in one .com are told apart by their cell size
-      name: results.length > 1 ? `${name} (${result.glyphWidth}×${result.glyphHeight})` : name,
-      result: comResultToConversionData(result, charsetKey),
+    charsetKey: match.charset,
+    descriptors: match.fonts.map(font => ({
+      // Several fonts in one .com are told apart by their name or cell size
+      name: match.fonts.length > 1 ? `${name} (${font.fontName ?? `${font.glyphWidth}×${font.glyphHeight}`})` : name,
+      result: comFontToConversionData(font, match),
     })),
   }
 }
@@ -347,7 +354,7 @@ export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome 
 }
 
 /** Adapt a single .com font to the shape the generic font path expects. */
-function comResultToConversionData(result: ComSingleResult, charsetKey: Charset): FontConversionData {
+function comFontToConversionData(result: ComFont, match: ComMatch): FontConversionData {
   const bpr = Math.ceil(result.glyphWidth / 8)
   const bpg = result.glyphHeight * bpr
   return {
@@ -356,17 +363,17 @@ function comResultToConversionData(result: ComSingleResult, charsetKey: Charset)
     glyphHeight: result.glyphHeight,
     startChar: result.startChar,
     glyphCount: bpg > 0 ? Math.floor(result.fontData.length / bpg) : 0,
-    baseline: result.glyphHeight - 1,
+    baseline: result.baseline ?? result.glyphHeight - 1,
     meta: {
-      format: result.source === 'cpm' ? 'CP/M Plus' : result.source === 'ega' ? 'EGA/VGA' : 'PC Magazine TSR',
+      format: match.label,
       properties: {},
     },
     encodings: null,
     glyphMeta: null,
-    populated: null,
-    fontName: '',
+    populated: result.populated ?? null,
+    fontName: result.fontName ?? '',
     spacingMode: 'monospace',
-    detectedCharset: charsetKey,
+    detectedCharset: result.detectedCharset ?? match.charset,
     useCalcMissing: false,
   }
 }

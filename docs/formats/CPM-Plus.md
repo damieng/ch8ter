@@ -19,6 +19,18 @@ The first 512 bytes are a Z80 executable stub that loads the font data into the 
 
 All other bytes are Z80 machine code and should be preserved when round-tripping. The loader template is specific to PSF2AMS and handles the CRT+ driver interface.
 
+## Detection
+
+The stub starts with bytes that both processors can run:
+
+| Offset | Bytes | Z80 | 8086 |
+|--------|-------|-----|------|
+| 0x00 | `EB 04` | `EX DE,HL`; `INC B` | `JMP` to 0x06 |
+| 0x02 | `EB C3 lo hi` | `EX DE,HL`; `JP` to the loader | (skipped) |
+| 0x06 | `B4 09 BA` | (skipped) | `MOV AH,9`; `MOV DX,message` |
+
+Ch8ter requires these bytes and a `JP` target inside the header. The height and file size are checked afterwards, so a truncated font gets a specific error. Use `--input-format cpm` in the CLI to read a file with a different loader but the same layout.
+
 ## Font Data (starts at offset 512)
 
 - **256 glyphs** (codepoints 0-255), stored sequentially

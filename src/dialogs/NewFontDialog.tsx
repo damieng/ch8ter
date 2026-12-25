@@ -18,6 +18,7 @@ const CODEPAGES: { value: Charset; label: string; startChar: number; glyphCount:
   { value: 'c64upper', label: 'Commodore 64 Uppercase / Graphics', startChar: 0, glyphCount: 128 },
   { value: 'cp437', label: 'DOS (CP437)', startChar: 0, glyphCount: 256 },
   { value: 'cp850', label: 'DOS (CP850)', startChar: 0, glyphCount: 256 },
+  { value: 'cp852', label: 'DOS (CP852)', startChar: 0, glyphCount: 256 },
   { value: 'iso8859_1', label: 'ISO 8859-1 (Latin-1)', startChar: 32, glyphCount: 224 },
   { value: 'iso8859_2', label: 'ISO 8859-2 (Central European)', startChar: 32, glyphCount: 224 },
   { value: 'iso8859_3', label: 'ISO 8859-3 (South European)', startChar: 32, glyphCount: 224 },
