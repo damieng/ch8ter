@@ -175,6 +175,28 @@ Optional (NULL for most fonts). An array of `(tf_HiChar - tf_LoChar + 2)` Int16 
 
 The total advance width for a character is: `tf_CharKern[i] + tf_CharSpace[i]` (or `tf_XSize` if both are NULL).
 
+## Colour Fonts (ColorTextFont)
+
+When `tf_Style` has FSF_COLORFONT set, the TextFont is the start of a longer ColorTextFont. Offsets are from the start of the TextFont:
+
+| Offset | Size | Field | Notes |
+|--------|------|-------|-------|
+| 52 | 2 | ctf_Flags | 1 = colour map, 2 = greyscale |
+| 54 | 1 | ctf_Depth | Number of bitplanes |
+| 55 | 1 | ctf_FgColor | |
+| 56 | 1 | ctf_Low | First colour used |
+| 57 | 1 | ctf_High | Last colour used |
+| 58 | 1 | ctf_PlanePick | |
+| 59 | 1 | ctf_PlaneOnOff | |
+| 60 | 4 | ctf_ColorFontColors | Offset to the palette |
+| 64 | 32 | ctf_CharData | Offsets to up to 8 bitplanes |
+
+Each plane has the same layout as `tf_CharData` and gives one bit of every pixel's colour number. `tf_CharData` repeats the first plane, so reading it alone gives broken glyphs.
+
+Ch8ter has one bit per pixel and counts every colour except 0, the background, as ink. That suits fonts drawn with shading or gradients. Fonts whose letters are only visible through colour contrast, such as 3D lettering with an outline and shadow, become silhouettes.
+
+Files are named by size and number of colours, such as `60.16C`. A 64-colour font is therefore `60.64C`, which clashes with the C64 `.64c` extension. The hunk header tells them apart.
+
 ## Style Flags (tf_Style)
 
 | Bit | Value | Name           | Meaning |

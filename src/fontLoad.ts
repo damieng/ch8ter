@@ -332,19 +332,9 @@ export function loadFontFile(
     })
   }
 
-  // Magic-byte detection only for files without a recognized extension
-  // (e.g. numeric filenames like "10", "15" for Amiga, or extensionless BBC dumps)
+  // Magic-byte detection only for files without an extension
   const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.')) : ''
   if (!ext) {
-    if (isAmigaHunk(buf)) {
-      const result = parseAmigaFont(buf)
-      return makeResult({
-        ...result, fontName: result.meta?.family || name,
-        spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
-        detectedCharset: 'amiga', useCalcMissing: true,
-      })
-    }
-
     if (isBbcFont(buf)) {
       const result = parseBbc(buf)
       return makeResult({
@@ -393,6 +383,17 @@ export function loadFontFile(
       fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 32, fontName: name,
       detectedCharset: 'zx',
+    })
+  }
+
+  // Amiga fonts are named by size ("10", "15"), with a colour count added for
+  // colour fonts ("60.16C"), so only the hunk header identifies them
+  if (isAmigaHunk(buf)) {
+    const result = parseAmigaFont(buf)
+    return makeResult({
+      ...result, fontName: result.meta?.family || name,
+      spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
+      detectedCharset: 'amiga', useCalcMissing: true,
     })
   }
 
