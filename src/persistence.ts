@@ -1,6 +1,6 @@
 // localStorage persistence for fonts, containers, window layout, and preview state.
 
-import { effect } from '@preact/signals'
+import { effect, signal } from '@preact/signals'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import type { FontInstance, SavedShape, SpacingMode } from './fontModel'
 import { createFont } from './fontModel'
@@ -103,6 +103,42 @@ export interface WorkspaceFile {
 const STORAGE_KEY = 'ch8ter-fonts'
 const LAYOUT_KEY = 'ch8ter-layout'
 const CONTAINER_KEY = 'ch8ter-containers'
+
+// --- Writing ---
+
+/** True from the moment autosave starts failing until the user has been told, or it works again. */
+export const autosaveWarning = signal(false)
+
+/** Keys whose last write failed, with what to write when there is room again. */
+const failing = new Map<string, () => unknown>()
+
+function write(key: string, read: () => unknown): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(read()))
+    failing.delete(key)
+    return true
+  } catch (e) {
+    if (failing.size === 0) {
+      console.warn('Autosave failed:', e)
+      autosaveWarning.value = true
+    }
+    failing.set(key, read)
+    return false
+  }
+}
+
+/**
+ * Write one key without ever throwing. Browsers allow about 5 million
+ * characters for a whole site, which a couple of large fonts exceed. This runs
+ * inside effects, so an error would surface in whatever code changed a font, or
+ * stop the app from starting. A failed write leaves the previous save in place
+ * and is tried again after any other write, which may have made room for it.
+ */
+function store(key: string, read: () => unknown) {
+  if (!write(key, read)) return
+  for (const [other, readOther] of [...failing]) write(other, readOther)
+  if (failing.size === 0) autosaveWarning.value = false
+}
 
 // --- Base64 helpers ---
 
@@ -246,7 +282,7 @@ export function toStoredFonts(fontList: FontInstance[]): StoredFont[] {
 }
 
 export function saveFontsToStorage(fontList: FontInstance[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(toStoredFonts(fontList)))
+  store(STORAGE_KEY, () => toStoredFonts(fontList))
 }
 
 // --- Layout persistence ---
@@ -268,7 +304,7 @@ export function saveLayoutToStorage(
   storedPreviewSettings: StoredPreview[],
   focusedId: string,
 ) {
-  localStorage.setItem(LAYOUT_KEY, JSON.stringify(toStoredLayout(windows, previews, storedPreviewSettings, focusedId)))
+  store(LAYOUT_KEY, () => toStoredLayout(windows, previews, storedPreviewSettings, focusedId))
 }
 
 /** Serialize layout state to its storable form. */
@@ -521,7 +557,7 @@ export function toStoredContainers(containerList: FontContainer[]): StoredContai
 }
 
 function saveContainersToStorage(containerList: FontContainer[]) {
-  localStorage.setItem(CONTAINER_KEY, JSON.stringify(toStoredContainers(containerList)))
+  store(CONTAINER_KEY, () => toStoredContainers(containerList))
 }
 
 export function setupContainerAutoSave(getContainers: () => FontContainer[]) {
