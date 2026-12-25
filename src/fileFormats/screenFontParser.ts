@@ -15,7 +15,7 @@ export function screenOutputBase(base: string, key: string) {
 
 export function screenFormat(name: string, buf: ArrayBuffer): ScreenFormat | undefined {
   const file = name.toLowerCase().split(/[\\/]/).pop()!
-  if (file.endsWith('.msx') || (buf.byteLength === 2048 && /(?:^|[._ -])msx\.(fnt|bin)$/.test(file))) return 'msx'
+  if (file.endsWith('.msx') || file.endsWith('.alf') || (buf.byteLength === 2048 && /(?:^|[._ -])msx\.(fnt|bin)$/.test(file))) return 'msx'
   // A .64c this size is a whole character ROM, saved without a load address
   if (file.endsWith('.64c') && buf.byteLength === C64_ROM_SIZE) return 'c64rom'
   if (file.endsWith('.64c'))
@@ -36,10 +36,26 @@ export function screenFormat(name: string, buf: ArrayBuffer): ScreenFormat | und
   return 'c64rom'
 }
 
+const MSX_FONT_SIZE = 2048
+const BSAVE_HEADER = 7
+
+/**
+ * MSX programs such as Graphos III save fonts with BASIC's BSAVE, which puts
+ * FE and the start, end and run addresses in front. Whatever follows the end
+ * address is left over from the disk sector.
+ */
+function msxFontBytes(buf: ArrayBuffer): Uint8Array {
+  if (buf.byteLength === MSX_FONT_SIZE) return new Uint8Array(buf.slice(0))
+  const view = new DataView(buf)
+  if (buf.byteLength >= BSAVE_HEADER + MSX_FONT_SIZE && view.getUint8(0) === 0xFE
+    && view.getUint16(3, true) - view.getUint16(1, true) + 1 === MSX_FONT_SIZE)
+    return new Uint8Array(buf.slice(BSAVE_HEADER, BSAVE_HEADER + MSX_FONT_SIZE))
+  throw new Error('MSX International fonts require exactly 2048 bytes (256 × 8×8), with or without a BSAVE header')
+}
+
 export function parseMsxFont(buf: ArrayBuffer) {
-  if (buf.byteLength !== 2048) throw new Error('MSX International fonts require exactly 2048 bytes (256 × 8×8)')
   return {
-    fontData: new Uint8Array(buf.slice(0)), glyphWidth: 8, glyphHeight: 8, startChar: 0,
+    fontData: msxFontBytes(buf), glyphWidth: 8, glyphHeight: 8, startChar: 0,
     detectedCharset: 'msx', baseline: 6, meta: { format: MSX_FONT, properties: {} },
   }
 }

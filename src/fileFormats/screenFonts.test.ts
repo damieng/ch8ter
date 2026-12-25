@@ -145,6 +145,38 @@ describe('MSX International', () => {
   })
 })
 
+describe('MSX fonts saved with BSAVE', () => {
+  const font = new Uint8Array(2048).map((_, i) => (i * 7) & 0xFF)
+  // Start $9200, end $99FF, run $9200, then the font and the rest of the sector
+  const bsave = (end = 0x99FF, size = 2176) => {
+    const file = new Uint8Array(size).fill(0xE5)
+    file.set([0xFE, 0x00, 0x92, end & 0xFF, end >> 8, 0x00, 0x92])
+    file.set(font.subarray(0, size - 7), 7)
+    return file.buffer
+  }
+
+  it('drops the header and whatever follows the font', () => {
+    for (const [name, buf] of [['BERET.ALF', bsave()], ['beret.alf', bsave(0x99FF, 2055)], ['beret.msx', bsave()]] as const) {
+      const result = loadFontFile(name, buf)
+      expect(result.detectedCharset).toBe('msx')
+      expect(result.glyphCount).toBe(256)
+      expect(result.fontData).toEqual(font)
+    }
+  })
+
+  it('still reads a font without a header, even one that starts with FE', () => {
+    const plain = font.slice()
+    plain[0] = 0xFE
+    expect(loadFontFile('plain.alf', plain.buffer).fontData).toEqual(plain)
+  })
+
+  it('rejects headers for another size and truncated files', () => {
+    expect(() => loadFontFile('x.alf', bsave(0x95FF))).toThrow('2048 bytes')
+    expect(() => loadFontFile('x.alf', bsave(0x99FF, 2054))).toThrow('2048 bytes')
+    expect(() => loadFontFile('x.alf', new ArrayBuffer(3))).toThrow('2048 bytes')
+  })
+})
+
 it('rejects incorrect sizes for platform files and exports', () => {
   for (const name of ['bad.msx', 'bad.64c', 'bad.rom'])
     expect(describeOpenedFile(name, new ArrayBuffer(13)).kind).toBe('error')

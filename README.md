@@ -35,7 +35,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | ZX Spectrum Bitmap | `.ch8` | ✓ | ✓ | Saving requires 8×8 glyphs |
 | Commodore 64 | `.64c` | ✓ | ✓ | Mixed case or uppercase/graphics, with a two-byte load address. A 4 KB file opens as a character ROM |
 | C64 Character ROM | `.bin`, `.rom` | ✓ | ✓ | Both character banks in a 4 KB image |
-| MSX International | `.fnt`, `.msx` | ✓ | ✓ | 256 8×8 characters, 2 KB without a header |
+| MSX International | `.fnt`, `.msx`, `.alf` | ✓ | ✓ | 256 8×8 characters, 2 KB. Loads with or without a BSAVE header, as in Graphos III `.alf` files |
 | Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. If a file fits several formats the editor asks which to use, and the CLI takes `--input-format`. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | Font Mania | `.com` | ✓ | ✗ | DOS loader programs written by REXXCOM Font Mania |
 | VFONT / Courier Font | `.com` | ✓ | ✗ | clySmic VGAFONT 4.04 and VFONT 4.36, and COURDOS. Opens every font in the program |
