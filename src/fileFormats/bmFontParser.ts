@@ -1,7 +1,7 @@
-// Parse AngelCode BMFont descriptors (the text variant of .fnt).
+// Parse AngelCode BMFont descriptors (.fnt).
 //
-// BMFont .fnt files come in text, XML and binary flavours; this supports the
-// common text format. A descriptor references one or more PNG texture pages
+// BMFont .fnt files come in text, XML and binary flavours; this supports text
+// and binary. A descriptor references one or more PNG or TGA texture pages
 // that hold the actual glyph pixels.
 
 import { setBit } from '../bitUtils'
@@ -36,6 +36,27 @@ export function isBmFontText(buf: ArrayBuffer): boolean {
   if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) start = 3 // UTF-8 BOM
   const prefix = String.fromCharCode(...bytes.subarray(start))
   return prefix.startsWith('info ')
+}
+
+/** Binary descriptors start with "BMF" and the format version. */
+export function isBmFontBinary(buf: ArrayBuffer): boolean {
+  if (buf.byteLength < 9) return false
+  const b = new Uint8Array(buf, 0, 5)
+  return b[0] === 0x42 && b[1] === 0x4D && b[2] === 0x46 && b[3] >= 1 && b[3] <= 3 && b[4] >= 1 && b[4] <= 5
+}
+
+export function isBmFont(buf: ArrayBuffer): boolean {
+  return isBmFontText(buf) || isBmFontBinary(buf)
+}
+
+/** Whether a file could be a texture page of a BMFont descriptor. */
+export function isBmFontPage(name: string): boolean {
+  return /\.(png|tga)$/i.test(name)
+}
+
+/** Read a descriptor in either format. */
+export function readBmFont(buf: ArrayBuffer): BmFontDescriptor {
+  return isBmFontBinary(buf) ? parseBmFontBinary(buf) : parseBmFont(new TextDecoder().decode(buf))
 }
 
 function parseTokens(line: string): Map<string, string | number> {
@@ -94,6 +115,10 @@ export function parseBmFont(text: string): BmFontDescriptor {
     // other sections (chars count, kerning(s), distance fields) are ignored
   }
 
+  return checkedDescriptor(desc)
+}
+
+function checkedDescriptor(desc: BmFontDescriptor): BmFontDescriptor {
   if (desc.pages.length === 0) {
     throw new Error('BMFont descriptor contains no page entries')
   }
@@ -101,6 +126,64 @@ export function parseBmFont(text: string): BmFontDescriptor {
     throw new Error('BMFont descriptor contains no chars entries')
   }
   return desc
+}
+
+/**
+ * Parse a binary descriptor: "BMF", a version byte, then blocks of a type byte,
+ * a 32-bit size and data. Versions 1 and 2 count the size field in the size and
+ * have 16-bit character ids; version 3 does neither.
+ */
+export function parseBmFontBinary(buf: ArrayBuffer): BmFontDescriptor {
+  const view = new DataView(buf)
+  const latin1 = new TextDecoder('latin1')
+  const names = (start: number, end: number) =>
+    latin1.decode(new Uint8Array(buf, start, end - start)).split('\0').filter(Boolean)
+  const version = view.getUint8(3)
+  const wideIds = version >= 3
+  const fontNameOffset = version >= 2 ? 14 : 13 // version 2 added the outline field
+  const desc: BmFontDescriptor = {
+    face: '', size: 0, lineHeight: 0, base: 0, scaleW: 0, scaleH: 0,
+    pages: [], chars: [],
+  }
+
+  let pos = 4
+  while (pos + 5 <= buf.byteLength) {
+    const type = view.getUint8(pos)
+    const start = pos + 5
+    const end = start + view.getUint32(pos + 1, true) - (wideIds ? 0 : 4)
+    if (end < start || end > buf.byteLength) throw new Error('BMFont descriptor is truncated')
+
+    if (type === 1 && end - start >= fontNameOffset) {
+      desc.size = view.getInt16(start, true)
+      desc.face = names(start + fontNameOffset, end)[0] ?? ''
+    } else if (type === 2 && end - start >= 10) {
+      desc.lineHeight = view.getUint16(start, true)
+      desc.base = view.getUint16(start + 2, true)
+      desc.scaleW = view.getUint16(start + 4, true)
+      desc.scaleH = view.getUint16(start + 6, true)
+    } else if (type === 3) {
+      desc.pages = names(start, end).map((file, id) => ({ id, file }))
+    } else if (type === 4) {
+      const recordSize = wideIds ? 20 : 18
+      for (let p = start; p + recordSize <= end; p += recordSize) {
+        const rest = p + (wideIds ? 4 : 2)
+        desc.chars.push({
+          id: wideIds ? view.getUint32(p, true) : view.getUint16(p, true),
+          x: view.getUint16(rest, true),
+          y: view.getUint16(rest + 2, true),
+          width: view.getUint16(rest + 4, true),
+          height: view.getUint16(rest + 6, true),
+          xoffset: view.getInt16(rest + 8, true),
+          yoffset: view.getInt16(rest + 10, true),
+          xadvance: view.getInt16(rest + 12, true),
+          page: view.getUint8(rest + 14),
+        })
+      }
+    }
+    // kerning pairs (type 5) are ignored, as in text descriptors
+    pos = end
+  }
+  return checkedDescriptor(desc)
 }
 
 /** A structural stand-in for ImageData so the glyph extractor stays testable. */
