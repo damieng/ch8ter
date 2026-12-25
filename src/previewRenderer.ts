@@ -31,6 +31,7 @@ export function renderText({
   // One cell per code point, so an astral character (two UTF-16 units) is one cell
   const lines = rawLines.map(l => Array.from(l))
   const data = font.fontData.value
+  const color = font.color.value
   const startChar = font.startChar.value
   const cs = font.charset.value
   const gw = font.glyphWidth.value
@@ -45,7 +46,7 @@ export function renderText({
   const rowCount = Math.max(1, lines.length)
 
   function drawGlyph(glyphIdx: number, gx: number, rowY: number) {
-    drawGlyphToCtx(ctx, data, glyphIdx * bpg, gw, gh, rowBytes, gx, rowY + glyphYOff, scale, scale)
+    drawGlyphToCtx(ctx, data, glyphIdx * bpg, gw, gh, rowBytes, gx, rowY + glyphYOff, scale, scale, color)
   }
 
 

@@ -9,6 +9,8 @@ import { execTransformSelection, execCopyRange, execClearSelection, execDeleteSe
 import { ObliqueDialog } from '../dialogs/ObliqueDialog'
 import { MonospaceDialog } from '../dialogs/MonospaceDialog'
 import { FontDiffDialog } from '../dialogs/FontDiffDialog'
+import { CombineFontsDialog } from '../dialogs/CombineFontsDialog'
+import { SplitFontDialog } from '../dialogs/SplitFontDialog'
 import { AdvanceDialog } from '../dialogs/AdvanceDialog'
 import { UndoHistoryDialog } from '../dialogs/UndoHistoryDialog'
 import { Dropdown } from './Dropdown'
@@ -20,6 +22,8 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
   const [obliqueOpen, setObliqueOpen] = useState(false)
   const [monospaceOpen, setMonospaceOpen] = useState(false)
   const [diffOpen, setDiffOpen] = useState(false)
+  const [combineOpen, setCombineOpen] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(false)
   const [advanceOpen, setAdvanceOpen] = useState(false)
   const [fillOpen, setFillOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -46,6 +50,14 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
         )}
         {diffOpen && createPortal(
           <FontDiffDialog font={font} onClose={() => setDiffOpen(false)} />,
+          document.body,
+        )}
+        {combineOpen && createPortal(
+          <CombineFontsDialog font={font} onClose={() => setCombineOpen(false)} />,
+          document.body,
+        )}
+        {splitOpen && createPortal(
+          <SplitFontDialog font={font} onClose={() => setSplitOpen(false)} />,
           document.body,
         )}
         {advanceOpen && createPortal(
@@ -81,6 +93,9 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           <MenuSeparator />
           {menuItem('Undo History...', () => setHistoryOpen(true), close)}
           {menuItem('Compare Fonts...', () => setDiffOpen(true), close)}
+          {menuItem('Combine Fonts...', () => setCombineOpen(true), close)}
+          {/* Transparent and one color leave nothing to split */}
+          {(font.color.value?.palette.length ?? 0) > 2 && menuItem('Split Font...', () => setSplitOpen(true), close)}
         </>
       )}
     </Dropdown>

@@ -29,10 +29,10 @@ export function ControlDivider() {
 
 type NativeButton = JSX.ButtonHTMLAttributes<HTMLButtonElement>
 type ButtonProps = Pick<NativeButton, 'id' | 'role' | 'tabIndex' | 'aria-describedby' | 'aria-invalid' |
-  'aria-selected' | 'aria-current' | 'aria-haspopup' | 'disabled' | 'onClick' | 'onMouseDown' | 'onKeyDown' | 'type' | 'title'> & {
+  'aria-selected' | 'aria-current' | 'aria-haspopup' | 'disabled' | 'onClick' | 'onMouseDown' | 'onPointerDown' | 'onKeyDown' | 'type' | 'title'> & {
   buttonRef?: Ref<HTMLButtonElement>
   grow?: boolean
-  intent?: 'neutral' | 'primary' | 'danger' | 'quiet' | 'menu' | 'link' | 'tile' | 'swatch' | 'desktop'
+  intent?: 'neutral' | 'primary' | 'danger' | 'quiet' | 'menu' | 'link' | 'tile' | 'swatch' | 'desktop' | 'handle'
   pressed?: boolean
   applied?: boolean
   expanded?: boolean

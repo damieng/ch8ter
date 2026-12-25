@@ -5,7 +5,10 @@
 // analysis and extraction logic is testable with a plain stub, no jsdom.
 
 import { describe, it, expect } from 'vitest'
-import { autoDetect, calcGridSize, extractGlyphs, hasPngColor, pngColorAt, pngPalette, type PngImportSettings } from './pngImport'
+import {
+  TRANSPARENT_BACKGROUND, autoDetect, calcGridSize, extractColors, extractGlyphs, hasPngColor, hasSeveralColors,
+  isSmoothedInk, pngColorAt, pngPalette, type PngImportSettings,
+} from './pngImport'
 
 interface StubImageData {
   width: number
@@ -78,6 +81,109 @@ describe('PNG ink colors', () => {
     expect(pngPalette(image)).toHaveLength(256)
     expect(pngColorAt(image, 299, 0)).toBe(299)
     expect(hasPngColor(image, 299)).toBe(true)
+  })
+})
+
+describe('PNG import in color', () => {
+  type Pixel = [number, number, number, number]
+  const RED: Pixel = [255, 0, 0, 255]
+  const NAVY: Pixel = [0, 0, 40, 255]
+  const SHADOW: Pixel = [0, 0, 0, 64]
+  const inks = (image: ImageData, background?: number | null) =>
+    extractColors(image, settings(), background).palette.slice(1).map(c => c.rgba)
+  /** 8x8 cells from one-character pixels; missing cells and pixels are the background. */
+  const cells = (key: Record<string, Pixel>, bg: Pixel, ...glyphs: string[][]) =>
+    asImageData(makeImage(glyphs.length * 8, 8, (x, y) => key[glyphs[x >> 3][y]?.[x & 7]] ?? bg))
+
+  it('keeps each color with its pixels, commonest first', () => {
+    const image = cells({ r: RED, n: NAVY }, WHITE, ['rnn', 'n'], [], ['r'])
+    const colors = extractColors(image, settings())
+    expect(colors).toMatchObject({ background: 0xffffff, found: 2, textColor: null })
+    expect(colors.palette.map(c => c.rgba)).toEqual([0, 0x000028ff, 0xff0000ff])
+    const result = extractGlyphs(image, settings(), undefined, null, colors)
+    expect([...result.color!.pixels.slice(0, 9)]).toEqual([2, 1, 1, 0, 0, 0, 0, 0, 1])
+    expect(result.color!.pixels[128]).toBe(2)
+    expect([result.fontData[0], result.fontData[1], result.fontData[16]]).toEqual([0xe0, 0x80, 0x80])
+    expect([...result.populated]).toEqual([0, 2])
+    expect(extractGlyphs(image, settings()).color).toBeUndefined()
+  })
+
+  it('keeps dark ink on black, which one-color import drops', () => {
+    const image = cells({ n: NAVY, r: RED }, BLACK, ['nr'], [])
+    expect(extractGlyphs(image, settings()).fontData[0]).toBe(0x40)
+    expect(extractGlyphs(image, settings(), undefined, null, extractColors(image, settings())).fontData[0]).toBe(0xc0)
+  })
+
+  it('keeps translucent ink on transparency', () => {
+    const image = cells({ r: RED, s: SHADOW }, CLEAR, ['rrs'])
+    expect(extractColors(image, settings()).background).toBe(TRANSPARENT_BACKGROUND)
+    expect(inks(image)).toEqual([0xff0000ff, 0x00000040])
+  })
+
+  it('finds the background from blank cells when ink outnumbers it', () => {
+    const solid = Array<string>(8).fill('rrrrrrrn')
+    const image = cells({ r: RED, n: NAVY }, WHITE, solid, solid, [])
+    expect(extractColors(image, settings()).background).toBe(0xffffff)
+  })
+
+  it('takes a chosen background instead', () => {
+    const image = cells({ r: RED }, WHITE, ['r'])
+    expect(inks(image, 0xff0000)).toEqual([0xffffffff])
+    expect(inks(image, TRANSPARENT_BACKGROUND)).toEqual([0xffffffff, 0xff0000ff])
+  })
+
+  it('moves colors with glyphs mapped to text', () => {
+    const image = cells({ r: RED, n: NAVY }, WHITE, ['r'], ['nn'])
+    const { color, fontData, startChar } = extractGlyphs(image, settings(), 'CA', null, extractColors(image, settings()))
+    expect(startChar).toBe(65)
+    expect([...fontData.slice(0, 24)].filter(Boolean)).toEqual([0xc0, 0x80])
+    expect([color!.pixels[0], color!.pixels[64], color!.pixels[128]]).toEqual([1, 0, 2])
+  })
+
+  it('samples scaled sheets once per font pixel', () => {
+    const image = asImageData(makeImage(24, 24, (x, y) => y < 3 && x < 3 ? RED : y < 3 && x < 6 ? NAVY : WHITE))
+    const { pixels } = extractColors(image, settings({ scale: 3 }))
+    expect(pixels).toHaveLength(64)
+    expect([...pixels.slice(0, 3)].map(Boolean)).toEqual([true, true, false])
+  })
+
+  it('reduces more colors than a palette holds without losing ink', () => {
+    const image = asImageData(makeImage(64, 32, (x, y) => y < 16 ? [x * 4, y * 16, (x ^ y) * 4, 255] : CLEAR))
+    const colors = extractColors(image, settings())
+    expect(colors.found).toBe(1024)
+    expect(colors.palette).toHaveLength(256)
+    expect(colors.pixels.filter(Boolean)).toHaveLength(1024)
+    // Close to the source, not just present
+    const { rgba } = colors.palette[colors.pixels[0]]
+    expect([rgba >>> 24, (rgba >>> 16) & 255, (rgba >>> 8) & 255].every(c => c < 40)).toBe(true)
+  })
+
+  it('keeps white white in a sheet with thousands of colors', () => {
+    const image = asImageData(makeImage(128, 128, (x, y) =>
+      y < 8 ? WHITE : y < 120 ? [x, y, (x * y) & 127, 255] : CLEAR))
+    const { palette, pixels, found } = extractColors(image, settings())
+    expect(found).toBeGreaterThan(10000)
+    expect(palette[pixels[0]].rgba).toBe(0xffffffff)
+  })
+
+  it('copes with a grid that holds no cells', () => {
+    const image = asImageData(makeImage(4, 4, () => RED))
+    expect(extractColors(image, settings())).toMatchObject({ found: 0, background: TRANSPARENT_BACKGROUND })
+  })
+
+  it('tells smoothed edges from a color font', () => {
+    const smoothed = (image: ImageData) => isSmoothedInk(extractColors(image, settings()))
+    const mix = (a: Pixel, b: Pixel, t: number) => a.map((c, i) => Math.round(c + (b[i] - c) * t)) as Pixel
+    expect(smoothed(cells({ a: RED, b: mix(WHITE, RED, 0.3), c: mix(WHITE, RED, 0.7) }, WHITE, ['abc']))).toBe(true)
+    expect(smoothed(cells({ a: RED, b: [255, 0, 0, 90], c: [251, 4, 0, 60] }, CLEAR, ['abc']))).toBe(true)
+    expect(smoothed(cells({ a: RED }, WHITE, ['a']))).toBe(true)
+    expect(smoothed(cells({ a: RED, b: NAVY }, WHITE, ['ab']))).toBe(false)
+    expect(smoothed(cells({ a: RED, b: SHADOW }, CLEAR, ['ab']))).toBe(false)
+  })
+
+  it('offers colors when only the opacity differs', () => {
+    expect(hasSeveralColors(cells({ a: BLACK, b: SHADOW }, CLEAR, ['ab']))).toBe(true)
+    expect(hasSeveralColors(cells({ a: BLACK }, [9, 9, 9, 0], ['a']))).toBe(false)
   })
 })
 

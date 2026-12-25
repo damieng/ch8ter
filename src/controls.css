@@ -271,6 +271,14 @@ html.dark {
 .control[data-intent="swatch"] > span { width: 100%; height: 100%; border-radius: inherit; }
 .control[data-intent="swatch"]:is(:hover, [aria-pressed="true"]) { border-color: var(--control-focus); }
 .control[data-intent="swatch"][aria-pressed="true"] { padding: 2px; }
+.control[data-intent="handle"] {
+  --edge: transparent;
+  --face: transparent;
+  --ink: var(--control-muted);
+  touch-action: none;
+}
+.control[data-intent="handle"]:not(:disabled) { cursor: grab; }
+.control[data-intent="handle"]:not(:disabled):active { cursor: grabbing; }
 .control[data-intent="desktop"] {
   --edge: transparent;
   --face: transparent;

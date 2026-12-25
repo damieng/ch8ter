@@ -6,6 +6,8 @@ import { Pencil, Slash, Square, Circle, PaintBucket, Info } from 'lucide-preact'
 import { type FontInstance, getPixel, setPixel, glyphAdvance, setGlyphAdvance, completeGlyphDoubleClick } from '../store'
 import { beginPaintStroke, commitPaintStroke, execTransformGlyph } from '../undoHistory'
 import { getCharMetrics, Metric } from '../charMetrics'
+import { CHECKER_CSS } from '../checkerboard'
+import { DEFAULT_INK, inkIndex, paletteStyles } from '../fontColor'
 import { linePixels, rectPixels, ellipsePixels, floodFill } from '../glyphShapes'
 import { GlyphPropertiesDialog } from '../dialogs/GlyphPropertiesDialog'
 
@@ -167,6 +169,20 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
   // fontData signal only fires at commit time (mouseup).
   font.paintVersion.value
 
+  const color = font.color.value
+  const styles = color && paletteStyles(color)
+
+  const empty = color ? CHECKER_CSS : '#e2e8f0'
+
+  // The gradient lays a translucent color over the empty cell, not the grid lines
+  function inkBackground(x: number, y: number) {
+    if (!color || !styles) return '#1e293b'
+    // A shape drawn over existing ink keeps its color, as setPixel does
+    const index = getPixel(font, idx, x, y) ? inkIndex(color, (idx * h + y) * w + x) : DEFAULT_INK
+    const style = styles[index] ?? '#1e293b'
+    return `linear-gradient(${style}, ${style}), ${empty}`
+  }
+
   const cells = []
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -176,7 +192,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
         <div
           key={`${x}-${y}`}
           class="cursor-crosshair"
-          style={{ backgroundColor: on ? '#1e293b' : previewPixel ? '#f87171' : '#e2e8f0' }}
+          style={{ background: on ? inkBackground(x, y) : previewPixel ? '#f87171' : empty }}
           onMouseDown={(e: MouseEvent) => {
             // Second press of a double-click on a glyph tile that this editor now covers:
             // open the extra editor rather than painting
@@ -261,7 +277,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
             gridTemplateColumns: `repeat(${w}, ${cellSize}px)`,
             gridTemplateRows: `repeat(${h}, ${cellSize}px)`,
             gap: `${gap}px`,
-            backgroundColor: '#94a3b8',
+            backgroundColor: color ? '#7c8798' : '#94a3b8',
             padding: `${gap}px`,
           }}
         >

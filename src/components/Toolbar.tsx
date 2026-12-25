@@ -100,8 +100,9 @@ export function SaveBar({ font }: { font: FontInstance }) {
         const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : ''
         download(new Blob([blobData], blobOpts), screenOutputBase(base, formatKey) + suffix + fileExt)
       }
+      // No format stores color yet, so saving a color font leaves it unsaved.
       // WOFF compression and PNG encoding can finish after the next edit.
-      if (pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
+      if (!font.color.value && pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -110,7 +111,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
   return (
     <>
       <Dropdown icon={<Download />} label="Save As" iconOnly>
-        {close => <SaveMenu is8x8={is8x8} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
+        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
       </Dropdown>
       {dialog === 'source' && <SourceExportDialog font={font} onClose={() => setDialog(null)} />}
       {dialog === 'png' && <PngExportDialog font={font} onClose={() => setDialog(null)} />}

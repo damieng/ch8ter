@@ -53,6 +53,14 @@ describe('shared PNG presets', () => {
     expect(() => savePngPreset('Bad', { ...fromImport, inkColor: -1 })).toThrow()
   })
 
+  it('remembers an import that keeps colors and its background', () => {
+    savePngPreset('Sheet', { ...fromImport, keepColors: true, background: -1 })
+    expect(savePngPreset('Sheet', fromExport)[0]).toMatchObject({ keepColors: true, background: -1 })
+    expect(savePngPreset('Sheet', { ...fromImport, keepColors: false, background: null })[0])
+      .toMatchObject({ keepColors: false, background: null })
+    expect(() => savePngPreset('Bad', { ...fromImport, background: -2 })).toThrow()
+  })
+
   it('aligns the import grid, hover and extraction with scaled exports even at one-pixel gaps', () => {
     savePngPreset('Scaled', fromExport)
     const { layout } = loadPngPresets()[0]

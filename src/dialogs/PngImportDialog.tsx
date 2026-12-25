@@ -1,14 +1,16 @@
 import { NumberField, TextField, submitFields } from '../components/Fields'
-import { Button, ControlGroup, MenuItem, MenuSeparator } from '../components/Controls'
+import { Button, ControlGroup, MenuHeading, MenuItem, MenuSeparator } from '../components/Controls'
 import { Dropdown } from '../components/Dropdown'
 import { Pipette } from 'lucide-preact'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'preact/hooks'
 import {
-  autoDetect, calcGridSize, extractGlyphs, hasPngColor, imageToData,
-  pngCellSize, pngColorAt, pngPalette, type PngImportSettings,
+  TRANSPARENT_BACKGROUND, autoDetect, calcGridSize, extractColors, extractGlyphs, hasPngColor, hasSeveralColors,
+  imageToData, isSmoothedInk, pngCellSize, pngColorAt, pngPalette, type PngImportSettings,
 } from '../fileFormats/pngImport'
 import { bpr } from '../bitUtils'
+import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
+import { MAX_COLORS } from '../fontColor'
 import { cellAt, cellTarget } from '../fileFormats/pngCellInfo'
 import { openFont } from '../store'
 import { ZoomControl } from '../components/ZoomControl'
@@ -34,45 +36,65 @@ function swatch(color: number) {
   return <span class="inline-block size-3.5 rounded-sm border border-gray-400" style={{ backgroundColor: hex(color) }} />
 }
 
-function PngColorMenu({ colors, selected, onSelect, onPick }: {
+interface ColorItemsProps {
   colors: number[]
   selected: number | null
   onSelect: (color: number | null) => void
   onPick: () => void
-}) {
-  const options = selected !== null && !colors.includes(selected) ? [selected, ...colors] : colors
+}
+
+function ColorItems({ colors, selected, onSelect, onPick, close }: ColorItemsProps & { close: () => void }) {
+  const options = selected !== null && selected >= 0 && !colors.includes(selected) ? [selected, ...colors] : colors
   return (
-    <Dropdown label="Color" title={selected === null ? 'Color' : `Color ${hex(selected)}`}
-      icon={selected === null ? undefined : swatch(selected)}>
+    <>
+      <div class="max-h-56 overflow-y-auto">
+        {options.map(color => (
+          <MenuItem key={color} icon={swatch(color)} pressed={selected === color}
+            onSelect={() => { close(); onSelect(color) }}>
+            <span class="font-mono">{hex(color)}</span>
+          </MenuItem>
+        ))}
+      </div>
+      <MenuSeparator />
+      <MenuItem icon={<Pipette />} onSelect={() => { close(); onPick() }}>Pick</MenuItem>
+    </>
+  )
+}
+
+function PngColorMenu({ keepColors, onKeepColors, ...items }: ColorItemsProps & {
+  keepColors: boolean
+  onKeepColors: () => void
+}) {
+  const { selected, onSelect } = items
+  const single = !keepColors && selected !== null
+  return (
+    <Dropdown label={keepColors ? 'Color: All' : single ? 'Color' : 'Color: Auto'}
+      title={single ? `Color ${hex(selected)}` : 'Color'} icon={single ? swatch(selected) : undefined}>
       {close => <>
-        <MenuItem pressed={selected === null} onSelect={() => { close(); onSelect(null) }}>Auto</MenuItem>
-        <div class="max-h-56 overflow-y-auto">
-          {options.map(color => (
-            <MenuItem key={color} icon={swatch(color)} pressed={selected === color}
-              onSelect={() => { close(); onSelect(color) }}>
-              <span class="font-mono">{hex(color)}</span>
-            </MenuItem>
-          ))}
-        </div>
-        <MenuSeparator />
-        <MenuItem icon={<Pipette />} onSelect={() => { close(); onPick() }}>Pick</MenuItem>
+        <MenuItem pressed={keepColors} onSelect={() => { close(); onKeepColors() }}>All Colors</MenuItem>
+        <MenuHeading>One Color</MenuHeading>
+        <MenuItem pressed={!keepColors && selected === null} onSelect={() => { close(); onSelect(null) }}>Auto</MenuItem>
+        <ColorItems {...items} selected={keepColors ? null : selected} close={close} />
       </>}
     </Dropdown>
   )
 }
 
-/** Two mid-greys, so both white and black glyphs stay readable on top. */
-function checkerPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
-  const tile = document.createElement('canvas')
-  tile.width = tile.height = CHECKER_SIZE * 2
-  const t = tile.getContext('2d')
-  if (!t) return '#7a8190'
-  t.fillStyle = '#707788'
-  t.fillRect(0, 0, tile.width, tile.height)
-  t.fillStyle = '#868d9c'
-  t.fillRect(CHECKER_SIZE, 0, CHECKER_SIZE, CHECKER_SIZE)
-  t.fillRect(0, CHECKER_SIZE, CHECKER_SIZE, CHECKER_SIZE)
-  return ctx.createPattern(tile, 'repeat') ?? '#7a8190'
+/** `used` is the background in effect, which Auto detects from the sheet. */
+function PngBackgroundMenu({ used, ...items }: ColorItemsProps & { used: number }) {
+  const { selected, onSelect } = items
+  const transparent = used === TRANSPARENT_BACKGROUND
+  return (
+    <Dropdown label="Background" title={`Background: ${transparent ? 'Transparent' : hex(used)}`}
+      icon={transparent ? undefined : swatch(used)}>
+      {close => <>
+        <MenuItem pressed={selected === null} onSelect={() => { close(); onSelect(null) }}>Auto</MenuItem>
+        <MenuItem pressed={selected === TRANSPARENT_BACKGROUND}
+          onSelect={() => { close(); onSelect(TRANSPARENT_BACKGROUND) }}>Transparent</MenuItem>
+        <ColorItems {...items} close={close} />
+      </>}
+    </Dropdown>
+  )
 }
 
 export function PngImportDialog({ file, onClose }: Props) {
@@ -88,9 +110,12 @@ export function PngImportDialog({ file, onClose }: Props) {
   const [codepage, setCodepage] = useState<Charset>('iso8859_1')
   const [mappingText, setMappingText] = useState('')
   const [inkColor, setInkColor] = useState<number | null>(null)
-  const [picking, setPicking] = useState(false)
+  const [keepColors, setKeepColors] = useState(false)
+  const [background, setBackground] = useState<number | null>(null)
+  const [picking, setPicking] = useState<'ink' | 'background' | null>(null)
   const [sample, setSample] = useState<number | null>(null)
   const colors = useMemo(() => imgData ? pngPalette(imgData) : [], [imgData])
+  const severalColors = useMemo(() => !!imgData && hasSeveralColors(imgData), [imgData])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [hover, setHover] = useState<{ cell: number; x: number; y: number } | null>(null)
 
@@ -102,8 +127,11 @@ export function PngImportDialog({ file, onClose }: Props) {
       setImg(image)
       const data = imageToData(image)
       setImgData(data)
-      selectColor(null)
+      selectInk(null)
+      setBackground(null)
       const auto = autoDetect(data)
+      // Smoothed edges are shades of one ink, not a color font
+      setKeepColors(hasSeveralColors(data) && !isSmoothedInk(extractColors(data, auto)))
       setSettings(auto)
       setDetected(true)
       setZoom(4)
@@ -122,14 +150,31 @@ export function PngImportDialog({ file, onClose }: Props) {
 
   const grid = useMemo(() => img ? calcGridSize(img.naturalWidth, img.naturalHeight, settings)
     : { cols: 0, rows: 0, total: 0 }, [img, settings])
-  const sheet = useMemo(() => imgData ? extractGlyphs(imgData, settings, undefined, inkColor) : null,
-    [imgData, settings, inkColor])
+  const sheetColors = useMemo(() => imgData && keepColors ? extractColors(imgData, settings, background) : undefined,
+    [imgData, settings, keepColors, background])
+  const sheet = useMemo(() => imgData ? extractGlyphs(imgData, settings, undefined, inkColor, sheetColors) : null,
+    [imgData, settings, inkColor, sheetColors])
 
-  function selectColor(color: number | null) {
-    setInkColor(color)
-    setPicking(false)
+  function stopPicking() {
+    setPicking(null)
     setSample(null)
     setHover(null)
+  }
+
+  function startPicking(what: 'ink' | 'background') {
+    setHover(null)
+    setPicking(what)
+  }
+
+  function selectInk(color: number | null) {
+    setInkColor(color)
+    setKeepColors(false)
+    stopPicking()
+  }
+
+  function selectBackground(color: number | null) {
+    setBackground(color)
+    stopPicking()
   }
 
   // Draw image + grid overlay
@@ -153,21 +198,21 @@ export function PngImportDialog({ file, onClose }: Props) {
     const glyphW = cell.glyphW * zoom
     const glyphH = cell.glyphH * zoom
 
-    if (picking || inkColor === null || !sheet) {
-      ctx.fillStyle = checkerPattern(ctx)
+    if (picking || !sheet || (inkColor === null && !keepColors)) {
+      ctx.fillStyle = checkerPattern(ctx, CHECKER_SIZE)
       ctx.fillRect(0, 0, cw, ch)
       ctx.drawImage(img, 0, 0, cw, ch)
       if (picking) return
     } else {
-      // Show the exact 1bpp extraction, including blank cells and scaled sampling.
-      ctx.fillStyle = '#fff'
+      // Show the exact extraction, including blank cells and scaled sampling.
+      ctx.fillStyle = keepColors ? checkerPattern(ctx, CHECKER_SIZE) : '#fff'
       ctx.fillRect(0, 0, cw, ch)
       ctx.fillStyle = '#000'
       const stride = bpr(glyphWidth)
       const pixel = scale * zoom
       for (const i of sheet.populated) {
         drawGlyphToCtx(ctx, sheet.fontData, i * glyphHeight * stride, glyphWidth, glyphHeight, stride,
-          ox + (i % grid.cols) * cellW, oy + Math.floor(i / grid.cols) * cellH, pixel, pixel)
+          ox + (i % grid.cols) * cellW, oy + Math.floor(i / grid.cols) * cellH, pixel, pixel, sheet.color)
       }
     }
 
@@ -232,7 +277,7 @@ export function PngImportDialog({ file, onClose }: Props) {
         grid.cols * cellW - gapX * zoom,
         grid.rows * cellH - gapY * zoom)
     }
-  }, [img, settings, grid, zoom, picking, inkColor, sheet])
+  }, [img, settings, grid, zoom, picking, inkColor, keepColors, sheet])
 
   function sampleColor(e: MouseEvent) {
     if (!imgData) return null
@@ -304,10 +349,10 @@ export function PngImportDialog({ file, onClose }: Props) {
   function handleImport() {
     if (!imgData || !sheet || picking) return
     const mapping = mappingText.trim()
-    const result = mapping ? extractGlyphs(imgData, settings, mapping, inkColor) : sheet
+    const result = mapping ? extractGlyphs(imgData, settings, mapping, inkColor, sheetColors) : sheet
     openFont(
       result.fontData, file.name.replace(/\.png$/i, '.ch8'), result.startChar, result.glyphWidth, result.glyphHeight,
-      { charset: mapping ? 'iso8859_1' : codepage, populated: result.populated },
+      { charset: mapping ? 'iso8859_1' : codepage, populated: result.populated, color: result.color },
     )
     onClose()
   }
@@ -315,12 +360,12 @@ export function PngImportDialog({ file, onClose }: Props) {
   const title = `Import PNG - ${file.name}`
   return (
     <DialogOverlay onClose={onClose} label={title}>
-      <form noValidate onSubmit={submitFields(handleImport)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}
+      <form noValidate onSubmit={submitFields(handleImport)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-w-[95vw] max-h-[90vh]" style={{ width: 1040 }}
         onKeyDown={e => {
           if (picking && e.key === 'Escape') {
             e.preventDefault()
             e.stopPropagation()
-            selectColor(inkColor)
+            stopPicking()
           }
         }}>
         <DialogHeader title={title} onClose={onClose} />
@@ -331,16 +376,27 @@ export function PngImportDialog({ file, onClose }: Props) {
           <SizeField label="Glyph" w={settings.glyphWidth} h={settings.glyphHeight} onW={v => update({ glyphWidth: v })} onH={v => update({ glyphHeight: v })} min={1} max={64} />
           <SizeField label="Gap" w={settings.gapX} h={settings.gapY} onW={v => update({ gapX: v })} onH={v => update({ gapY: v })} />
           <SizeField label="Border" w={settings.borderX} h={settings.borderY} onW={v => update({ borderX: v })} onH={v => update({ borderY: v })} />
-          {colors.length > 0 && <PngColorMenu colors={colors} selected={inkColor} onSelect={selectColor}
-            onPick={() => { setHover(null); setPicking(true) }} />}
+          {severalColors && <PngColorMenu colors={colors} selected={inkColor} onSelect={selectInk}
+            onPick={() => startPicking('ink')}
+            keepColors={keepColors} onKeepColors={() => { setKeepColors(true); stopPicking() }} />}
+          {sheetColors && <PngBackgroundMenu colors={colors} selected={background} used={sheetColors.background}
+            onSelect={selectBackground} onPick={() => startPicking('background')} />}
           <div class="ml-auto flex gap-1">
-            {img && <PngPresets settings={{ layout: settings, cols: grid.cols, codepage, mappingText, inkColor }}
+            {img && <PngPresets settings={{
+              layout: settings, cols: grid.cols, codepage, mappingText, inkColor,
+              keepColors: severalColors ? keepColors : undefined, background: keepColors ? background : undefined,
+            }}
               onApply={preset => {
                 update(preset.layout)
                 setCodepage(preset.codepage)
                 setMappingText(preset.mappingText ?? '')
-                const color = preset.inkColor
-                selectColor(color != null && colors.length && imgData && hasPngColor(imgData, color) ? color : null)
+                const inSheet = (color: number | null | undefined) =>
+                  color != null && color >= 0 && severalColors && !!imgData && hasPngColor(imgData, color)
+                const { inkColor: ink = null, background: bg = null } = preset
+                selectInk(inSheet(ink) ? ink : null)
+                // A preset without a color choice leaves this sheet's as it is
+                setKeepColors(severalColors && (preset.keepColors ?? (ink === null && keepColors)))
+                setBackground(bg === TRANSPARENT_BACKGROUND || inSheet(bg) ? bg : null)
               }} />}
             <ZoomControl value={zoom} onChange={setZoom} />
           </div>
@@ -372,7 +428,9 @@ export function PngImportDialog({ file, onClose }: Props) {
                   if (!picking || e.button !== 0) return
                   e.preventDefault()
                   const color = sampleColor(e)
-                  if (color !== null) selectColor(color)
+                  if (color === null) return
+                  if (picking === 'background') selectBackground(color)
+                  else selectInk(color)
                 }}
                 onMouseMove={handleHover}
                 onMouseLeave={() => { setHover(null); setSample(null) }}
@@ -393,17 +451,20 @@ export function PngImportDialog({ file, onClose }: Props) {
         <DialogActions>
           {picking ? (
             <span role="status" class="flex items-center gap-2 text-sm">
-              <Pipette size={16} /> Pick a color from the image
+              <Pipette size={16} /> Pick {picking === 'background' ? 'the background' : 'a color'} from the image
               {sample !== null && <>{swatch(sample)} {hex(sample)}</>}
             </span>
           ) : <>
             {img && <span class="text-xs text-gray-500">{grid.cols}&times;{grid.rows} grid, {img.naturalWidth}&times;{img.naturalHeight}px input, {grid.total} glyphs</span>}
+            {sheetColors && <span class="text-xs text-gray-500">{sheetColors.found > MAX_COLORS
+              ? `${sheetColors.found.toLocaleString()} colors reduced to ${MAX_COLORS}`
+              : `${sheetColors.found} ${sheetColors.found === 1 ? 'color' : 'colors'}`}</span>}
             {detected && <span class="text-xs text-green-700">Auto-detected</span>}
           </>}
           <div class="ml-auto" />
-          {picking && <Button onClick={() => selectColor(inkColor)}>Cancel Pick</Button>}
+          {picking && <Button onClick={stopPicking}>Cancel Pick</Button>}
           <Button intent="primary" type="submit"
-            disabled={!imgData || grid.total === 0 || picking}
+            disabled={!imgData || grid.total === 0 || !!picking}
           >Import PNG</Button>
         </DialogActions>
       </form>

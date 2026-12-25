@@ -1,158 +1,112 @@
 // Font variant generators — create new fonts derived from an existing one.
 
-import { getBit, setBit, bpr as calcBpr } from './bitUtils'
-import { shearGlyphBytes } from './glyphTransforms'
+import { getBit, bpr as calcBpr } from './bitUtils'
+import { type PixelMap, mapFrom, mapIndices, mapInk, shearMap } from './glyphTransforms'
 import { isFixedWidth } from './unicodeRanges'
 import { cpToUnicode } from './charsets'
-import {
-  type FontInstance, openFont, glyphCount, bytesPerRow, bytesPerGlyph,
-} from './store'
+import { type FontInstance, openFont, glyphCount, bytesPerGlyph } from './store'
+import type { OpenFontSpec } from './store'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 
-function getPixelBit(bytes: Uint8Array, bpr: number, x: number, y: number): boolean {
-  return getBit(bytes, y * bpr, x)
+const NOWHERE: [number, number] = [-1, 0]
+
+/** One glyph's ink, reading as blank outside the cell. */
+interface Glyph {
+  ink: Uint8Array
+  isSet: (x: number, y: number) => boolean
+  /** First and last inked columns, or null for a blank glyph. */
+  bounds: { left: number; right: number } | null
 }
 
-function setPixelBit(bytes: Uint8Array, bpr: number, x: number, y: number) {
-  setBit(bytes, y * bpr, x)
+function readGlyph(ink: Uint8Array, w: number, h: number): Glyph {
+  const stride = calcBpr(w)
+  const isSet = (x: number, y: number) => x >= 0 && x < w && y >= 0 && y < h && getBit(ink, y * stride, x)
+  let left = w, right = -1
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (isSet(x, y)) {
+        left = Math.min(left, x)
+        right = Math.max(right, x)
+      }
+  return { ink, isSet, bounds: right < 0 ? null : { left, right } }
 }
 
-// Create bold variant — OR each pixel with its right neighbour
+/**
+ * Open a new font whose glyphs take each pixel from somewhere in the source
+ * glyph, so that a pixel brings its color along. `map` gives cells `width` wide.
+ */
+function openVariant(
+  font: FontInstance, suffix: string, width: number, map: (glyph: Glyph, index: number) => PixelMap, spec: OpenFontSpec = {},
+) {
+  const w = font.glyphWidth.value
+  const h = font.glyphHeight.value
+  const bpg = bytesPerGlyph(font)
+  const count = glyphCount(font)
+  const source = font.color.value
+  const data = new Uint8Array(count * h * calcBpr(width))
+  const pixels = new Uint8Array(source ? count * h * width : 0)
+  for (let g = 0; g < count; g++) {
+    const ink = font.fontData.value.subarray(g * bpg, (g + 1) * bpg)
+    const from = map(readGlyph(ink, w, h), g)
+    data.set(mapInk(from, ink, w), g * h * calcBpr(width))
+    if (source) pixels.set(mapIndices(from, source.pixels.subarray(g * w * h, (g + 1) * w * h)), g * h * width)
+  }
+  openFont(data, font.fileName.value.replace(/(\.\w+)$/, `-${suffix}$1`), font.startChar.value, width, h, {
+    charset: font.charset.value,
+    color: source && { ...source, pixels },
+    // Rows stay where they were, but detection could take an outline or a shadow for the baseline
+    baseline: font.baseline.value,
+    useCalcMissing: true,
+    ...spec,
+  })
+}
+
+// Create bold variant — each pixel also fills its right neighbour
 export function createBoldVariant(font: FontInstance) {
-  const src = font.fontData.value
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const count = glyphCount(font)
-  const bold = new Uint8Array(src.length)
-  for (let g = 0; g < count; g++) {
-    const offset = g * bpg
-    const bytes = src.slice(offset, offset + bpg)
-    let rightUsed = false, leftFree = true
-    for (let y = 0; y < h; y++) {
-      if (getPixelBit(bytes, bpr, w - 1, y)) rightUsed = true
-      if (getPixelBit(bytes, bpr, 0, y)) leftFree = false
-    }
-    const glyphBold = new Uint8Array(bpg)
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        let srcX = x
-        if (rightUsed && leftFree) srcX = x + 1
-        const on = (srcX < w && getPixelBit(bytes, bpr, srcX, y)) ||
-                   (srcX > 0 && srcX - 1 < w && getPixelBit(bytes, bpr, srcX - 1, y))
-        if (on) setPixelBit(glyphBold, bpr, x, y)
-      }
-    bold.set(glyphBold, offset)
-  }
-  const name = font.fileName.value.replace(/(\.\w+)$/, '-bold$1')
-  openFont(bold, name, font.startChar.value, w, h, { charset: font.charset.value })
+  openVariant(font, 'bold', w, ({ isSet, bounds }) => {
+    // Make room on the right when there is space to spare on the left
+    const shift = bounds && bounds.right === w - 1 && bounds.left > 0 ? 1 : 0
+    return mapFrom(w, h, w, (x, y) => [isSet(x + shift, y) ? x + shift : x + shift - 1, y])
+  })
 }
 
-// Outline variant — set pixels become the border of the original shape
+// Outline variant — the blank pixels bordering the original shape, in the color they touch
 export function createOutlineVariant(font: FontInstance) {
-  const src = font.fontData.value
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const count = glyphCount(font)
-  const outline = new Uint8Array(src.length)
-  for (let g = 0; g < count; g++) {
-    const offset = g * bpg
-    const bytes = src.slice(offset, offset + bpg)
-    const glyphOut = new Uint8Array(bpg)
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const orig = getPixelBit(bytes, bpr, x, y)
-        if (orig) continue // outline = only border pixels
-        // Check if any neighbour is set
-        const hasNeighbour =
-          (x > 0 && getPixelBit(bytes, bpr, x - 1, y)) ||
-          (x < w - 1 && getPixelBit(bytes, bpr, x + 1, y)) ||
-          (y > 0 && getPixelBit(bytes, bpr, x, y - 1)) ||
-          (y < h - 1 && getPixelBit(bytes, bpr, x, y + 1))
-        if (hasNeighbour) setPixelBit(glyphOut, bpr, x, y)
-      }
-    outline.set(glyphOut, offset)
-  }
-  const name = font.fileName.value.replace(/(\.\w+)$/, '-outline$1')
-  openFont(outline, name, font.startChar.value, w, h, { charset: font.charset.value })
+  openVariant(font, 'outline', w, ({ isSet }) => mapFrom(w, h, w, (x, y) => {
+    if (isSet(x, y)) return NOWHERE
+    const neighbours: [number, number][] = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
+    return neighbours.find(([nx, ny]) => isSet(nx, ny)) ?? NOWHERE
+  }))
 }
 
 export function createObliqueVariant(font: FontInstance, angleDegrees: number) {
-  const src = font.fontData.value
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpg = bytesPerGlyph(font)
-  const count = glyphCount(font)
-  const oblique = new Uint8Array(src.length)
-  for (let g = 0; g < count; g++) {
-    const offset = g * bpg
-    const bytes = src.slice(offset, offset + bpg)
-    oblique.set(shearGlyphBytes(bytes, angleDegrees, w, h), offset)
-  }
-  const name = font.fileName.value.replace(/(\.\w+)$/, '-oblique$1')
-  openFont(oblique, name, font.startChar.value, w, h, { charset: font.charset.value })
+  openVariant(font, 'oblique', w, ({ ink }) => shearMap(ink, angleDegrees, w, h))
 }
 
 // Proportional variant — shift each non-fixed-width glyph left to the pixel edge,
 // set advance = tight pixel width + 1px gap. Fixed-width glyphs keep full cell advance.
 export function createProportionalVariant(font: FontInstance) {
-  const src = font.fontData.value
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const count = glyphCount(font)
-  const start = font.startChar.value
-  const out = new Uint8Array(src.length)
-  const meta: (GlyphMeta | null)[] = []
-
-  for (let g = 0; g < count; g++) {
-    const offset = g * bpg
-    const bytes = src.slice(offset, offset + bpg)
+  const glyphMeta: (GlyphMeta | null)[] = []
+  openVariant(font, 'proportional', w, ({ bounds }, g) => {
     // isFixedWidth tests Unicode codepoints; the glyph slot is a byte offset
     // into the font's codepage, so map it through that codepage first
-    const charCode = start + g
-    const unicode = cpToUnicode(charCode, font.charset.value)
-
-    if (isFixedWidth(unicode.codePointAt(0)!)) {
-      out.set(bytes, offset)
-      meta.push({ dwidth: [w, 0] })
-      continue
-    }
-
-    // Find pixel bounds
-    let left = w, right = -1
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++)
-        if (getPixelBit(bytes, bpr, x, y)) {
-          if (x < left) left = x
-          if (x > right) right = x
-        }
-
-    if (right < 0) {
-      // Empty glyph (space etc.) — use half cell width
-      out.set(bytes, offset)
-      meta.push({ dwidth: [Math.max(1, Math.round(w / 2)), 0] })
-      continue
-    }
-
-    // Shift pixels left to column 0
-    const shifted = new Uint8Array(bpg)
-    for (let y = 0; y < h; y++)
-      for (let x = left; x < w; x++)
-        if (getPixelBit(bytes, bpr, x, y))
-          setPixelBit(shifted, bpr, x - left, y)
-    out.set(shifted, offset)
-
-    // Advance = tight width + 1px gap
-    meta.push({ dwidth: [right - left + 2, 0] })
-  }
-
-  const name = font.fileName.value.replace(/(\.\w+)$/, '-proportional$1')
-  openFont(out, name, start, w, h, { glyphMeta: meta, spacing: 'proportional', charset: font.charset.value })
+    const unicode = cpToUnicode(font.startChar.value + g, font.charset.value)
+    const fixed = isFixedWidth(unicode.codePointAt(0)!)
+    const advance = fixed ? w
+      : bounds ? bounds.right - bounds.left + 2
+      : Math.max(1, Math.round(w / 2)) // Empty glyph (space etc.) — use half cell width
+    glyphMeta.push({ dwidth: [advance, 0] })
+    const left = fixed || !bounds ? 0 : bounds.left
+    return mapFrom(w, h, w, (x, y) => [x + left, y])
+  }, { glyphMeta, spacing: 'proportional' })
 }
 
 // Monospace variant — places each glyph's pixels into a fixed-width cell using the chosen anchor.
@@ -161,52 +115,12 @@ export function createMonospaceVariant(
   newW: number,
   anchorX: 'left' | 'center' | 'right',
 ) {
-  const src = font.fontData.value
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpr = calcBpr(w)
-  const bpg = h * bpr
-  const newBpr = calcBpr(newW)
-  const newBpg = h * newBpr
-  const count = glyphCount(font)
-  const start = font.startChar.value
-  const out = new Uint8Array(count * newBpg)
-
-  for (let g = 0; g < count; g++) {
-    const srcOff = g * bpg
-    const bytes = src.slice(srcOff, srcOff + bpg)
-    const dstBytes = new Uint8Array(newBpg)
-
-    // Find tight pixel bounds
-    let left = w, right = -1
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++)
-        if (getPixelBit(bytes, bpr, x, y)) {
-          if (x < left) left = x
-          if (x > right) right = x
-        }
-
-    if (right < 0) {
-      // Empty glyph — leave blank
-      out.set(dstBytes, g * newBpg)
-      continue
-    }
-
-    const pixW = right - left + 1
-    const dx = anchorX === 'left' ? 0
-      : anchorX === 'right' ? newW - pixW
-      : Math.floor((newW - pixW) / 2)
-
-    for (let y = 0; y < h; y++)
-      for (let x = left; x <= right; x++) {
-        const nx = x - left + dx
-        if (getPixelBit(bytes, bpr, x, y) && nx >= 0 && nx < newW)
-          setPixelBit(dstBytes, newBpr, nx, y)
-      }
-
-    out.set(dstBytes, g * newBpg)
-  }
-
-  const name = font.fileName.value.replace(/(\.\w+)$/, '-monospace$1')
-  openFont(out, name, start, newW, h, { spacing: 'monospace', charset: font.charset.value })
+  openVariant(font, 'monospace', newW, ({ bounds }) => {
+    const { left, right } = bounds ?? { left: 0, right: 0 }
+    const spare = newW - (right - left + 1)
+    const dx = anchorX === 'left' ? 0 : anchorX === 'right' ? spare : Math.floor(spare / 2)
+    return mapFrom(newW, h, w, (x, y) => [x - dx + left, y])
+  })
 }

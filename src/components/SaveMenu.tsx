@@ -1,6 +1,6 @@
 import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
-import { MenuItem, MenuSeparator } from './Controls'
+import { MenuHeading, MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
 import { C64_ROM, MSX_BSAVE, MSX_FONT } from '../fileFormats/screenFontParser'
 
@@ -107,8 +107,9 @@ export function ContainerSaveMenu({ container, saveAs, close }: {
   })}</>
 }
 
-export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
+export function SaveMenu({ is8x8, color, current, saveAs, openDialog, close }: {
   is8x8: boolean
+  color?: boolean
   current?: Format
   saveAs: (format: Format, extension: string) => void
   openDialog: (dialog: 'source' | 'png') => void
@@ -125,6 +126,7 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
 
   return (
     <>
+      {color && <MenuHeading>Saved without color</MenuHeading>}
       {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />

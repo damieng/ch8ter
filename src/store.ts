@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals'
+import { batch, signal } from '@preact/signals'
 import { bpr as calcBpr } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
@@ -658,6 +658,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
   let newData = new Uint8Array(newCount * bpg)
   let newGlyphMeta: (GlyphMeta | null)[] | null = oldGm ? new Array(newCount).fill(null) : null
   const newPop = new Set<number>()
+  const moves: [number, number][] = []
 
   const reverse = buildUnicodeReverse(newCs)
   const filled = new Set<number>()
@@ -680,6 +681,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
     growToInclude(newIdx)
     const offset = oldIdx * bpg
     newData.set(oldData.subarray(offset, offset + bpg), newIdx * bpg)
+    moves.push([oldIdx, newIdx])
     filled.add(newIdx)
     if (hasData) newPop.add(newIdx)
     if (newGlyphMeta && oldGm?.[oldIdx]) newGlyphMeta[newIdx] = oldGm[oldIdx]
@@ -723,8 +725,20 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
     }
   }
 
-  font.startChar.value = newStart
-  font.fontData.value = newData
+  const oldColor = font.color.value
+  let newColor = oldColor
+  if (oldColor) {
+    const size = font.glyphWidth.value * font.glyphHeight.value
+    const pixels = new Uint8Array(newCount * size)
+    for (const [from, to] of moves) pixels.set(oldColor.pixels.subarray(from * size, (from + 1) * size), to * size)
+    newColor = { ...oldColor, pixels }
+  }
+
+  batch(() => {
+    font.startChar.value = newStart
+    font.fontData.value = newData
+    font.color.value = newColor
+  })
   if (newGlyphMeta) font.glyphMeta.value = newGlyphMeta
   // The old saved state can't be compared with the remapped glyphs, so unsaved
   // edits stay marked until a save rather than until an undo

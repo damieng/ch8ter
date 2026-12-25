@@ -50,6 +50,8 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 
 Pixel storage is MSBit-first packed rows: `bytesPerRow = ceil(width/8)` (use `bpr()` from `bitUtils.ts`), `bytesPerGlyph = height * bytesPerRow`. Use `getBit`/`setBit`/`clearBit` from `bitUtils.ts` — never hand-roll the bit manipulation pattern.
 
+Color is optional and sits beside the pixels: `color` (`fontColor.ts`) holds one palette index per pixel, or is null for a mono font. `fontData` alone decides where there is ink. Change glyphs through `writeGlyphs` in `undoHistory.ts` or `setPixel`, which keep the two in step, and pass `font.color.value` to `drawGlyphToCtx`. No file format stores color yet.
+
 ### Font loading pipeline
 
 `fontLoad.ts` (`loadFontFile`) is the unified entry point for all format detection and parsing. It takes a filename + ArrayBuffer and returns `FontConversionData`. The web UI (`AppPane.tsx`) and CLI (`cli.ts`) both use it. Format detection is by file extension, with magic-byte fallbacks for Amiga, BBC, and TTF SBIT formats.

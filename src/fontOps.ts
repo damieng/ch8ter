@@ -5,12 +5,14 @@
 // list, window layout or any other global state - so they do not belong in
 // store.ts, which owns the app's mutable state.
 
+import { batch } from '@preact/signals'
 import { getBit, setBit, clearBit, bpr as calcBpr } from './bitUtils'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 import {
   calcAllMetrics, calcAscender, calcCapHeight, calcXHeight, calcNumericHeight, calcDescender,
   buildGlyphLookup,
 } from './charMetrics'
+import { type FontColor, DEFAULT_INK, cloneColor, sameColor } from './fontColor'
 import { baseName } from './fontLoad'
 import type { FontConversionData } from './fontLoad'
 import { type FontInstance, bytesPerRow, bytesPerGlyph } from './fontModel'
@@ -118,14 +120,24 @@ export function setGlyphAdvance(font: FontInstance, glyphIndex: number, advance:
  * the glyph editor.  The fontData signal is NOT updated here  —  that
  * happens in commitPaintStroke which creates the new array reference
  * needed for undo snapshots and downstream subscribers (tiles, preview).
+ *
+ * In a color font, ink that is already there keeps its color unless
+ * `colorIndex` says otherwise.
  */
-export function setPixel(font: FontInstance, glyphIndex: number, x: number, y: number, on: boolean) {
+export function setPixel(
+  font: FontInstance, glyphIndex: number, x: number, y: number, on: boolean, colorIndex?: number,
+) {
   const bpr = bytesPerRow(font)
   const bpg = bytesPerGlyph(font)
   const data = font.fontData.value
   const rowOffset = glyphIndex * bpg + y * bpr
   if (on) setBit(data, rowOffset, x)
   else clearBit(data, rowOffset, x)
+  const color = font.color.value
+  if (color) {
+    const pixel = (glyphIndex * font.glyphHeight.value + y) * font.glyphWidth.value + x
+    color.pixels[pixel] = on ? colorIndex ?? (color.pixels[pixel] || DEFAULT_INK) : 0
+  }
   font.paintVersion.value++
 }
 
@@ -153,7 +165,7 @@ export function isDirty(font: FontInstance): boolean {
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) return true
   }
-  return false
+  return !sameColor(font.color.value, font.savedColor.value)
 }
 
 export function markDirty(font: FontInstance) {
@@ -170,6 +182,7 @@ export function markPropertiesDirty(font: FontInstance) {
 export function setSavedState(font: FontInstance): Uint8Array {
   const snapshot = new Uint8Array(font.fontData.value)
   font.savedSnapshot.value = snapshot
+  font.savedColor.value = cloneColor(font.color.value)
   font.savedShape.value = {
     width: font.glyphWidth.value,
     height: font.glyphHeight.value,
@@ -203,6 +216,8 @@ export function resizeFont(
   const count = glyphCount(font)
   const src = font.fontData.value
   const dst = new Uint8Array(count * newBpg)
+  const prevColor = cloneColor(font.color.value)
+  const newColor = prevColor && { ...prevColor, pixels: new Uint8Array(count * newW * newH) }
 
   // Compute pixel offsets based on anchor
   const dx = anchorX === 'left' ? 0 : anchorX === 'right' ? newW - oldW : Math.floor((newW - oldW) / 2)
@@ -222,6 +237,9 @@ export function resizeFont(
         if (nx < 0 || nx >= newW) continue
         if (getBit(srcBytes, y * oldBpr, x)) {
           setBit(dstBytes, ny * newBpr, nx)
+          if (prevColor && newColor) {
+            newColor.pixels[(g * newH + ny) * newW + nx] = prevColor.pixels[(g * oldH + y) * oldW + x]
+          }
         }
       }
     }
@@ -238,26 +256,28 @@ export function resizeFont(
   const prevRotationLive = new Map(font.glyphRotationLive)
   font.glyphRotationLive.clear()
 
-  font.baseline.value = newBaseline
-  font.glyphWidth.value = newW
-  font.glyphHeight.value = newH
-  font.fontData.value = dst
+  // Together, so nothing draws or stores the new cell size with the old pixels
+  function apply(w: number, h: number, baseline: number, data: Uint8Array, color: FontColor | null) {
+    batch(() => {
+      font.glyphWidth.value = w
+      font.glyphHeight.value = h
+      font.baseline.value = baseline
+      font.fontData.value = data.slice()
+      font.color.value = cloneColor(color)
+    })
+  }
+
+  apply(newW, newH, newBaseline, dst, newColor)
   font.dirty.value = true
   font.undoHistory.push({
     name: 'Resize',
     execute() {
-      font.glyphWidth.value = newW
-      font.glyphHeight.value = newH
-      font.baseline.value = newBaseline
-      font.fontData.value = dst.slice()
+      apply(newW, newH, newBaseline, dst, newColor)
       font.glyphRotationLive.clear()
       markDirty(font)
     },
     undo() {
-      font.glyphWidth.value = prevW
-      font.glyphHeight.value = prevH
-      font.baseline.value = prevBaseline
-      font.fontData.value = prevData.slice()
+      apply(prevW, prevH, prevBaseline, prevData, prevColor)
       font.glyphRotationLive.clear()
       for (const [k, v] of prevRotationLive) font.glyphRotationLive.set(k, v)
       markDirty(font)
@@ -274,6 +294,7 @@ export function fontToConversionData(font: FontInstance): FontConversionData {
   const bpg = h * bpr
   return {
     fontData,
+    color: cloneColor(font.color.value) ?? undefined,
     glyphWidth: w,
     glyphHeight: h,
     startChar: font.startChar.value,

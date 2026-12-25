@@ -91,6 +91,8 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 - Undo/redo with up to 100 steps per font (Ctrl+Z / Ctrl+Y) plus a browsable undo history
 - Metric guidelines in the editor: baseline, ascender, cap height, x-height, numeric height, descender
 - Compare any two open fonts glyph-by-glyph with difference highlighting
+- **Tools → Combine Fonts...** stacks open fonts, or offset copies of one font, into a new color font. Give each font a color or let it use the preview's text color. Color is kept in the browser and in workspace files; font files, PNG sheets and BMFont are still saved without it.
+- **Tools → Split Font...** opens each color you choose from a color font as its own one-color font, with the same metrics. The original stays open. Saving one of them to a font file writes just that color's shape, for apps that stack mono fonts in layers.
 
 ### Font-wide transforms
 
@@ -133,7 +135,9 @@ Gaps and borders use PNG pixels at every scale. Import takes glyph dimensions fr
 
 **Import**: auto-detection of glyph dimensions, scale factor, gap and border sizes with live grid overlay preview; optional "map to text" field to assign cells to specific characters (screenshot → font)
 
-For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The preview shows the resulting monochrome glyphs. **Pick** samples the original image at any zoom, including colors beyond the first 256 listed. Use **Auto** to return to automatic detection. Presets remember the selected color and fall back to Auto when the new sheet lacks that color.
+For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The preview shows the resulting monochrome glyphs. **Pick** samples the original image at any zoom, including colors beyond the first 256 listed. Use **Auto** to return to automatic detection.
+
+Choose **Color → All Colors** to import a color font. This is selected for you when the sheet has more than one ink color, unless the extra colors are only smoothed edges. Every pixel that is not the background keeps its exact color and transparency. **Background** shows the color treated as empty and lets you correct it. A font holds up to 255 colors, and busier sheets are reduced to fit. Presets remember these choices, and fall back to Auto when the new sheet lacks the chosen color.
 
 **Export**: configurable scale, column count, gap/border sizes, foreground/background colors, transparent background, division and border colors
 

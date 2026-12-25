@@ -1,6 +1,7 @@
 import { Button } from './Controls'
 import { useRef, useEffect } from 'preact/hooks'
 import { type FontInstance, charLabel } from '../store'
+import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { bpr } from '../bitUtils'
 
@@ -35,11 +36,12 @@ export function GlyphTile({ font, index, size, selected, active, muted, onClick 
 
     ctx.clearRect(0, 0, canvasW, canvasH)
 
-    ctx.fillStyle = '#e2e8f0'
+    const color = font.color.value
+    ctx.fillStyle = color ? checkerPattern(ctx, 4) : '#e2e8f0'
     ctx.fillRect(0, 0, canvasW, canvasH)
 
     ctx.fillStyle = '#1e293b'
-    drawGlyphToCtx(ctx, data, offset, w, h, rowBytes, 0, 0, scaleX, scaleY)
+    drawGlyphToCtx(ctx, data, offset, w, h, rowBytes, 0, 0, scaleX, scaleY, color)
 
     // Baseline indicator
     const bl = font.baseline.value
@@ -48,7 +50,7 @@ export function GlyphTile({ font, index, size, selected, active, muted, onClick 
       ctx.fillStyle = '#ef4444'
       ctx.fillRect(0, lineY, canvasW, Math.max(1, Math.round(scaleY / 4)))
     }
-  }, [font.fontData.value, font.baseline.value, index, size, w, h])
+  }, [font.fontData.value, font.color.value, font.baseline.value, index, size, w, h])
 
   const charCode = font.startChar.value + index
   const label = charLabel(charCode, font.charset.value)

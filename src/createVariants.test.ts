@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { createFont } from './fontModel'
 import { getPixel, setPixel, glyphCount, glyphAdvance, glyphToText } from './fontOps'
+import type { FontColor } from './fontColor'
 import { removeAllFonts, fonts } from './store'
 import {
   createBoldVariant, createOutlineVariant, createObliqueVariant,
@@ -57,6 +58,73 @@ describe('variants: general contract', () => {
     for (let y = 1; y < 7; y++) setPixel(source, 0x48 - 32, 1, y, true)
     createBoldVariant(source)
     expect(lastFont().capHeight.value).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('variants of a color font', () => {
+  beforeEach(() => { removeAllFonts() })
+
+  /** 'A' in digits that are palette indices; every other glyph is blank. */
+  function colorFont(...rows: string[]) {
+    const w = rows[0].length
+    const h = rows.length
+    const at = (65 - 32) * w * h
+    const pixels = new Uint8Array(96 * w * h)
+    const ink = new Uint8Array(96 * h)
+    rows.forEach((row, y) => Array.from(row, Number).forEach((index, x) => {
+      pixels[at + y * w + x] = index
+      if (index) ink[(65 - 32) * h + y] |= 0x80 >> x
+    }))
+    const color: FontColor = {
+      pixels, palette: [{ rgba: 0 }, { rgba: 0xff0000ff }, { rgba: 0x0000ffff }, { rgba: 0x333333ff }], textColor: 3,
+    }
+    return createFont(ink, 'color.ch8', 32, w, h, { color, baseline: 2, charset: 'iso8859_1' })
+  }
+
+  function glyphA() {
+    const v = lastFont()
+    const [w, h] = [v.glyphWidth.value, v.glyphHeight.value]
+    const { pixels } = v.color.value!
+    return Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => {
+      const index = pixels[((65 - 32) * h + y) * w + x]
+      expect(getPixel(v, 65 - 32, x, y)).toBe(index > 0)
+      return index
+    }).join(''))
+  }
+
+  const rows = ['00120', '00300', '00020']
+
+  it('moves colors along when made proportional', () => {
+    createProportionalVariant(colorFont(...rows))
+    expect(glyphA()).toEqual(['12000', '30000', '02000'])
+    expect(glyphAdvance(lastFont(), 65 - 32)).toBe(3)
+  })
+
+  it('moves colors along when made monospace', () => {
+    createMonospaceVariant(colorFont(...rows), 7, 'right')
+    expect(glyphA()).toEqual(['0000012', '0000030', '0000002'])
+  })
+
+  it('gives added pixels the color beside them', () => {
+    createBoldVariant(colorFont(...rows))
+    expect(glyphA()).toEqual(['00122', '00330', '00022'])
+    createOutlineVariant(colorFont(...rows))
+    expect(glyphA()).toEqual(['01002', '03030', '00202'])
+  })
+
+  it('keeps colors through a slant', () => {
+    createObliqueVariant(colorFont(...rows), 0)
+    expect(glyphA()).toEqual(rows)
+  })
+
+  it('keeps the palette, text color and baseline without sharing them', () => {
+    const source = colorFont(...rows)
+    createProportionalVariant(source)
+    const v = lastFont()
+    expect(v.color.value).toMatchObject({ palette: source.color.value!.palette, textColor: 3 })
+    expect(v.baseline.value).toBe(2)
+    setPixel(v, 65 - 32, 0, 0, false)
+    expect(source.color.value!.pixels[(65 - 32) * 15 + 2]).toBe(1)
   })
 })
 
