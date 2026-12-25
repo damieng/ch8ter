@@ -64,7 +64,7 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
     case '.psf':
     case '.psfu': return format === 'PSF1' ? 'psf1' : 'psf'
     case '.com':
-      if (format === 'PC Magazine TSR') return undefined
+      if (format === 'PC Magazine TSR' || format === 'Font Mania') return undefined
       if (format === 'CP/M Plus') return 'com'
       if (format === 'EGA/VGA') return 'ega'
       return charset === 'cpm' ? 'com' : 'ega'

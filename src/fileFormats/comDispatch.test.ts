@@ -259,7 +259,7 @@ describe('openCom dispatch', () => {
   it('names the formats it tried for an unknown program', () => {
     // The right size and height for the old CP/M catch-all
     expect(() => openCom(buf(makeCpm(8)))).toThrow(
-      'does not match any supported font format. Tried PC Magazine TSR, EGA/VGA and CP/M Plus.')
+      'does not match any supported font format. Tried PC Magazine TSR, EGA/VGA, Font Mania and CP/M Plus.')
   })
 
   it('says what is wrong with a loader it recognises', () => {

@@ -8,6 +8,7 @@ import { AmbiguousFormatError, matchFormats, readAsFormat, type FormatCandidate,
 import { isEgaCom, parseEgaCom } from './egaComParser'
 import { isTsrCom, parseTsrCom } from './tsrComParser'
 import { isCpmCom, parseCpm } from './cpmParser'
+import { isFontManiaCom, parseFontManiaCom } from './fontManiaComParser'
 
 export interface ComFont {
   fontData: Uint8Array
@@ -27,6 +28,7 @@ const registry = <Id extends string>(formats: ComFormat<Id>[]) => formats
 export const COM_FORMATS = registry([
   { id: 'tsr', label: 'PC Magazine TSR', charset: 'cp437', accepts: isTsrCom, parse: parseTsrCom },
   { id: 'ega', label: 'EGA/VGA', charset: 'cp437', accepts: isEgaCom, parse: buf => [parseEgaCom(buf)] },
+  { id: 'fontmania', label: 'Font Mania', charset: 'cp437', accepts: isFontManiaCom, parse: buf => [parseFontManiaCom(buf)] },
   { id: 'cpm', label: 'CP/M Plus', charset: 'cpm', accepts: isCpmCom, parse: buf => [parseCpm(buf)] },
 ])
 
