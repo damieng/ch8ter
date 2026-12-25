@@ -194,8 +194,8 @@ describe('entry helpers', () => {
 
   it('finds the PNG pages beside a BMFont descriptor', () => {
     const e = (path: string) => ({ path }) as ArchiveEntry
-    const entries = [e('f/a.fnt'), e('f/a_0.png'), e('f/A_1.PNG'), e('f/sub/x.png'), e('b.png')]
-    expect(siblingImages(entries, 'f/a.fnt').map(x => x.path)).toEqual(['f/a_0.png', 'f/A_1.PNG'])
+    const entries = [e('f/a.fnt'), e('f/a_0.png'), e('f/A_1.PNG'), e('f/sub/x.png'), e('b.png'), e('f/a_2.tga')]
+    expect(siblingImages(entries, 'f/a.fnt').map(x => x.path)).toEqual(['f/a_0.png', 'f/A_1.PNG', 'f/a_2.tga'])
     expect(siblingImages(entries, 'top.fnt').map(x => x.path)).toEqual(['b.png'])
   })
 })

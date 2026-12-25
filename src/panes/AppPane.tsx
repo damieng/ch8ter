@@ -30,7 +30,8 @@ import { DialogHeader, DialogActions } from "../components/DialogHeader"
 import { DialogOverlay } from "../components/DialogOverlay"
 import { parseOpenHash, summarizeLinkOffer, type OpenHashRequest, type LinkOfferSummary } from "../openHash"
 import { OpenLinkDialog } from "../dialogs/OpenLinkDialog"
-import { parseBmFont, buildFontFromPage, isBmFontText } from "../fileFormats/bmFontParser"
+import { readBmFont, buildFontFromPage, isBmFont, isBmFontPage, type PixelSource } from "../fileFormats/bmFontParser"
+import { parseTga } from "../fileFormats/tgaParser"
 import { imageToData } from "../fileFormats/pngImport"
 import { Button, Choice, ControlDivider, ControlGroup, ExternalLink, MenuItem, MenuSeparator } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
@@ -276,8 +277,9 @@ export function AppPane() {
     }
   }
 
-  /** Load an image File into ImageData via an object URL. */
-  function loadPageImage(file: File): Promise<ImageData> {
+  /** Load the pixels of a texture page. The browser decodes everything but TGA. */
+  async function loadPageImage(file: File): Promise<PixelSource> {
+    if (file.name.toLowerCase().endsWith('.tga')) return parseTga(new Uint8Array(await file.arrayBuffer()))
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file)
       const image = new Image()
@@ -293,15 +295,15 @@ export function AppPane() {
     })
   }
 
-  /** Open an AngelCode BMFont descriptor together with its PNG page files. */
+  /** Open an AngelCode BMFont descriptor together with its texture page files. */
   async function openBmFont(name: string, buf: ArrayBuffer, pageFiles: File[]) {
     try {
-      const desc = parseBmFont(new TextDecoder().decode(buf))
+      const desc = readBmFont(buf)
 
-      // Resolve each page to a dropped PNG by file name (case-insensitive)
+      // Resolve each page to a dropped image by file name (case-insensitive)
       const byName = new Map(pageFiles.map(f => [f.name.toLowerCase(), f]))
       const missing: string[] = []
-      const loaded = new Map<number, ImageData>()
+      const loaded = new Map<number, PixelSource>()
       for (const page of desc.pages) {
         const base = page.file.replace(/^.*[\\/]/, '').toLowerCase()
         const file = byName.get(base)
@@ -309,7 +311,7 @@ export function AppPane() {
         loaded.set(page.id, await loadPageImage(file))
       }
       if (missing.length > 0) {
-        setError({ title: 'Missing BMFont pages', message: `${name} references pages that were not found in the drop:\n\n${missing.join('\n')}\n\nDrop the descriptor together with its PNG page files.` })
+        setError({ title: 'Missing BMFont pages', message: `${name} references pages that were not found in the drop:\n\n${missing.join('\n')}\n\nDrop the descriptor together with its page files.` })
         return
       }
 
@@ -455,14 +457,14 @@ export function AppPane() {
 
   /** Open several files as one batch, as dropped together or picked from an archive. */
   async function openFiles(files: File[]) {
-    // BMFont descriptors consume their PNG pages from the same batch
+    // BMFont descriptors consume their texture pages from the same batch
     const used = new Set<File>()
     for (const file of files) {
       if (!file.name.toLowerCase().endsWith('.fnt')) continue
       const buf = await file.arrayBuffer()
-      if (!isBmFontText(buf)) continue
+      if (!isBmFont(buf)) continue
       used.add(file)
-      const pages = files.filter(f => !used.has(f) && f.name.toLowerCase().endsWith('.png'))
+      const pages = files.filter(f => !used.has(f) && isBmFontPage(f.name))
       await openBmFont(file.name, buf, pages)
       for (const p of pages) used.add(p)
     }

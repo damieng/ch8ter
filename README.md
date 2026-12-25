@@ -25,7 +25,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Acorn Draw | `.draw` | ✓ | ✓ | |
 | Amiga hunk | _(any)_ → `.lha` | ✓ | ✓ | Save = LHA archive with `.font` index + hunk font |
 | Amstrad CPC | `.bas`, `.dsk` | ✓ | ✓ | Locomotive BASIC SYMBOL definitions, standalone or on a CPC DATA disk |
-| AngelCode BMFont | `.fnt` + `.png` | ✓ | ✓ | Text descriptor + PNG atlas; drop descriptor and pages together |
+| AngelCode BMFont | `.fnt` + `.png` / `.tga` | ✓ | ✓ | Loads text and binary descriptors; saves text + PNG. Drop descriptor and pages together |
 | Atari 8-bit | `.fnt` | ✓ | ✓ | |
 | Atari ST GDOS | `.fnt` | ✓ | ✓ | Source auto-detected |
 | BBC Micro | `.bbc` | ✓ | ✓ | Also detected by magic bytes |

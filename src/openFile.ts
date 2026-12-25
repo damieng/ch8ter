@@ -20,7 +20,7 @@ import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
 import { matchCom, type ComFont, type ComMatch } from './fileFormats/comOpener'
-import { isBmFontText } from './fileFormats/bmFontParser'
+import { isBmFont } from './fileFormats/bmFontParser'
 
 /** A font ready to be added, plus the codepage to remember as the default. */
 export interface FontDescriptor {
@@ -296,11 +296,11 @@ function comFonts(name: string, match: ComMatch): OpenOutcome {
   }
 }
 
-/** .fnt BMFont descriptors need their PNG pages dropped alongside. */
+/** .fnt BMFont descriptors need their texture pages dropped alongside. */
 function bmFontHint(name: string): OpenOutcome {
   return noFonts(
     'BMFont descriptor',
-    `${name} is an AngelCode BMFont descriptor.\n\nDrop the .fnt file together with its PNG texture page(s) to open it.`,
+    `${name} is an AngelCode BMFont descriptor.\n\nDrop the .fnt file together with its PNG or TGA texture page(s) to open it.`,
   )
 }
 
@@ -326,7 +326,7 @@ const ROUTES: FormatRoute[] = [
   { errorLabel: 'Failed to open TTF', matches: n => n.endsWith('.ttf') || n.endsWith('.otf'), open: openTtf },
   { errorLabel: 'Failed to open font', matches: n => n.endsWith('.com'), open: openComFile },
   // A BMFont descriptor is recognised by content, not just extension
-  { errorLabel: 'Failed to open font', matches: (n, buf) => n.endsWith('.fnt') && isBmFontText(buf), open: bmFontHint },
+  { errorLabel: 'Failed to open font', matches: (n, buf) => n.endsWith('.fnt') && isBmFont(buf), open: bmFontHint },
 ]
 
 /**

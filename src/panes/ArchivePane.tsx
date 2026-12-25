@@ -3,7 +3,7 @@ import { useState, useRef } from 'preact/hooks'
 import { signal } from '@preact/signals'
 import type { ArchiveWindow } from '../store'
 import { entryFileName, mightOpen, siblingImages, type ArchiveEntry } from '../containers/archive'
-import { isBmFontText } from '../fileFormats/bmFontParser'
+import { isBmFont } from '../fileFormats/bmFontParser'
 import { openFiles, showOpenError } from '../fileOpener'
 
 type SortKey = 'name' | 'size' | 'date'
@@ -83,8 +83,8 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
       for (const entry of list) {
         const file = await extractFile(entry)
         files.push(file)
-        // A BMFont descriptor needs its PNG pages, which sit beside it
-        if (entry.path.toLowerCase().endsWith('.fnt') && isBmFontText(await file.arrayBuffer())) {
+        // A BMFont descriptor needs its texture pages, which sit beside it
+        if (entry.path.toLowerCase().endsWith('.fnt') && isBmFont(await file.arrayBuffer())) {
           for (const page of siblingImages(archive.entries, entry.path)) {
             if (included.has(page)) continue
             included.add(page)

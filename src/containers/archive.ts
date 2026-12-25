@@ -10,6 +10,7 @@ import { crc16 } from './lhaCrc'
 import { isZip, parseZip, extractZipEntry, zipMethodName, type ZipEntry } from './zip'
 import { isRar, listRar, extractRarEntry, type RarEntry } from './rar'
 import type { LhaRawHeader } from './lhaTypes'
+import { isBmFontPage } from '../fileFormats/bmFontParser'
 
 export type ArchiveFormat = 'LHA' | 'ZIP' | 'RAR'
 
@@ -175,10 +176,10 @@ export function mightOpen(path: string): boolean {
   return !NON_FONT_EXTS.has(base.slice(dot + 1))
 }
 
-/** PNG files in the same folder as `path`: the likely pages of a BMFont descriptor. */
+/** Images in the same folder as `path`: the likely pages of a BMFont descriptor. */
 export function siblingImages(entries: ArchiveEntry[], path: string): ArchiveEntry[] {
   const dir = path.slice(0, path.lastIndexOf('/') + 1)
   return entries.filter(e =>
-    e.path !== path && e.path.toLowerCase().endsWith('.png') &&
+    e.path !== path && isBmFontPage(e.path) &&
     e.path.startsWith(dir) && !e.path.slice(dir.length).includes('/'))
 }

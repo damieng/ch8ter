@@ -77,7 +77,7 @@ describe('describeOpenedFile: generic paths', () => {
     expect(out.kind).toBe('error')
     if (out.kind !== 'error') return
     expect(out.title).toBe('BMFont descriptor')
-    expect(out.message).toContain('PNG texture page')
+    expect(out.message).toContain('PNG or TGA texture page')
   })
 })
 
