@@ -1,6 +1,6 @@
 import { buildUnicodeReverse, cpToUnicode, isCharset } from '../charsets'
 import type { FontWriteData } from '../fontSave'
-import type { C64Charset } from './screenFontParser'
+import { BSAVE_HEADER, type C64Charset } from './screenFontParser'
 
 /** Fill only represented characters. No platform template or ROM is needed. */
 export function screenBitmap(font: FontWriteData, target: C64Charset | 'msx'): Uint8Array {
@@ -34,6 +34,30 @@ export function screenBitmap(font: FontWriteData, target: C64Charset | 'msx'): U
       for (let row = i * 8; row < i * 8 + 8; row++) out[row + 1024] = 255 - out[row]
     }
   }
+  return out
+}
+
+/** Where Graphos III loads its fonts, for fonts that never had a header. */
+const BSAVE_START = 0x9200
+
+/** An MSX font with the header BASIC's BSAVE writes, keeping the addresses it was opened with. */
+export function writeMsxBsave(font: FontWriteData): Uint8Array {
+  const data = screenBitmap(font, 'msx')
+  const properties = font.meta?.properties
+  const start = Number(properties?.BSAVE_START || BSAVE_START)
+  const run = Number(properties?.BSAVE_RUN || start)
+  const end = start + data.length - 1
+  if (!Number.isInteger(start) || start < 0 || end > 0xFFFF)
+    throw new Error(`BSAVE_START must be an address from 0 to ${0x10000 - data.length}`)
+  if (!Number.isInteger(run) || run < 0 || run > 0xFFFF)
+    throw new Error('BSAVE_RUN must be an address from 0 to 65535')
+  const out = new Uint8Array(BSAVE_HEADER + data.length)
+  const view = new DataView(out.buffer)
+  view.setUint8(0, 0xFE)
+  view.setUint16(1, start, true)
+  view.setUint16(3, end, true)
+  view.setUint16(5, run, true)
+  out.set(data, BSAVE_HEADER)
   return out
 }
 

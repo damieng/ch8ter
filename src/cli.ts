@@ -56,6 +56,7 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   c64upper: { ext: '.64c', key: 'c64upper' },
   c64rom:   { ext: '.bin', key: 'c64rom' },
   msx:      { ext: '.fnt', key: 'msx' },
+  'msx-bsave': { ext: '.alf', key: 'msxbsave' },
   tap:      { ext: '.tap',  key: 'tap' },
   psf1:     { ext: '.psf',  key: 'psf1' },
 }
@@ -83,6 +84,7 @@ Disk images: ssd (BBC Micro), dsk (Spectrum +3), mgt (Spectrum +D),
 Disk input selects the largest supported font unless --disk-font is set.
 Fonts4OS5 PRC input defaults to the first style at its lowest density.
 C64 ROMs default to uppercase/graphics. MSX International uses 2048-byte .fnt files.
+Use msx-bsave for MSX files with a BSAVE header, such as Graphos III .alf fonts.
 
 Options:
   --width <N>       Glyph width for raw formats (default: 8)

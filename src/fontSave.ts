@@ -45,7 +45,7 @@ import { writeCpi } from './fileFormats/cpiWriter'
 import { writeFon } from './fileFormats/fonWriter'
 import { writeGeosCvt } from './fileFormats/geosWriter'
 import { write64c } from './fileFormats/c64Writer'
-import { screenBitmap, writeC64Rom } from './fileFormats/screenFontWriter'
+import { screenBitmap, writeC64Rom, writeMsxBsave } from './fileFormats/screenFontWriter'
 import { writeTap } from './fileFormats/tapWriter'
 import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
 import { writeCpcBasic } from './fileFormats/cpcBasicWriter'
@@ -117,6 +117,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'c64upper': return write64c(data, 'c64upper')
     case 'c64rom': return writeC64Rom(data)
     case 'msx': return screenBitmap(data, 'msx')
+    case 'msxbsave': return writeMsxBsave(data)
     case 'tap':   return writeTap(data)
     case 'psf1':  return writePsf1(data)
     default:

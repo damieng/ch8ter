@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { charCodeFromKey, charLabel, cpToUnicode, glyphCodeForChar } from '../charsets'
+import { charCodeFromKey, charLabel, cpToUnicode, glyphCodeForChar, type Charset } from '../charsets'
+import { currentSaveFormat } from '../components/SaveMenu'
 import { saveContainerFile } from '../containerSave'
 import { loadFontFile, type FontConversionData } from '../fontLoad'
 import { saveFontFile } from '../fontSave'
 import { describeOpenedFile } from '../openFile'
-import { screenOutputBase } from './screenFontParser'
+import { createFont, fontToConversionData } from '../store'
+import { MSX_BSAVE, screenOutputBase } from './screenFontParser'
 
 function sample() {
   const bytes = new Uint8Array(96 * 8)
@@ -145,9 +147,75 @@ describe('MSX International', () => {
   })
 })
 
+describe('MSX fonts saved with BSAVE', () => {
+  const font = new Uint8Array(2048).map((_, i) => (i * 7) & 0xFF)
+  // Start $9200, end $99FF, run $9200, then the font and the rest of the sector
+  const bsave = (end = 0x99FF, size = 2176) => {
+    const file = new Uint8Array(size).fill(0xE5)
+    file.set([0xFE, 0x00, 0x92, end & 0xFF, end >> 8, 0x00, 0x92])
+    file.set(font.subarray(0, size - 7), 7)
+    return file.buffer
+  }
+
+  it('drops the header and whatever follows the font', () => {
+    for (const [name, buf] of [['BERET.ALF', bsave()], ['beret.alf', bsave(0x99FF, 2055)], ['beret.msx', bsave()]] as const) {
+      const result = loadFontFile(name, buf)
+      expect(result.detectedCharset).toBe('msx')
+      expect(result.glyphCount).toBe(256)
+      expect(result.fontData).toEqual(font)
+    }
+  })
+
+  it('still reads a font without a header, even one that starts with FE', () => {
+    const plain = font.slice()
+    plain[0] = 0xFE
+    expect(loadFontFile('plain.alf', plain.buffer).fontData).toEqual(plain)
+  })
+
+  it('saves the header back with the addresses it had', () => {
+    const file = new Uint8Array(bsave(0x99FF, 2055))
+    file.set([0x34, 0x12], 5) // run address
+    const loaded = loadFontFile('beret.alf', file.buffer)
+    expect(loaded.meta).toEqual({ format: MSX_BSAVE, properties: { BSAVE_START: '37376', BSAVE_RUN: '4660' } })
+    expect(write('msxbsave', loaded)).toEqual(file)
+    expect(write('msx', loaded)).toEqual(font)
+  })
+
+  it('keeps the header through the editor, and drops only the sector padding', () => {
+    const opened = describeOpenedFile('beret.alf', bsave())
+    if (opened.kind !== 'font') throw new Error(opened.kind)
+    const { fontData, startChar, glyphWidth, glyphHeight, meta, detectedCharset } = opened.descriptor.result
+    const inEditor = createFont(fontData, 'beret.alf', startChar, glyphWidth, glyphHeight, { meta: meta ?? undefined, charset: detectedCharset as Charset })
+    expect(currentSaveFormat('beret.alf', 'msx', inEditor.meta.value?.format)).toBe('msxbsave')
+    expect(write('msxbsave', fontToConversionData(inEditor))).toEqual(new Uint8Array(bsave()).slice(0, 2055))
+  })
+
+  it('adds the Graphos III addresses to a font that had no header', () => {
+    const saved = write('msxbsave', loadFontFile('plain.msx', font.slice().buffer))
+    expect([...saved.subarray(0, 7)]).toEqual([0xFE, 0x00, 0x92, 0xFF, 0x99, 0x00, 0x92])
+    expect(saved.subarray(7)).toEqual(font)
+    expect(loadFontFile('plain.alf', saved.buffer).fontData).toEqual(font)
+  })
+
+  it('reports edited addresses that do not fit', () => {
+    const save = (properties: Record<string, string>) => () =>
+      write('msxbsave', { ...loadFontFile('x.alf', bsave()), meta: { properties } })
+    expect(save({ BSAVE_START: '63488' })()).toHaveLength(2055)
+    expect(save({ BSAVE_START: '63489' })).toThrow('BSAVE_START must be an address from 0 to 63488')
+    expect(save({ BSAVE_START: 'abc' })).toThrow('BSAVE_START')
+    expect(save({ BSAVE_RUN: '65536' })).toThrow('BSAVE_RUN')
+  })
+
+  it('rejects headers for another size and truncated files', () => {
+    expect(() => loadFontFile('x.alf', bsave(0x95FF))).toThrow('2048 bytes')
+    expect(() => loadFontFile('x.alf', bsave(0x99FF, 2054))).toThrow('2048 bytes')
+    expect(() => loadFontFile('x.alf', new ArrayBuffer(3))).toThrow('2048 bytes')
+  })
+})
+
 it('rejects incorrect sizes for platform files and exports', () => {
   for (const name of ['bad.msx', 'bad.64c', 'bad.rom'])
     expect(describeOpenedFile(name, new ArrayBuffer(13)).kind).toBe('error')
-  for (const format of ['c64rom', 'c64upper', 'c64mixed', 'msx'])
+  for (const format of ['c64rom', 'c64upper', 'c64mixed', 'msx', 'msxbsave'])
     expect(() => write(format, { ...sample(), glyphHeight: 16 })).toThrow('8x8')
 })
