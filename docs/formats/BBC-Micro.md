@@ -34,7 +34,7 @@ Characters can appear in any order. Non-VDU23 bytes between commands are skipped
 
 ## Detection
 
-A file is identified as a BBC soft-font by scanning for `0x17` marker bytes followed by a character code >= 32, with at least 10 bytes available for each command. A minimum of 4 valid VDU23 sequences is required for confident detection.
+A file is identified as a BBC soft-font by scanning for `0x17` marker bytes followed by a character code >= 32, with at least 10 bytes available for each command. At least 4 sequences are required, and together they must fill half the file. Larger binaries contain a few by chance.
 
 ## Glyph Range
 

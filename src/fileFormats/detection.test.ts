@@ -229,6 +229,18 @@ describe('isBbcFont', () => {
     expect(isBbcFont(toBuffer(bytes))).toBe(true)
   })
 
+  it('allows other VDU and *FX commands around the definitions', () => {
+    const glyphs = writeBbc(makeTestFont(8, 8, 224, 8))
+    const text = new TextEncoder().encode('*FX20,1\r')
+    expect(isBbcFont(toBuffer(new Uint8Array([...text, ...glyphs, 22, 7])))).toBe(true)
+  })
+
+  it('returns false for a large binary that holds a few VDU23 sequences by chance', () => {
+    const bytes = new Uint8Array(4000)
+    for (let i = 0; i < 12; i++) bytes.set([0x17, 65 + i, 1, 2, 3, 4, 5, 6, 7, 8], i * 300)
+    expect(isBbcFont(bytes.buffer)).toBe(false)
+  })
+
   it('returns false for random data', () => {
     const random = new Uint8Array(100)
     for (let i = 0; i < 100; i++) random[i] = (i * 37) & 0xFF
