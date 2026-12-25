@@ -5,7 +5,9 @@
 import { readFileSync, writeFileSync } from 'fs'
 import { gunzipSync } from 'zlib'
 import { basename, extname, join, dirname } from 'path'
-import { loadFontFile, type FontConversionData, type LoadOptions } from './fontLoad'
+import { loadFontFile, type FontConversionData, type InputFormat, type LoadOptions } from './fontLoad'
+import { COM_FORMATS } from './fileFormats/comOpener'
+import { AmbiguousFormatError } from './fileFormats/formatRouter'
 import { screenFormat, screenOutputBase } from './fileFormats/screenFontParser'
 import { saveFontFileAsync } from './fontSave'
 
@@ -58,6 +60,9 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   psf1:     { ext: '.psf',  key: 'psf1' },
 }
 
+const INPUT_FORMATS: InputFormat[] = ['msx', 'c64rom', 'c64mixed', 'c64upper', 'bin', ...COM_FORMATS.map(f => f.id)]
+const INPUT_FORMAT_NAMES = INPUT_FORMATS.join(', ')
+
 const FORMAT_NAMES = Object.keys(OUTPUT_FORMATS).join(', ')
 
 function usage() {
@@ -87,7 +92,9 @@ Options:
   --disk-font <N>   Select a font by directory order (1-based) in a disk image
   --prc-font <N>    Select a Fonts4OS5 bitmap by style then density (1-based)
   --c64-bank <name> Select upper or mixed from a C64 character ROM
-  --input-format <key>  Interpret ambiguous files as msx, c64rom, c64mixed, c64upper or bin
+  --input-format <key>  Interpret ambiguous files as one of:
+                    ${INPUT_FORMAT_NAMES}
+                    (${COM_FORMATS.map(f => `${f.id}: ${f.label}`).join(', ')} .com files)
   --baseline <N>    Baseline row from top (0-indexed) override
 
 Examples:
@@ -165,9 +172,7 @@ async function main() {
       else prcFont = index
     } else if (arg === '--input-format' && i + 1 < args.length) {
       const key = args[++i].toLowerCase()
-      if (key !== 'msx' && key !== 'c64rom' && key !== 'c64mixed' && key !== 'c64upper' && key !== 'bin')
-        die('--input-format requires msx, c64rom, c64mixed, c64upper or bin')
-      inputFormat = key
+      inputFormat = INPUT_FORMATS.find(f => f === key) ?? die(`--input-format requires one of: ${INPUT_FORMAT_NAMES}`)
     } else if (arg === '--c64-bank' && i + 1 < args.length) {
       const bank = args[++i].toLowerCase()
       if (bank !== 'upper' && bank !== 'mixed') die('--c64-bank requires upper or mixed')
@@ -226,7 +231,7 @@ async function main() {
       c64Bank = 'mixed'
     fontData = loadFontFile(inputName, ab, { width, height, startChar, diskFont, prcFont, inputFormat, c64Bank })
   } catch (e) {
-    die(`Failed to parse input: ${(e as Error).message}`)
+    die(`Failed to parse input: ${(e as Error).message}${e instanceof AmbiguousFormatError ? ' Use --input-format.' : ''}`)
   }
 
   let outputFile = positional[2]

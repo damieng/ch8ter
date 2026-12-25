@@ -36,7 +36,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Commodore 64 | `.64c` | ✓ | ✓ | Mixed case or uppercase/graphics, with a two-byte load address |
 | C64 Character ROM | `.bin`, `.rom` | ✓ | ✓ | Both character banks in a 4 KB image |
 | MSX International | `.fnt`, `.msx` | ✓ | ✓ | 256 8×8 characters, 2 KB without a header |
-| Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
+| Amstrad CP/M Plus / EGA/VGA | `.com` | ✓ | ✓ | Auto-detected. If a file fits several formats the editor asks which to use, and the CLI takes `--input-format`. The CP/M loader supports CPC, PCW, PcW16 and Spectrum +3 |
 | DOS codepage | `.cpi`, `.cpx` | ✓ | ✓ | FONT, FONT.NT and DRFONT variants; opens as container |
 | DOS EGA/VGA font | `.fnt` | ✓ | ✗ | Headerless 256-glyph dumps and VFONT/LETTERS files |
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |

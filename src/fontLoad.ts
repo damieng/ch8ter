@@ -15,7 +15,7 @@ import { parseYaff } from './fileFormats/yaffParser'
 import { parseDraw } from './fileFormats/drawParser'
 import { parseFzx } from './fileFormats/fzxParser'
 import { openFnt } from './fileFormats/fntOpener'
-import { openCom } from './fileFormats/comOpener'
+import { isComFormat, openCom, type ComFormatId } from './fileFormats/comOpener'
 import { parsePcf } from './fileFormats/pcfParser'
 import { parsePdbFont } from './fileFormats/pdbFontParser'
 import { parseFonts4OS5 } from './fileFormats/fonts4os5Parser'
@@ -55,13 +55,16 @@ export interface FontConversionData {
   c64Rom?: Uint8Array
 }
 
+export type InputFormat = ScreenFormat | 'bin' | ComFormatId
+
 export interface LoadOptions {
   width?: number
   height?: number
   startChar?: number
   diskFont?: number
   prcFont?: number
-  inputFormat?: ScreenFormat | 'bin'
+  /** Read the file as this format instead of detecting it. */
+  inputFormat?: InputFormat
   c64Bank?: 'upper' | 'mixed'
 }
 
@@ -196,6 +199,12 @@ export function loadFontFile(
     })
   }
 
+  const comFormat = isComFormat(input) ? input : undefined
+  if (comFormat || lower.endsWith('.com')) {
+    const { id, charset, fonts } = openCom(buf, comFormat)
+    return makeResult({ ...fonts[0], fontName: name, detectedCharset: charset, source: id })
+  }
+
   if (lower.endsWith('.draw')) {
     const result = parseDraw(new TextDecoder().decode(buf))
     return makeResult({
@@ -274,15 +283,6 @@ export function loadFontFile(
       ...result, fontName: result.meta?.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
       detectedCharset: 'palmos', useCalcMissing: true,
-    })
-  }
-
-  if (lower.endsWith('.com')) {
-    const result = openCom(buf)[0]
-    return makeResult({
-      ...result, fontName: name,
-      detectedCharset: result.source === 'cpm' ? 'cpm' : 'cp437',
-      source: result.source,
     })
   }
 

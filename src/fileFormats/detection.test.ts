@@ -213,10 +213,10 @@ describe('openCom detection', () => {
   it('detects EGA COM files', () => {
     const font = makeTestFont(8, 16, 0, 256)
     const bytes = writeEgaCom(font)
-    const results = openCom(toBuffer(bytes))
-    expect(results.length).toBe(1)
-    expect(results[0].source).toBe('ega')
-    expect(results[0].glyphHeight).toBe(16)
+    const result = openCom(toBuffer(bytes))
+    expect(result.id).toBe('ega')
+    expect(result.fonts).toHaveLength(1)
+    expect(result.fonts[0].glyphHeight).toBe(16)
   })
 })
 

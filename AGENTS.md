@@ -53,7 +53,9 @@ Pixel storage is MSBit-first packed rows: `bytesPerRow = ceil(width/8)` (use `bp
 
 `fontLoad.ts` (`loadFontFile`) is the unified entry point for all format detection and parsing. It takes a filename + ArrayBuffer and returns `FontConversionData`. The web UI (`AppPane.tsx`) and CLI (`cli.ts`) both use it. Format detection is by file extension, with magic-byte fallbacks for Amiga, BBC, and TTF SBIT formats.
 
-**Openers** (`fntOpener.ts`, `comOpener.ts`) handle ambiguous extensions that map to multiple formats — they detect which actual format and dispatch to the right parser. The `.fnt` opener distinguishes Atari 8-bit / Atari ST GDOS / Windows FNT / DOS VFONT, and falls back to a headerless DOS EGA/VGA dump when GDOS rejects a file of exactly 256 glyphs. The `.com` opener distinguishes CP/M Plus / EGA-VGA Kvitek / PC Magazine TSR.
+**Openers** (`fntOpener.ts`, `comOpener.ts`) handle ambiguous extensions that map to multiple formats — they detect which actual format and dispatch to the right parser. The `.fnt` opener distinguishes Atari 8-bit / Atari ST GDOS / Windows FNT / DOS VFONT, and falls back to a headerless DOS EGA/VGA dump when GDOS rejects a file of exactly 256 glyphs. The `.com` opener lists its formats (PC Magazine TSR / EGA-VGA Kvitek / CP/M Plus) in the `COM_FORMATS` registry.
+
+**Format routing** (`formatRouter.ts`) asks every format in a registry whether it accepts the bytes. One match opens. Several become a `choice` outcome in `openFile.ts`, which `FormatChoiceDialog` puts to the user; the CLI needs `--input-format <id>`. No match is an error naming the formats tried. To support another `.com` format, add an entry to `COM_FORMATS`. Its `accepts` must check the format's own markings, because there is no catch-all.
 
 **Parsers** live in `src/fileFormats/` and return format-specific result types. Writers also live there. Each format pair is `fooParser.ts` / `fooWriter.ts`.
 

@@ -56,7 +56,7 @@ export interface LinkOfferSummary {
   fonts: LinkFontPreview[]
 }
 
-/** Summarise an opened file for confirmation; null when there is nothing to confirm (raw/error). */
+/** Summarise an opened file for confirmation; null when another dialog asks or reports instead (raw/choice/error). */
 export function summarizeLinkOffer(outcome: OpenOutcome): LinkOfferSummary | null {
   switch (outcome.kind) {
     case 'font':

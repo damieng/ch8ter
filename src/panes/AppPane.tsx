@@ -1,5 +1,5 @@
 import { pickFile } from "../components/Fields"
-import { useEffect, useState, useId } from "preact/hooks"
+import { useEffect, useRef, useState, useId } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
 import { FilePlus, FolderOpen, Monitor, CircleHelp } from "lucide-preact"
@@ -36,6 +36,7 @@ import { Button, Choice, ControlDivider, ControlGroup, ExternalLink, MenuItem, M
 import { NewFontDialog } from "../dialogs/NewFontDialog"
 import { PngImportDialog } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
+import { FormatChoiceDialog } from "../dialogs/FormatChoiceDialog"
 import { ErrorDialog } from "../dialogs/ErrorDialog"
 import { ConfirmActionDialog } from "../dialogs/ConfirmActionDialog"
 import CHANGELOG from "../change-log.json"
@@ -168,6 +169,9 @@ export function AppPane() {
   const [pngFile, setPngFile] = useState<File | null>(null)
   const [rawFile, setRawFile] = useState<File | null>(null)
   const [pendingFnt, setPendingFnt] = useState<FontDescriptor[]>([])
+  // A batch can hold several ambiguous files, so they are asked about in turn
+  const [pendingChoices, setPendingChoices] = useState<(Extract<OpenOutcome, { kind: 'choice' }> & { id: number })[]>([])
+  const nextChoiceId = useRef(0)
   const [error, setError] = useState<{ title: string; message: string } | null>(null)
   const [linkOffer, setLinkOffer] = useState<{
     fileName: string
@@ -245,6 +249,11 @@ export function AppPane() {
       case 'error':
         setError({ title: outcome.title, message: outcome.message })
         return
+      case 'choice': {
+        const pending = { ...outcome, id: nextChoiceId.current++ }
+        setPendingChoices(queue => [...queue, pending])
+        return
+      }
       case 'raw':
         setRawFile(new File([outcome.buffer], outcome.name))
         return
@@ -528,7 +537,7 @@ export function AppPane() {
     if (detectArchive(fileName, new Uint8Array(buf))) return openBuffer(fileName, buf)
     const outcome = describeOpenedFile(fileName, buf)
     const summary = summarizeLinkOffer(outcome)
-    // Raw data goes to the raw import dialog and failures to the error dialog: both ask the user anyway.
+    // Raw data, a choice of formats and failures each have a dialog of their own, so the user is asked anyway.
     if (!summary) return applyOutcome(outcome)
     setLinkOffer({ fileName, source, outcome, summary })
   }
@@ -662,6 +671,19 @@ export function AppPane() {
               </DialogActions>
             </div>
           </DialogOverlay>,
+          document.body,
+        )}
+        {pendingChoices.length > 0 && createPortal(
+          <FormatChoiceDialog
+            key={pendingChoices[0].id}
+            fileName={pendingChoices[0].name}
+            choices={pendingChoices[0].choices}
+            onChoose={choice => {
+              setPendingChoices(queue => queue.slice(1))
+              applyOutcome(choice.outcome)
+            }}
+            onCancel={() => setPendingChoices(queue => queue.slice(1))}
+          />,
           document.body,
         )}
         {rawFile && createPortal(

@@ -14,7 +14,7 @@ describe('dialogs opened by dropping a file or following a link', () => {
 
   // These can open while another window is in front of the app window, so they
   // must render into document.body to avoid being covered by it
-  for (const name of ['PngImportDialog', 'RawImportDialog', 'OpenLinkDialog', 'ErrorDialog']) {
+  for (const name of ['PngImportDialog', 'RawImportDialog', 'FormatChoiceDialog', 'OpenLinkDialog', 'ErrorDialog']) {
     it(`${name} renders above every window`, () => {
       expect(appPane).toMatch(new RegExp(`createPortal\\(\\s*<${name}\\b`))
     })
