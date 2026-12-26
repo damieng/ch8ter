@@ -82,12 +82,14 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
+- Paint in color: choose **Add color** in the pixel editor to give a font a palette, then pick a color and use any drawing tool. Starting on a pixel that already has the current color erases it, and the checkered swatch always erases. Fill replaces one connected color. The eyedropper, or Alt+click with any tool, picks a color from the glyph
+- Edit the palette beside the drawing tools: drag swatches to reorder them, and open **Edit color** to change a color or its opacity, choose from a machine's colors, let a color follow the text color, or merge and remove colors. **Add All** adds a machine's whole palette. **Match Font** changes every color to that machine's nearest. **Remove All Color** makes the font mono again with the same shapes. A palette holds up to 255 colors, and every change can be undone
 - Adjustable zoom on both the pixel editor and the character grid
 - Per-glyph transforms: flip horizontal/vertical, rotate CW/CCW, invert, shift in all directions, center horizontally
 - Multi-select glyphs with click, Shift+click range, Ctrl+click toggle
 - Quick select by category: all, numbers, uppercase, lowercase, symbols, invert selection
 - Batch transforms on entire selections
-- Clipboard support: copy/paste/cut glyph data as ASCII art
+- Clipboard support: copy/paste/cut glyph data as ASCII art. A color glyph lists its colors below the art. Pasting it into another font uses that font's nearest colors, and pasting a mono glyph into a color font uses the current color
 - Undo/redo with up to 100 steps per font (Ctrl+Z / Ctrl+Y) plus a browsable undo history
 - Metric guidelines in the editor: baseline, ascender, cap height, x-height, numeric height, descender
 - Compare any two open fonts glyph-by-glyph with difference highlighting
@@ -154,6 +156,7 @@ Choose **Color → All Colors** to import a color font. This is selected for you
 | Ctrl+Arrow | Navigate between glyphs in the grid |
 | Arrow keys | Shift active glyph pixels in that direction |
 | Delete | Clear active glyph |
+| Alt+Click | Pick a color from a color font in the pixel editor |
 | Any character | Jump to that glyph in the grid |
 
 ## CLI

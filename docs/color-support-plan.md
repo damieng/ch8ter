@@ -1,6 +1,6 @@
 # Color font support: research and plan
 
-Status: 25 December 2026. Phase 1 is built; phases 2 to 5 are proposals.
+Status: 25 December 2026. Phases 1 to 3 are built; phases 4 and 5 are proposals.
 
 ## Summary
 
@@ -146,15 +146,17 @@ The `textColor` entry is worth having from the start. COLR, Amiga (`ctf_FgColor`
 
 A later option could give each font the seam-free stacked layers instead, for overlaying text boxes in InDesign and similar apps.
 
-### Painting and palette
+### Painting and palette (built)
 
 - Add a palette strip to the glyph editor. Every existing tool draws with the current color.
 - Keep the current pencil rule: starting on a pixel that already has the current color erases.
 - Add an eyedropper. Fill works on connected pixels of the same color.
 - Palette editor: add, remove, reorder, merge, set RGBA and mark the text color.
-- Load a palette from `COLOR_SYSTEMS`, or snap to the nearest colors in one.
-- Offer light, dark and checkerboard backgrounds in the grid and editor, because white pixels disappear on today's pale gray.
-- Copy and paste keeps color between glyphs. Pasting into another font matches the nearest palette entries.
+- Choose single colors from `COLOR_SYSTEMS`, add a whole palette, or snap the font to the nearest colors in one.
+- Show a checkerboard behind color fonts in the grid and editor, because white pixels disappear on the pale gray used for mono fonts.
+- Copy and paste keeps color between glyphs. The clipboard text lists the colors below the shape, so it works between browser tabs. Pasting into another font matches the nearest palette entries.
+- Removing a color gives its pixels the nearest one left, so a glyph never loses its shape.
+- Invert, Fill Special and pasted mono glyphs use the current color.
 
 ### Preview
 
@@ -219,13 +221,11 @@ Checks for each phase:
 
 ## Status
 
-Phases 1 and 2 are built. Random color fonts in TTF, CFF, CFF2 and WOFF drew with every pixel correct and no seams in Edge 158 and Firefox 162, and fontTools reads them. Safari, Illustrator and InDesign are still to be tried.
+Phases 1 to 3 are built. Random color fonts in TTF, CFF, CFF2 and WOFF drew with every pixel correct and no seams in Edge 158 and Firefox 162, and fontTools reads them. Safari, Illustrator and InDesign are still to be tried.
 
 Things left for later phases that show up in the app:
 
-- Drawing in a color font adds ink in palette entry 1. Existing ink keeps its color (phase 3).
-- Bold, outline, oblique, proportional and monospace variants keep color, ahead of the rest of phase 3. Pixels added by bold and outline take the color beside them.
-- Glyph copy and paste is text, so it drops color (phase 3).
+- Copying takes one glyph at a time, as it does for mono fonts.
 - Reopening a color BMFont gives its shapes without color (phase 4).
 - PNG sheets import in color, ahead of the rest of phase 4.
 - Container fonts have no color field yet, because nothing imports one (phase 4).

@@ -5,7 +5,7 @@
 
 import { signal, type Signal } from '@preact/signals'
 import { bpr as calcBpr } from './bitUtils'
-import { type FontColor, cloneColor, matchInk } from './fontColor'
+import { type FontColor, DEFAULT_INK, cloneColor, matchInk } from './fontColor'
 import { UndoHistory } from './undoStack'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { type Charset, defaultCharset } from './charsets'
@@ -33,6 +33,8 @@ export interface FontInstance {
   fontData: Signal<Uint8Array>
   /** Color of each inked pixel, or null for a mono font. */
   color: Signal<FontColor | null>
+  /** Palette entry the drawing tools use. 0 erases. Read it through `paintIndex`. */
+  paintColor: Signal<number>
   glyphWidth: Signal<number>
   glyphHeight: Signal<number>
   startChar: Signal<number>
@@ -165,6 +167,7 @@ export function createFont(
     id,
     fontData: signal(initial),
     color: signal<FontColor | null>(color),
+    paintColor: signal(DEFAULT_INK),
     glyphWidth: signal(w),
     glyphHeight: signal(h),
     startChar: signal(start ?? 32),

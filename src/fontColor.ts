@@ -40,10 +40,10 @@ export function inkIndex(color: FontColor, pixel: number): number {
 }
 
 /** Indices for one glyph whose ink has no color of its own. */
-export function defaultIndices(ink: Uint8Array, w: number, h: number): Uint8Array {
+export function defaultIndices(ink: Uint8Array, w: number, h: number, index = DEFAULT_INK): Uint8Array {
   const stride = bpr(w)
   return Uint8Array.from({ length: w * h }, (_, i) =>
-    getBit(ink, Math.floor(i / w) * stride, i % w) ? DEFAULT_INK : 0)
+    getBit(ink, Math.floor(i / w) * stride, i % w) ? index : 0)
 }
 
 /** Indices that agree with the ink, for `count` glyphs of w × h pixels. */
@@ -57,6 +57,28 @@ export function matchInk(color: FontColor, ink: Uint8Array, w: number, h: number
     }
   }
   return { ...color, pixels }
+}
+
+/**
+ * The palette entry that looks most like a color, other than `except`.
+ * Weighted RGB distance, as plain RGB treats dark blues and greens as closer than they look.
+ */
+export function nearestEntry(palette: PaletteColor[], rgba: number, except?: number): number {
+  const split = (c: number) => [c >>> 24, (c >>> 16) & 255, (c >>> 8) & 255, c & 255]
+  const [r, g, b, a] = split(rgba)
+  let best = DEFAULT_INK
+  let least = Infinity
+  for (let i = 1; i < palette.length; i++) {
+    if (i === except) continue
+    const [r2, g2, b2, a2] = split(palette[i].rgba)
+    const red = (r + r2) / 512
+    const distance = (2 + red) * (r - r2) ** 2 + 4 * (g - g2) ** 2 + (3 - red) * (b - b2) ** 2 + 3 * (a - a2) ** 2
+    if (distance < least) {
+      least = distance
+      best = i
+    }
+  }
+  return best
 }
 
 export function sameColor(a: FontColor | null, b: FontColor | null): boolean {

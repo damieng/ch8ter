@@ -3,7 +3,8 @@ import { CHARSETS, cpToUnicode, type Charset } from './charsets'
 import { platformGlyph } from './commonGlyphs'
 import { isGlyphEmpty } from './fileFormats/glyphUtils'
 import { bytesPerGlyph, type FontInstance } from './fontModel'
-import { markDirty } from './fontOps'
+import { defaultIndices } from './fontColor'
+import { markDirty, newInkIndex } from './fontOps'
 import { snapshotGlyph, writeGlyphs, snapshotRotationLive, restoreRotationLive, type UndoCommand } from './undoHistory'
 
 export interface SpecialGlyph {
@@ -74,13 +75,18 @@ export function execFillSpecial(
     .filter(({ index, bitmap }) => selected.has(index) && bitmap.some((b, i) => b !== original[index * size + i]))
     .map(({ index, bitmap }) => ({ index, bitmap, before: snapshotGlyph(font, index) }))
   if (!entries.length) return
+  const ink = newInkIndex(font)
+  const afters = entries.map(({ index, bitmap }) => [index, {
+    ink: bitmap,
+    indices: font.color.value && defaultIndices(bitmap, font.glyphWidth.value, font.glyphHeight.value, ink),
+  }] as const)
   const indices = entries.map(g => g.index)
   const prevLive = snapshotRotationLive(font, indices)
   const prevPop = font.populatedGlyphs.value
   const cmd: UndoCommand = {
     name: `Fill special glyphs (${CHARSETS[system].label})`,
     execute() {
-      writeGlyphs(font, entries.map(({ index, bitmap }) => [index, { ink: bitmap, indices: null }]))
+      writeGlyphs(font, afters)
       for (const index of indices) font.glyphRotationLive.delete(index)
       if (prevPop) font.populatedGlyphs.value = new Set([...prevPop, ...indices])
       markDirty(font)

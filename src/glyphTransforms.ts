@@ -56,9 +56,9 @@ export function mapInk(map: PixelMap, bytes: Uint8Array, srcW: number): Uint8Arr
   return out
 }
 
-/** The same move for palette indices. Ink with no source gets the default color. */
-export function mapIndices(map: PixelMap, indices: Uint8Array): Uint8Array {
-  return Uint8Array.from(map.from, src => src >= 0 ? indices[src] : src === NEW_INK ? DEFAULT_INK : 0)
+/** The same move for palette indices. Ink with no source gets `newInk`. */
+export function mapIndices(map: PixelMap, indices: Uint8Array, newInk = DEFAULT_INK): Uint8Array {
+  return Uint8Array.from(map.from, src => src >= 0 ? indices[src] : src === NEW_INK ? newInk : 0)
 }
 
 function sameSize(map: TransformMap): SameSizeTransform {

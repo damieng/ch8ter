@@ -7,7 +7,7 @@ type Surface = 'workspace' | 'font' | 'preview' | 'glyph-tools' | 'glyph-transfo
 export function ControlGroup({ surface, label, layout, end, children }: {
   surface?: Surface
   label: string
-  layout?: 'settings' | 'tools'
+  layout?: 'settings' | 'tools' | 'palette'
   end?: boolean
   children: ComponentChildren
 }) {
@@ -94,15 +94,17 @@ export function MenuItem({ children, onSelect, shortcut, selected, label, presse
   )
 }
 
-export function Choice({ name, checked, onChange, children, label }: {
+export function Choice({ name, checked, onChange, children, label, swatch }: {
   name: string
   checked: boolean
   onChange: () => void
   children: ComponentChildren
   label?: string
+  swatch?: boolean
 }) {
   return (
-    <label class="control choice" title={label} data-square={label ? '' : undefined}>
+    <label class="control choice" title={label} data-square={label ? '' : undefined}
+      data-intent={swatch ? 'swatch' : undefined}>
       <input type="radio" name={name} checked={checked} onChange={onChange} aria-label={label} />
       {children}
     </label>

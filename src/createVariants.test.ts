@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { createFont } from './fontModel'
-import { getPixel, setPixel, glyphCount, glyphAdvance, glyphToText } from './fontOps'
+import { getPixel, setPixel, glyphCount, glyphAdvance } from './fontOps'
+import { glyphToText } from './glyphText'
 import type { FontColor } from './fontColor'
 import { removeAllFonts, fonts } from './store'
 import {

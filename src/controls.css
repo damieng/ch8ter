@@ -116,6 +116,34 @@ html.dark {
   grid-template-columns: repeat(5, 1fr);
   padding: var(--control-gap) var(--control-pad);
 }
+.control-group[data-layout="palette"] { flex-wrap: nowrap; align-items: flex-start; }
+.palette-swatches {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-height: calc(3 * var(--size) + 8px);
+  overflow-y: auto;
+  user-select: none;
+}
+.palette-patch {
+  display: grid;
+  place-items: center;
+  min-width: 14px;
+  min-height: 14px;
+  font-size: 12px;
+  line-height: 1;
+}
+.palette-patch[data-text] { background: #1e293b; color: #fff; }
+.palette-panel { width: 17rem; max-width: 100%; }
+.palette-machine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-height: 11rem;
+  overflow-y: auto;
+}
 .control-link { font-size: var(--label); color: var(--control-focus); text-decoration: underline; }
 .control-link:hover { color: var(--control-ink); }
 .control-divider {
@@ -269,8 +297,9 @@ html.dark {
 .control[data-intent="tile"]:not([aria-pressed="true"]) [data-muted] { opacity: var(--control-disabled); }
 .control[data-intent="swatch"] { width: var(--size); height: var(--size); padding: 0; }
 .control[data-intent="swatch"] > span { width: 100%; height: 100%; border-radius: inherit; }
-.control[data-intent="swatch"]:is(:hover, [aria-pressed="true"]) { border-color: var(--control-focus); }
-.control[data-intent="swatch"][aria-pressed="true"] { padding: 2px; }
+.control[data-intent="swatch"]:is(:hover, [aria-pressed="true"], :has(:checked)) { border-color: var(--control-focus); }
+.control[data-intent="swatch"]:is([aria-pressed="true"], :has(:checked)) { padding: 2px; }
+.choice[data-intent="swatch"]:focus-within { outline-offset: -2px; }
 .control[data-intent="handle"] {
   --edge: transparent;
   --face: transparent;
@@ -303,6 +332,7 @@ html.dark {
 
 @media (pointer: coarse) {
   .control { min-height: 44px; min-width: 44px; }
+  .palette-swatches { max-height: 90px; }
 }
 @media (forced-colors: active) {
   .choice:has(:checked), .control[aria-pressed="true"], .control[aria-selected="true"] { border: 2px solid Highlight; }

@@ -12,7 +12,7 @@ import {
   calcAllMetrics, calcAscender, calcCapHeight, calcXHeight, calcNumericHeight, calcDescender,
   buildGlyphLookup,
 } from './charMetrics'
-import { type FontColor, DEFAULT_INK, cloneColor, sameColor } from './fontColor'
+import { type FontColor, DEFAULT_INK, cloneColor, inkIndex, sameColor } from './fontColor'
 import { baseName } from './fontLoad'
 import type { FontConversionData } from './fontLoad'
 import { type FontInstance, bytesPerRow, bytesPerGlyph } from './fontModel'
@@ -70,22 +70,25 @@ export function getPixel(font: FontInstance, glyphIndex: number, x: number, y: n
   return getBit(font.fontData.value, rowOffset, x)
 }
 
-export function glyphToText(font: FontInstance, glyphIndex: number): string {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const data = font.fontData.value
-  const base = glyphIndex * bpg
-  const rows: string[] = []
-  for (let y = 0; y < h; y++) {
-    let row = ''
-    for (let x = 0; x < w; x++) {
-      row += getBit(data, base + y * bpr, x) ? '*' : ' '
-    }
-    rows.push(row)
-  }
-  return rows.join('\r\n')
+/** Palette index of a pixel: 0 without ink, and DEFAULT_INK for all ink in a mono font. */
+export function pixelColor(font: FontInstance, glyphIndex: number, x: number, y: number): number {
+  if (!getPixel(font, glyphIndex, x, y)) return 0
+  const color = font.color.value
+  return color
+    ? inkIndex(color, (glyphIndex * font.glyphHeight.value + y) * font.glyphWidth.value + x)
+    : DEFAULT_INK
+}
+
+/** The palette index the drawing tools use. */
+export function paintIndex(font: FontInstance): number {
+  const color = font.color.value
+  const index = font.paintColor.value
+  return color && index >= 0 && index < color.palette.length ? index : DEFAULT_INK
+}
+
+/** The palette index for ink that a command adds: the current color, unless that is set to erase. */
+export function newInkIndex(font: FontInstance): number {
+  return paintIndex(font) || DEFAULT_INK
 }
 
 // Return the advance width (in pixels) for a glyph.

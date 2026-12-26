@@ -1,8 +1,9 @@
 import { batch } from '@preact/signals'
-import { type FontInstance, bytesPerGlyph, bytesPerRow, markDirty, glyphCount } from './store'
+import { type FontInstance, bytesPerGlyph, markDirty, glyphCount, newInkIndex } from './store'
 import { getBit, setBit, bpr as calcBpr } from './bitUtils'
 import { cloneColor, defaultIndices } from './fontColor'
 import { type GlyphTransform, mapIndices, mapInk, rotateCWBytes, rotateCCWBytes } from './glyphTransforms'
+import { parseGlyphText } from './glyphText'
 import { type UndoCommand } from './undoStack'
 
 export { type UndoCommand, type UndoHistoryEntry, UndoHistory } from './undoStack'
@@ -92,9 +93,9 @@ export function writeGlyphs(font: FontInstance, glyphs: Iterable<readonly [numbe
   })
 }
 
-function transformPixels(transform: GlyphTransform, { ink, indices }: GlyphPixels, w: number, h: number) {
+function transformPixels(font: FontInstance, transform: GlyphTransform, { ink, indices }: GlyphPixels, w: number, h: number) {
   const map = transform.map(ink, w, h)
-  return { ink: mapInk(map, ink, w), indices: indices && mapIndices(map, indices), w: map.w, h: map.h }
+  return { ink: mapInk(map, ink, w), indices: indices && mapIndices(map, indices, newInkIndex(font)), w: map.w, h: map.h }
 }
 
 // --- Command factories ---
@@ -113,7 +114,7 @@ function execRotateGlyphs(
     befores.set(idx, before)
     const prev = font.glyphRotationLive.get(idx)
     const source = prev ? { ink: prev.data, indices: prev.indices ?? null } : before
-    const r = transformPixels(transform, source, prev?.w ?? w, prev?.h ?? h)
+    const r = transformPixels(font, transform, source, prev?.w ?? w, prev?.h ?? h)
     newLive.set(idx, { data: r.ink, w: r.w, h: r.h, indices: r.indices })
     afters.set(idx, {
       ink: clipGlyphBytes(r.ink, r.w, r.h, w, h),
@@ -150,7 +151,7 @@ export function execTransformGlyph(
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
   const before = snapshotGlyph(font, index)
-  const after = transformPixels(transformFn, before, w, h)
+  const after = transformPixels(font, transformFn, before, w, h)
   const prevLive = snapshotRotationLive(font, [index])
   const cmd: UndoCommand = {
     name,
@@ -181,7 +182,7 @@ export function execTransformSelection(
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
   const befores = indices.map(i => [i, snapshotGlyph(font, i)] as const)
-  const afters = befores.map(([i, b]) => [i, transformPixels(transformFn, b, w, h)] as const)
+  const afters = befores.map(([i, b]) => [i, transformPixels(font, transformFn, b, w, h)] as const)
   const prevLive = snapshotRotationLive(font, indices)
   const cmd: UndoCommand = {
     name,
@@ -279,24 +280,9 @@ export function execDeleteSelection(font: FontInstance) {
 }
 
 export function execPasteGlyph(font: FontInstance, index: number, text: string): boolean {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const rows = text.split(/\r?\n/)
-  if (rows.length !== h) return false
-  const re = new RegExp(`^[ *]{${w}}$`)
-  if (!rows.every(r => r.length === w && re.test(r))) return false
+  const after: GlyphPixels | null = parseGlyphText(font, text)
+  if (!after) return false
   const before = snapshotGlyph(font, index)
-  const ink = new Uint8Array(bpg)
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (rows[y][x] === '*') {
-        setBit(ink, y * bpr, x)
-      }
-    }
-  }
-  const after: GlyphPixels = { ink, indices: null }
   const prevLive = snapshotRotationLive(font, [index])
   const cmd: UndoCommand = {
     name: 'Paste',

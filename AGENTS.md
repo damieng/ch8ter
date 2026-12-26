@@ -50,7 +50,7 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 
 Pixel storage is MSBit-first packed rows: `bytesPerRow = ceil(width/8)` (use `bpr()` from `bitUtils.ts`), `bytesPerGlyph = height * bytesPerRow`. Use `getBit`/`setBit`/`clearBit` from `bitUtils.ts` — never hand-roll the bit manipulation pattern.
 
-Color is optional and sits beside the pixels: `color` (`fontColor.ts`) holds one palette index per pixel, or is null for a mono font. `fontData` alone decides where there is ink. Change glyphs through `writeGlyphs` in `undoHistory.ts` or `setPixel`, which keep the two in step, and pass `font.color.value` to `drawGlyphToCtx`. Formats in `COLOR_FORMATS` (`fontSave.ts`) keep color, as does the PNG sheet; every other writer uses the ink alone.
+Color is optional and sits beside the pixels: `color` (`fontColor.ts`) holds one palette index per pixel, or is null for a mono font. `fontData` alone decides where there is ink. Change glyphs through `writeGlyphs` in `undoHistory.ts` or `setPixel`, which keep the two in step, and pass `font.color.value` to `drawGlyphToCtx`. Formats in `COLOR_FORMATS` (`fontSave.ts`) keep color, as does the PNG sheet; every other writer uses the ink alone. Drawing uses `paintIndex(font)` (0 erases) and commands that add ink use `newInkIndex(font)`. Palette edits go through `palette.ts`, which renumbers the pixels and undoes as one step. `glyphText.ts` is the clipboard form of a glyph.
 
 ### Font loading pipeline
 
@@ -82,7 +82,7 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 
 - `AppPane.tsx` — Main app pane with file open/new, about dialog, format detection for `.gz`/`.com` multi-font
 - `FontPane.tsx` — Glyph grid display for one font, keyboard navigation, selection
-- `GlyphEditor.tsx` — Pixel editor for a single glyph
+- `GlyphEditor.tsx` — Pixel editor for a single glyph, with `PaletteStrip.tsx` for color fonts
 - `PreviewPane.tsx` — Text preview with color system rendering
 - `ContainerPane.tsx` — Multi-font container browser (FON, CPI, TAP, GEOS, TTF strikes)
 - `ArchivePane.tsx` — LHA/ZIP/RAR file listing; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`

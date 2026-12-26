@@ -192,10 +192,12 @@ export function FontPane({ font }: Props) {
       if (e.defaultPrevented || target.closest('[role="dialog"], [role="combobox"], [data-surface="popup"], [data-surface="desktop"]')) return
       const tag = target.tagName
       if (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return
-      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+      const ctrl = e.ctrlKey || e.metaKey
+      // Choosing a tool or color leaves its radio button focused, which has no use for shortcuts
+      const radio = target instanceof HTMLInputElement && target.type === 'radio'
+      if ((tag === 'INPUT' && !(radio && ctrl)) || tag === 'SELECT' || tag === 'TEXTAREA') return
 
       const active = font.lastClickedGlyph.value
-      const ctrl = e.ctrlKey || e.metaKey
       // toLowerCase so shortcuts work with CapsLock or Shift held (key becomes 'Z')
       const key = e.key.toLowerCase()
 
