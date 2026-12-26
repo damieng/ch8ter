@@ -31,7 +31,7 @@ export function writeGdosFont(params: FontWriteData): Uint8Array {
   const { fontData, glyphWidth, glyphHeight, startChar, glyphCount,
           glyphMeta, baseline, fontName, meta } = params
   const ascender = params.ascender ?? meta?.fontAscent ?? baseline
-  const descender = params.descender ?? meta?.fontDescent ?? (glyphHeight - baseline - 1)
+  const descender = params.descender ?? meta?.fontDescent ?? (glyphHeight - baseline)
   const props = meta?.properties ?? {}
 
   const rowBytes = bpr(glyphWidth)
@@ -121,10 +121,10 @@ export function writeGdosFont(params: FontWriteData): Uint8Array {
   view.setUint16(36, loChar, LE)
   view.setUint16(38, hiChar, LE)
 
-  // Metric distances from baseline
-  const topLine     = baseline + 1
-  const bottomLine  = Math.max(0, formHeight - topLine)
-  const ascentLine  = ascender >= 0 ? ascender : topLine
+  // Distances from the row the letters stand on, as in the system fonts
+  const topLine     = Math.max(0, baseline - 1)
+  const bottomLine  = Math.max(0, formHeight - baseline)
+  const ascentLine  = ascender >= 0 ? Math.max(0, ascender - 1) : topLine
   const descentLine = descender >= 0 ? descender : bottomLine
 
   view.setUint16(40, topLine,                    LE)  // top

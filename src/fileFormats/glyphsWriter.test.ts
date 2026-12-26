@@ -7,7 +7,7 @@ function sample() {
   // Two-byte rows. A blank space, a ring with a counter, and a right-edge pixel.
   const data = Uint8Array.of(0, 0, 0, 0, 0, 0, 224, 0, 160, 0, 224, 0, 0, 0, 0, 64, 0, 0)
   const font = loadFontFile('Sample.bin', data.buffer, { width: 10, height: 3, startChar: 32 })
-  font.baseline = 1
+  font.baseline = 2
   font.capHeight = 2
   font.xHeight = 1
   font.spacingMode = 'proportional'

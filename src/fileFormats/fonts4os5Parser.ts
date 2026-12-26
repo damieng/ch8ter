@@ -78,7 +78,7 @@ function parseResource(bytes: Uint8Array, id: number, name: string) {
     const style = PALM_STYLES[id - FIRST_STYLE_ID]
     return {
       fontData, glyphWidth, glyphHeight, startChar, glyphMeta, populated,
-      baseline: Math.max(0, ascent * scale - 1),
+      baseline: ascent * scale,
       fontName: name,
       meta: {
         format: 'Fonts4OS5', family: name, weight: style.includes('Bold') ? 'Bold' : 'Medium',

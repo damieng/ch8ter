@@ -199,7 +199,7 @@ function openDisk(name: string, buf: ArrayBuffer): OpenOutcome {
     numChars: f.fontData.length / 8,
     fontData: f.fontData,
     populated: f.populated,
-    baseline: f.detectedCharset === 'bbc' ? 6 : 7,
+    baseline: 7,
     charsetKey: f.detectedCharset,
   })))
 }
@@ -239,7 +239,7 @@ function openCvt(name: string, buf: ArrayBuffer): OpenOutcome {
     height: s.glyphHeight,
     numChars: s.populated.size,
     fontData: s.fontData,
-    baseline: s.ascent,
+    baseline: s.baseline,
     glyphMeta: s.glyphMeta,
     populated: s.populated,
     spacingMode: 'proportional',

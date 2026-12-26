@@ -49,7 +49,7 @@ describe('writeGeosCvt / parseGeosCvt', () => {
     const set = sets[0]
     expect(set.size).toBe(8)                  // point size = height
     expect(set.glyphHeight).toBe(8)
-    expect(set.ascent).toBe(7)
+    expect(set.baseline).toBe(7)
     expect(set.populated).toEqual(new Set([0, 1, 2, 3]))
     expect(set.glyphMeta.filter(Boolean).map(m => m!.dwidth[0])).toEqual([3, 4, 8, 8])
 
@@ -203,7 +203,7 @@ describe('real GEOS CVT layout', () => {
     expect([view.getUint16(254 + 0x80, true), view.getUint16(254 + 0x82, true)]).toEqual([id * 64 + 8, id * 64 + 16])
     expect([...cvt.slice(508 + 16, 508 + 18)]).toEqual([1, small + 1])
     expect([...cvt.slice(508 + 32, 508 + 34)]).toEqual([2, large - 254 + 1])
-    expect(cvt[762 + 254]).toBe(13) // the second record starts on a block boundary
+    expect(cvt[762 + 254]).toBe(12) // the second record starts on a block boundary
     expect(cvt.length).toBe(762 + 254 + large)
     expect(parseGeosCvt(cvt).map(s => s.size)).toEqual([8, 16])
   })

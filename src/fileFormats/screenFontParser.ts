@@ -69,7 +69,7 @@ function msxFontBytes(buf: ArrayBuffer): { fontData: Uint8Array; meta: FontMeta 
 export function parseMsxFont(buf: ArrayBuffer) {
   return {
     ...msxFontBytes(buf), glyphWidth: 8, glyphHeight: 8, startChar: 0,
-    detectedCharset: 'msx', baseline: 6,
+    detectedCharset: 'msx', baseline: 7,
   }
 }
 
@@ -79,7 +79,7 @@ export function parse64c(buf: ArrayBuffer, charset: C64Charset) {
   const address = new DataView(buf).getUint16(0, true)
   return {
     fontData: new Uint8Array(buf.slice(2)), glyphWidth: 8, glyphHeight: 8, startChar: 0,
-    detectedCharset: charset, baseline: 6,
+    detectedCharset: charset, baseline: 7,
     meta: { format: 'C64 Character Set', properties: { C64_LOAD_ADDRESS: String(address) } },
   }
 }
@@ -105,7 +105,7 @@ export function parseC64Rom(buf: ArrayBuffer) {
     const detectedCharset: C64Charset = mixed ? 'c64' : 'c64upper'
     const label = mixed ? 'Mixed Case' : 'Uppercase / Graphics'
     return {
-      fontData, detectedCharset, startChar: 0, glyphWidth: 8, glyphHeight: 8, baseline: 6,
+      fontData, detectedCharset, startChar: 0, glyphWidth: 8, glyphHeight: 8, baseline: 7,
       meta: { format: C64_ROM, family: label, properties: { C64_BANK: String(index) } },
     }
   })

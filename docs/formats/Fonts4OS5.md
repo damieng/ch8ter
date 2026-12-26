@@ -28,7 +28,7 @@ The `afnx` resource uses an aligned little-endian [FontTypeV2](https://palm.wiki
 | 6, 8, 10 | Maximum advance, kernMax and nDescent |
 | 12, 14 | Cell width and height |
 | 16 | Word offset from byte 16 to the offset/width table |
-| 18, 20, 22 | Ascent, descent and leading |
+| 18, 20, 22 | Ascent (rows above the baseline), descent and leading |
 | 24 | Words per raster row at 72 dpi |
 | 26, 28 | Version 1 and density count |
 | 30 | Two bytes of alignment padding |

@@ -9,7 +9,7 @@ function sample() {
   // Blank space, a 3x3 ring and a dot at the right edge of a 10-pixel cell.
   const data = new Uint8Array([0, 0, 0, 0, 0, 0, 224, 0, 160, 0, 224, 0, 0, 0, 0, 64, 0, 0])
   const font = loadFontFile('Test.bin', data.buffer, { width: 10, height: 3, startChar: 32 })
-  font.baseline = 1
+  font.baseline = 2
   font.spacingMode = 'proportional'
   font.glyphMeta = [{ dwidth: [2, 0] }, { dwidth: [4, 0] }, null]
   font.encodings = [32, 79, 0x1fb02]

@@ -4,7 +4,7 @@
 // the font (record number = point size). Each record holds a complete
 // bitmap font for characters $20-$7F:
 //
-//   $00      ascent (baseline offset from top)
+//   $00      baseline (the row the letters stand on, counted from 0)
 //   $01-$02  row length (bytes per bitmap row)
 //   $03      height
 //   $04-$05  offset to x-coordinate table (usually $08)
@@ -39,7 +39,7 @@
 export interface GeosFontSet {
   /** Point size (record number), or 0 for mega fonts. */
   size: number
-  ascent: number
+  baseline: number
   glyphWidth: number
   glyphHeight: number
   fontData: Uint8Array
@@ -111,13 +111,13 @@ function parseRecord(
 ): GeosFontSet | null {
   if (rec.length < 8) return null
   const view = new DataView(rec.buffer, rec.byteOffset, rec.byteLength)
-  const ascent = rec[0]
   const rowLength = view.getUint16(1, true)
   const height = rec[3]
   const xTableOff = view.getUint16(4, true)
   const bitmapOff = view.getUint16(6, true)
 
   if (height < 1 || rowLength < 1) return null
+  const baseline = Math.min(rec[0] + 1, height)
   if (xTableOff + GEOS_NUM_CHARS * 2 + 2 > rec.length) return null
   if (bitmapOff >= rec.length) return null
 
@@ -178,7 +178,7 @@ function parseRecord(
   if (populated.size === 0) return null
   return {
     size,
-    ascent,
+    baseline,
     glyphWidth: cellW,
     glyphHeight: cellH,
     fontData,
@@ -208,7 +208,7 @@ function mergeParts(parts: GeosFontSet[]): GeosFontSet {
       }
     }
   }
-  return { size: 0, ascent: parts[0].ascent, glyphWidth, glyphHeight, fontData, populated, glyphMeta }
+  return { size: 0, baseline: parts[0].baseline, glyphWidth, glyphHeight, fontData, populated, glyphMeta }
 }
 
 /** Parse a .cvt GEOS font file into one glyph set per point size. */

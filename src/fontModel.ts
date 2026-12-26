@@ -48,7 +48,7 @@ export interface FontInstance {
   populatedGlyphs: Signal<Set<number> | null>
   selectedGlyphs: Signal<Set<number>>
   lastClickedGlyph: Signal<number>
-  baseline: Signal<number>
+  baseline: Signal<number> // rows above the baseline, so the letters stand on row baseline - 1
   ascender: Signal<number>
   capHeight: Signal<number>
   xHeight: Signal<number>

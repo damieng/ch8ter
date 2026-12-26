@@ -78,7 +78,7 @@ function prepareStrike(font: FontWriteData) {
   const sourceStride = bpr(glyphWidth)
   const glyphBytes = glyphHeight * sourceStride
   if (glyphWidth < 1 || glyphWidth > 256 * scale || glyphHeight < 1 || glyphHeight > 256 * scale ||
-      baseline < 0 || baseline >= glyphHeight || fontData.length !== glyphCount * glyphBytes)
+      baseline < 0 || baseline > glyphHeight || fontData.length !== glyphCount * glyphBytes)
     throw new Error('Invalid Fonts4OS5 bitmap dimensions or baseline')
 
   // Locations, advances and vertical metrics are always in 72 dpi units.
@@ -122,7 +122,7 @@ function prepareStrike(font: FontWriteData) {
   locations.push(totalWidth) // empty fallback glyph
   const rowWords = Math.max(1, Math.ceil(totalWidth / 16))
   const stride = rowWords * 2 * scale
-  const ascent = units(baseline + 1)
+  const ascent = units(baseline)
   const width = units(glyphWidth)
   const height = units(glyphHeight)
   function paint(bytes: Uint8Array, bitmap: number) {

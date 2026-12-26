@@ -61,7 +61,7 @@ function parseAtari8Bit(buffer: ArrayBuffer): Atari8BitParseResult {
     glyphHeight: 8,
     populated: new Set<number>(),
     glyphMeta: null,
-    baseline: 6,
+    baseline: 7,
     meta: null,
   }
 }

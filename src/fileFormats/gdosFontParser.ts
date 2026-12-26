@@ -12,7 +12,7 @@
 //     4-35:  Face name (32-byte null-padded ASCII)
 //     36-37: Lowest character index (usually 32)
 //     38-39: Highest character index
-//     40-41: Top line distance (positive offset from baseline = baseline row)
+//     40-41: Top line distance (from the row the letters stand on up to row 0)
 //     42-43: Ascent line distance (positive offset from baseline, upward)
 //     44-45: Half line distance
 //     46-47: Descent line distance (positive offset from baseline, downward)
@@ -105,6 +105,7 @@ export function parseGdosFont(buf: ArrayBuffer): GdosFontParseResult {
   const ascentLine  = view.getUint16(42, le)
   const halfLine    = view.getUint16(44, le)
   const descentLine = view.getUint16(46, le)
+  const bottomLine  = view.getUint16(48, le)
   const leftOffset  = view.getUint16(54, le)
   const rightOffset = view.getUint16(56, le)
   const thickening  = view.getUint16(58, le)
@@ -207,8 +208,10 @@ export function parseGdosFont(buf: ArrayBuffer): GdosFontParseResult {
     glyphHeight: formHeight,
     populated,
     glyphMeta,
-    baseline:  topLine > 0 ? topLine - 1 : 0,
-    ascender:  ascentLine,
+    // The system fonts measure up from the row the letters stand on, so top + bottom is one
+    // less than the height. Some tools count the rows instead, and theirs add up to it.
+    baseline:  topLine + bottomLine === formHeight ? topLine : topLine + 1,
+    ascender:  ascentLine + 1,
     descender: descentLine,
     meta: {
       family: faceName,

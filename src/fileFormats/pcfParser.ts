@@ -11,7 +11,7 @@ export interface PcfParseResult {
   meta: FontMeta
   encodings: number[]
   glyphMeta: (GlyphMeta | null)[]
-  baseline?: number
+  baseline: number
 }
 
 const PCF_MAGIC = 0x70636601 // "\1fcp"

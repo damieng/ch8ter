@@ -122,8 +122,7 @@ export function writePdbFont(params: FontWriteData): Uint8Array {
     if (!isMissing[i] && advanceWidths[i] > maxW) maxW = advanceWidths[i]
   }
 
-  const ascent = baseline + 1
-  const descent = glyphHeight - ascent
+  const descent = glyphHeight - baseline
 
   // Build font record
   const fontRecord = new Uint8Array(fontRecordSize)
@@ -138,7 +137,7 @@ export function writePdbFont(params: FontWriteData): Uint8Array {
   frv.setInt16(12, totalBitmapWidth, false) // fRectWidth
   frv.setInt16(14, glyphHeight, false) // fRectHeight
   frv.setUint16(16, owTLoc, false)
-  frv.setInt16(18, ascent, false)
+  frv.setInt16(18, baseline, false) // ascent
   frv.setInt16(20, descent, false)
   frv.setInt16(22, 0, false) // leading
   frv.setInt16(24, rowWords, false)

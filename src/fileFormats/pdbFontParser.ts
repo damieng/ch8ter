@@ -207,7 +207,7 @@ export function parsePdbFont(buf: ArrayBuffer): PdbFontParseResult {
     glyphHeight: fRectHeight,
     populated,
     glyphMeta,
-    baseline: ascent > 0 ? ascent - 1 : 0,
+    baseline: Math.max(0, ascent),
     meta: {
       format: `Palm NFNT (0x${fontType.toString(16)})`,
       family: dbName || undefined,

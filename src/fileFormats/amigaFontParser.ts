@@ -186,7 +186,8 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
   const style     = d[tf + 22]
   const flags     = d[tf + 23]
   const xSize     = view.getUint16(tf + 24, false)
-  const baseline  = view.getUint16(tf + 26, false)
+  // tf_Baseline is the row the letters stand on, counted from 0
+  const baseline  = Math.min(view.getUint16(tf + 26, false) + 1, ySize)
   const loChar    = d[tf + 32]
   const hiChar    = d[tf + 33]
   const charDataOff  = view.getUint32(tf + 34, false)
@@ -291,7 +292,7 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
     glyphHeight: ySize,
     populated,
     glyphMeta,
-    baseline: baseline > 0 ? baseline - 1 : 0,
+    baseline,
     meta: {
       format: 'Amiga NFNT',
       family: fontName || undefined,
