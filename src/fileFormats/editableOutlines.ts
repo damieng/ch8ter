@@ -1,5 +1,5 @@
 import type { FontConversionData } from '../fontLoad'
-import { buildOutlines } from './openType'
+import { buildOutlines, traceColorLayers } from './openType'
 
 function glyphName(code: number | undefined, id: number) {
   if (id === 0) return '.notdef'
@@ -16,7 +16,8 @@ export function buildEditableOutlines(font: FontConversionData) {
   for (const [code, id] of mapping) codes.set(id, code)
   const names = new Set<string>()
   const nextSuffix = new Map<string, number>()
-  const named = glyphs.map(({ sourceIndex, contours, advanceWidth }, id) => {
+  const named = glyphs.map((glyph, id) => {
+    const { sourceIndex, contours, advanceWidth } = glyph
     const code = codes.get(id)
     const source = sourceIndex === undefined ? undefined : font.glyphMeta?.[sourceIndex]?.name
     const base = source && /^[A-Za-z_][A-Za-z0-9._-]*$/.test(source) ? source : glyphName(code, id)
@@ -26,8 +27,9 @@ export function buildEditableOutlines(font: FontConversionData) {
     nextSuffix.set(base, suffix)
     names.add(name)
     // The tracer returns fresh TrueType contours with the opposite winding.
-    for (const contour of contours) contour.reverse()
-    return { name, code, advanceWidth, contours }
+    const layers = traceColorLayers(font, glyph, scale, ascent)
+    for (const contour of [contours, ...layers.map(layer => layer.contours)].flat()) contour.reverse()
+    return { name, code, advanceWidth, contours, layers }
   })
   return { glyphs: named, family, unitsPerEm, ascent, descent, scale }
 }

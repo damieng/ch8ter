@@ -6,7 +6,7 @@ import { type FontColor, inkIndex, isFullText } from '../fontColor'
 import { BinaryWriter } from './ttfUtils'
 
 /** COLR's palette index for "whatever color the text is". */
-const TEXT_COLOR = 0xffff
+export const TEXT_COLOR = 0xffff
 
 export interface ColorLayer {
   /** Palette entry the layer is drawn in. */
@@ -18,7 +18,7 @@ export interface ColorLayer {
 }
 
 /** Drawn in the text color, but not fully. */
-function isShade(color: FontColor, index: number): boolean {
+export function isShade(color: FontColor, index: number): boolean {
   return !!color.palette[index].text && !isFullText(color.palette[index])
 }
 

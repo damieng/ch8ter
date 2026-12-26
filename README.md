@@ -78,7 +78,7 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 **Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
 
-**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. Color fonts keep their colors in TrueType, both PostScript formats and WOFF (OpenType COLR), and apps without color font support show the plain shapes. **OpenType SVG for Adobe**, offered for color fonts, writes a larger PostScript CFF `.otf` that also holds the colors as SVG drawings, for apps such as Photoshop and InDesign. Variable fonts, UFO and Glyphs files are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
+**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. Color fonts keep their colors in TrueType, both PostScript formats and WOFF (OpenType COLR), and apps without color font support show the plain shapes. **OpenType SVG for Adobe**, offered for color fonts, writes a larger PostScript CFF `.otf` that also holds the colors as SVG drawings, for apps such as Photoshop and InDesign. UFO and Glyphs files keep the colors as editable layers. Variable fonts are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
 
@@ -220,9 +220,9 @@ pnpm convert original.fnt bdf --input-format msx
 | UFO 3 (.ufoz) | `ufo` or `ufoz` | — |
 | Glyphs 3 (.glyphs) | `glyphs` | — |
 
-**Save As → Outline → UFO** downloads a [UFO 3 ZIP](https://unifiedfontobject.org/versions/ufo3/) with one editable layer. Open the `.ufoz` in a compatible font editor, or unzip it and open the enclosed `.ufo` folder. The CLI produces the same package.
+**Save As → Outline → UFO** downloads a [UFO 3 ZIP](https://unifiedfontobject.org/versions/ufo3/) with one editable layer. Open the `.ufoz` in a compatible font editor, or unzip it and open the enclosed `.ufo` folder. The CLI produces the same package. In a color font, each color of a glyph is a glyph of its own, such as `A.color0`, and the font holds the palette and stacking order that ufo2ft and fontmake use to build a color font.
 
-**Save As → Outline → Glyphs 3** downloads a single [Glyphs 3 source file](https://github.com/schriftgestalt/GlyphsSDK/blob/Glyphs3/GlyphsFileFormat/GlyphsFileFormatv3.md) with one Regular master. Open the `.glyphs` file in Glyphs to edit the traced outlines, names, Unicode assignments and spacing.
+**Save As → Outline → Glyphs 3** downloads a single [Glyphs 3 source file](https://github.com/schriftgestalt/GlyphsSDK/blob/Glyphs3/GlyphsFileFormat/GlyphsFileFormatv3.md) with one Regular master. Open the `.glyphs` file in Glyphs to edit the traced outlines, names, Unicode assignments and spacing. Color fonts add a color palette and a palette layer for each color of a glyph, above the plain master layer. Glyphs layers can't make the text color translucent, so the shades of a smoothed font become fixed colors.
 
 Without an explicit output path, static CFF2 adds `-cff2`, SVG color adds `-svg` and variable fonts add `-variable` before the extension.
 

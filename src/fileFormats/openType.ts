@@ -172,21 +172,28 @@ function setBounds(g: OutlineGlyph, points: Pt[], radius = 0) {
   g.lsb = g.xMin
 }
 
+/** The stacked shapes that color one glyph, bottom first. */
+export function traceColorLayers(font: FontConversionData, base: OutlineGlyph, scale: number, ascent: number) {
+  const { color, glyphWidth: w, glyphHeight: h } = font
+  if (!color || base.sourceIndex === undefined) return []
+  return colorLayers(font, color, base.sourceIndex).map(({ index, ink, whole }) =>
+    ({ index, whole, contours: traceGlyph(ink, 0, w, h, scale, ascent) }))
+}
+
 /**
  * Add a glyph for each color layer and return the tables that stack them. The
  * original glyphs stay as they are, for apps that don't draw color.
  */
 function addColorLayers(font: FontConversionData, glyphs: OutlineGlyph[], scale: number, ascent: number, svg: boolean) {
-  const { color, glyphWidth: w, glyphHeight: h } = font
+  const { color } = font
   if (!color) return []
   const colored: ColorGlyph[] = []
   glyphs.slice().forEach((base, glyphId) => {
-    if (base.sourceIndex === undefined) return
-    const layers = colorLayers(font, color, base.sourceIndex).map(layer => {
+    const layers = traceColorLayers(font, base, scale, ascent).map(layer => {
       if (layer.whole) return { glyphId, index: layer.index }
       // Layers must have the advance of the glyph they belong to.
       const g = emptyGlyph(base.advanceWidth)
-      g.contours = traceGlyph(layer.ink, 0, w, h, scale, ascent)
+      g.contours = layer.contours
       setBounds(g, g.contours.flat())
       glyphs.push(g)
       return { glyphId: glyphs.length - 1, index: layer.index }

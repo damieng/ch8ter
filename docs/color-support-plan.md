@@ -1,6 +1,6 @@
 # Color font support: research and plan
 
-Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, and Game Boy and NES tiles are built; the other extras are proposals.
+Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, Game Boy and NES tiles, and color in Glyphs and UFO files are built; multiple palettes are a proposal.
 
 ## Summary
 
@@ -188,7 +188,8 @@ Color PNG import (built) has its own background test. The one-color test treats 
 | PNG sheet (built) | Real colors, as an indexed PNG so the palette order survives |
 | BMFont (built) | RGBA page. This is the best lossless single-font format |
 | Amiga (built) | ColorFont with 12-bit color and no alpha |
-| Glyphs, UFO | Later. Both have documented color layers and palettes |
+| UFO (built) | A glyph for each color layer, with the palette and stacking order in ufo2ft's lib keys. Translucent text color uses COLR v1 paints there |
+| Glyphs (built) | A color palette and palette layers above the master. Palette layers have no opacity of their own, so shades of the text color become fixed colors |
 | OpenType SVG (built) | A separate choice for Adobe apps: a CFF font with the same layers as SVG paths, plus COLR for browsers |
 | Grayscale BDF and YAFF (built) | Fonts whose colors are one ink at different alphas keep their shades. Others are saved as a silhouette |
 | Game Boy and NES tiles (built) | Palette numbers of up to 3 colors, for any glyph size. The colors themselves are lost, so the font stays unsaved unless it already uses the shades the tiles reopen with |
@@ -209,7 +210,7 @@ Each phase can ship on its own.
 | **2. Export** | COLR in TTF, OTF and WOFF, color PNG and BMFont, Save As labels | Medium |
 | **3. Painting** | Palette strip and editor, eyedropper, color copy and paste | Medium |
 | **4. Import** | Color PNG, Amiga (read and write), BMFont including `chnl` | Medium |
-| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Game Boy and NES tiles (built), Glyphs and UFO color, multiple palettes | Pick by demand |
+| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Game Boy and NES tiles (built), Glyphs and UFO color (built), multiple palettes | Pick by demand |
 
 Checks for each phase:
 
@@ -244,6 +245,8 @@ Fonts with translucent text color drew with every pixel correct in Edge 158 and 
 - When the page's own text color is translucent, Edge applies that opacity twice to pixels that follow the text color, in version 0 as well.
 
 Game Boy and NES tiles follow Pan Docs and the NESdev wiki, and read the worked example from each correctly. They have not been tried with a commercial ROM or a file from another tile editor. Both consoles use 2 bits per pixel. The 4-bit tiles of the SNES, Mega Drive and Game Boy Advance are not supported.
+
+Color UFO and Glyphs files were checked by painting their layers back into pixels, with none wrong in 12 generated fonts. The UFO files were read by fontTools' validating reader, which also built COLR tables from their color keys. The Glyphs files were read by a parser written from the published grammar. Neither has been opened in Glyphs or another font editor, or built with fontmake.
 
 Things left for later phases that show up in the app:
 

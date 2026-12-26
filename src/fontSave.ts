@@ -61,7 +61,7 @@ import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
 
 /** Writers that keep a font's colors. The rest write its shape alone. */
-export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff'])
+export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff', 'ufo', 'ufoz', 'glyphs'])
 
 /** Writers that keep the shades of a single ink, and no other color. */
 export const GRAY_FORMATS = new Set(['bdf', 'yaff'])
