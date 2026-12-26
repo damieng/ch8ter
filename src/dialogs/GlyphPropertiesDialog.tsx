@@ -65,7 +65,7 @@ export function GlyphPropertiesDialog({ font, glyphIdx, onClose }: Props) {
   return (
     <DialogOverlay onClose={onClose} label="Glyph Properties">
       <form noValidate onSubmit={submitFields(handleSave)} class="bg-gray-50 rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[350px] max-w-[450px]">
-        <DialogHeader title={`Glyph Properties — ${label}`} onClose={onClose} />
+        <DialogHeader title={`Glyph Properties — ${label}`} />
         <div class="flex flex-col gap-2 px-5 pt-4 pb-3 [--label-width:5rem]">
           <TextField label="NAME" technical value={name} onChange={setName} placeholder="e.g. A, space, uni00E9" />
           <TextField label="SWIDTH" technical value={swidth} onChange={setSwidth} placeholder="x y"

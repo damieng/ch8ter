@@ -206,7 +206,7 @@ export function PngExportDialog({ font, onClose }: Props) {
   return (
     <DialogOverlay onClose={onClose} label={title}>
       <form noValidate onSubmit={submitFields(handleDownload)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-h-[90vh]" style={{ width: 900 }}>
-        <DialogHeader title={title} onClose={onClose} />
+        <DialogHeader title={title} />
         <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
         {/* Settings */}
         <ControlGroup surface="row" layout="settings" label="PNG export settings">

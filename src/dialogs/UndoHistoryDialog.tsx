@@ -23,7 +23,7 @@ export function UndoHistoryDialog({ font, onClose }: { font: FontInstance; onClo
   return (
     <DialogOverlay onClose={onClose} label="Undo history">
       <div class="bg-gray-50 rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[380px] max-h-[70vh]">
-        <DialogHeader title="Undo History" onClose={onClose} />
+        <DialogHeader title="Undo History" />
         <div class="px-5 py-3 overflow-y-auto">
           {entries.length === 0 ? (
             <p class="text-sm text-gray-500 py-4 text-center">No history yet for this font.</p>
