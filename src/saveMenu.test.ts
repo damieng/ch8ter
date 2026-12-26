@@ -55,7 +55,8 @@ describe('Save As menu', () => {
   it('marks the formats that keep the colors of a color font', () => {
     const marked = menu(true, 'bmfont', true).filter(row => row.shortcut?.startsWith('color '))
     expect(marked.map(row => row.name)).toEqual(
-      ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'WOFF', 'Amiga Font'])
+      ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'WOFF', 'Amiga Font'])
+    expect(menu().some(row => row.name.includes('SVG'))).toBe(false)
     expect(menu().some(row => row.shortcut?.includes('color'))).toBe(false)
   })
 

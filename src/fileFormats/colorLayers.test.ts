@@ -88,6 +88,40 @@ describe('color outline export', () => {
     expect(hmtx.getUint16(5 * 4)).toBe(hmtx.getUint16(4))
   })
 
+  it('adds the same layers as SVG drawings for Adobe apps', async () => {
+    const glass = font([['11', '12'], ['33', '33'], ['..', '..'], ['14', '1.']], [RED, GREEN, 0x112233ff, GLASS], 3)
+    const bytes = await saveFontFileAsync('otsvg', glass) as Uint8Array
+    expect(String.fromCharCode(...bytes.subarray(0, 4))).toBe('OTTO')
+    const svg = table(bytes, 'SVG ')!
+    expect([svg.getUint16(0), svg.getUint32(2), svg.getUint32(6), svg.getUint16(10)]).toEqual([0, 10, 0, 2])
+    const documents = [0, 1].map(i => {
+      const at = 12 + i * 12
+      expect(svg.getUint16(at + 2)).toBe(svg.getUint16(at))
+      const start = svg.byteOffset + 10 + svg.getUint32(at + 4)
+      return [svg.getUint16(at), new TextDecoder().decode(new Uint8Array(svg.buffer, start, svg.getUint32(at + 8)))]
+    })
+    const open = '<svg xmlns="http://www.w3.org/2000/svg">'
+    // Pixels are 100 units and the baseline is below the second row. The B
+    // follows the text color throughout, so its plain outline is enough.
+    expect(documents).toEqual([
+      [1, open + '<g id="glyph1"><path fill="#ff0000" d="M0 -200h200v200h-200z"/>' +
+        '<path fill="#00ff00" d="M100 -100h100v100h-100z"/></g></svg>'],
+      [4, open + '<g id="glyph4"><path fill="#ff0000" d="M0 -200h100v200h-100z"/>' +
+        '<path fill="#0000ff" fill-opacity="0.502" d="M100 -200h100v100h-100z"/></g></svg>'],
+    ])
+    expect(table(bytes, 'COLR')).not.toBeNull()
+
+    const text = font([['31', '33']], [RED, GREEN, GREEN], 3)
+    expect(new TextDecoder().decode(await saveFontFileAsync('otsvg', text) as Uint8Array))
+      .toContain('<g id="glyph1" fill="currentColor"><path fill="context-fill" d="M0 -200h200v200h-200z"/><path fill="#ff0000"')
+  })
+
+  it('leaves SVG drawings out of every other outline and out of mono fonts', async () => {
+    const { color: _, ...mono } = colored()
+    for (const format of ['ttf', 'cff', 'cff2']) expect(table(await saveFontFileAsync(format, colored()) as Uint8Array, 'SVG ')).toBeNull()
+    expect(await saveFontFileAsync('otsvg', mono)).toEqual(await saveFontFileAsync('cff', mono))
+  })
+
   it('writes plain fonts for mono, text color alone and variable outlines', async () => {
     const { color: _, ...mono } = colored()
     const text = font([['11', '1.']], [RED], 1)

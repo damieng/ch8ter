@@ -1,5 +1,5 @@
-// Color outlines: the COLR (version 0) and CPAL tables, and how the pixels of a
-// color font are divided into the stacked glyphs those tables describe.
+// Color outlines: the COLR (version 0), CPAL and SVG tables, and how the pixels
+// of a color font are divided into the stacked shapes those tables describe.
 
 import { bpr, getBit, setBit } from '../bitUtils'
 import { type FontColor, inkIndex } from '../fontColor'
@@ -105,6 +105,62 @@ export function buildColr(glyphs: ColorGlyph[], color: FontColor): Uint8Array {
     w.u16(layer.index === color.textColor ? TEXT_COLOR : layer.index - 1)
   }
   return w.bytes()
+}
+
+/**
+ * The same layers as SVG drawings, for apps that ignore COLR. Each glyph has a
+ * document of its own, uncompressed and limited to paths with plain colors,
+ * because apps support less than the specification allows.
+ *
+ * The specification's way to follow the text color is currentColor, but Firefox
+ * draws that black and needs the older context-fill. Apps that don't know
+ * context-fill ignore it and inherit currentColor from the group.
+ * `contours` gives the outline of each glyph in font coordinates.
+ */
+export function buildSvg(glyphs: ColorGlyph[], color: FontColor,
+  contours: (glyphId: number) => { x: number; y: number }[][]): Uint8Array {
+  function path({ glyphId, index }: ColorGlyph['layers'][number]) {
+    const { rgba } = color.palette[index]
+    const text = index === color.textColor
+    const alpha = rgba & 255
+    const fill = text ? 'context-fill' : '#' + (rgba >>> 8).toString(16).padStart(6, '0')
+    const opacity = text || alpha === 255 ? '' : ` fill-opacity="${+(alpha / 255).toFixed(4)}"`
+    // Every edge is horizontal or vertical. SVG measures y downward from the baseline.
+    const d = contours(glyphId).map(points => points.map((p, i) => {
+      if (!i) return `M${p.x} ${0 - p.y}`
+      const dx = p.x - points[i - 1].x
+      return dx ? `h${dx}` : `v${points[i - 1].y - p.y}`
+    }).join('') + 'z').join('')
+    return `<path fill="${fill}"${opacity} d="${d}"/>`
+  }
+  const encoder = new TextEncoder()
+  const documents = glyphs.map(g => {
+    const text = g.layers.some(layer => layer.index === color.textColor) ? ' fill="currentColor"' : ''
+    return encoder.encode(
+      `<svg xmlns="http://www.w3.org/2000/svg"><g id="glyph${g.glyphId}"${text}>${g.layers.map(path).join('')}</g></svg>`)
+  })
+  const listSize = 2 + glyphs.length * 12
+  const header = new BinaryWriter(10 + listSize)
+  header.u16(0) // version
+  header.u32(10) // document list
+  header.u32(0) // reserved
+  header.u16(glyphs.length)
+  let offset = listSize // counted from the start of the list
+  glyphs.forEach((g, i) => {
+    header.u16(g.glyphId)
+    header.u16(g.glyphId)
+    header.u32(offset)
+    header.u32(documents[i].length)
+    offset += documents[i].length
+  })
+  const table = new Uint8Array(10 + offset)
+  table.set(header.bytes())
+  let at = 10 + listSize
+  for (const document of documents) {
+    table.set(document, at)
+    at += document.length
+  }
+  return table
 }
 
 export function buildCpal(color: FontColor): Uint8Array {

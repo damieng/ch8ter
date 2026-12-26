@@ -73,7 +73,7 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 **Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
 
-**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. Color fonts keep their colors in TrueType, both PostScript formats and WOFF (OpenType COLR version 0), and apps without color font support show the plain shapes. Variable fonts, UFO and Glyphs files are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
+**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. Color fonts keep their colors in TrueType, both PostScript formats and WOFF (OpenType COLR version 0), and apps without color font support show the plain shapes. **OpenType SVG for Adobe**, offered for color fonts, writes a larger PostScript CFF `.otf` that also holds the colors as SVG drawings, for apps such as Photoshop and InDesign. Variable fonts, UFO and Glyphs files are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
 
@@ -208,6 +208,7 @@ pnpm convert original.fnt bdf --input-format msx
 | TrueType (.ttf) | `ttf` | `variable-ttf` |
 | PostScript CFF (.otf) | `otf` or `cff` | — |
 | PostScript CFF2 (.otf) | `cff2` | `variable-cff2` |
+| PostScript CFF with SVG color (.otf) | `otf-svg` | — |
 | WOFF (.woff) | `woff` | `variable-woff` |
 | UFO 3 (.ufoz) | `ufo` or `ufoz` | — |
 | Glyphs 3 (.glyphs) | `glyphs` | — |
@@ -216,7 +217,7 @@ pnpm convert original.fnt bdf --input-format msx
 
 **Save As → Outline → Glyphs 3** downloads a single [Glyphs 3 source file](https://github.com/schriftgestalt/GlyphsSDK/blob/Glyphs3/GlyphsFileFormat/GlyphsFileFormatv3.md) with one Regular master. Open the `.glyphs` file in Glyphs to edit the traced outlines, names, Unicode assignments and spacing.
 
-Without an explicit output path, static CFF2 adds `-cff2` and variable fonts add `-variable` before the extension.
+Without an explicit output path, static CFF2 adds `-cff2`, SVG color adds `-svg` and variable fonts add `-variable` before the extension.
 
 ```sh
 pnpm convert sample.bdf otf

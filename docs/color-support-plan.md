@@ -1,6 +1,6 @@
 # Color font support: research and plan
 
-Status: 25 December 2026. Phases 1 to 3 are built; phases 4 and 5 are proposals.
+Status: 26 December 2026. Phases 1 to 4 and OpenType SVG export are built; the other extras are proposals.
 
 ## Summary
 
@@ -187,7 +187,7 @@ Color PNG import (built) has its own background test. The one-color test treats 
 | BMFont (built) | RGBA page. This is the best lossless single-font format |
 | Amiga (built) | ColorFont with 12-bit color and no alpha |
 | Glyphs, UFO | Later. Both have documented color layers and palettes |
-| OpenType SVG | Later, as a separate choice for Adobe apps |
+| OpenType SVG (built) | A separate choice for Adobe apps: a CFF font with the same layers as SVG paths, plus COLR for browsers |
 | Everything else | Silhouette only, labelled that way in the Save As menu |
 
 - `canvas.toBlob` only writes RGBA, so indexed PNG has its own small encoder. A sheet with more than 256 colors, counting its background, border and divisions, is written as RGBA.
@@ -205,7 +205,7 @@ Each phase can ship on its own.
 | **2. Export** | COLR in TTF, OTF and WOFF, color PNG and BMFont, Save As labels | Medium |
 | **3. Painting** | Palette strip and editor, eyedropper, color copy and paste | Medium |
 | **4. Import** | Color PNG, Amiga (read and write), BMFont including `chnl` | Medium |
-| **5. Extras** | OpenType SVG, Glyphs and UFO color, Aseprite, grayscale formats, 2 and 4-bit tile data for Game Boy and NES, multiple palettes | Pick by demand |
+| **5. Extras** | OpenType SVG (built), Glyphs and UFO color, Aseprite, grayscale formats, 2 and 4-bit tile data for Game Boy and NES, multiple palettes | Pick by demand |
 
 Checks for each phase:
 
@@ -226,6 +226,8 @@ Checks for each phase:
 Phases 1 to 4 are built. Random color fonts in TTF, CFF, CFF2 and WOFF drew with every pixel correct and no seams in Edge 158 and Firefox 162, and fontTools reads them. Safari, Illustrator and InDesign are still to be tried.
 
 Amiga color fonts were checked by relocating a saved file as the Amiga does and following its pointers the way AROS does. They have not been compared with monobit, or tried with a font from another tool or on an Amiga.
+
+OpenType SVG fonts drew with every pixel correct and no seams in Firefox 162, with and without the COLR table, and Edge 158 used their COLR table. They have not been tried in an Adobe app. Firefox prefers the SVG drawings and draws the specification's `currentColor` black, so the text color is written as `context-fill` inside a group that is `currentColor`.
 
 Things left for later phases that show up in the app:
 

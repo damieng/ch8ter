@@ -90,7 +90,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
         const result = await saveFontFileAsync(formatKey, data)
         const blobOpts = TEXT_FORMATS.has(formatKey) ? { type: 'text/plain' } : undefined
         const blobData = typeof result === 'string' ? result : result.buffer as ArrayBuffer
-        const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : ''
+        const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : formatKey === 'otsvg' ? '-svg' : ''
         download(new Blob([blobData], blobOpts), screenOutputBase(base, formatKey) + suffix + fileExt)
       }
       // A color font saved without its color still has something to lose.

@@ -6,7 +6,7 @@ import { trueTypeTables } from './ttfExport'
 import { buildFvar, buildStat } from './ttfVarExport'
 import { cffTables } from './cffExport'
 import { isGlyphEmpty } from './glyphUtils'
-import { type ColorGlyph, buildColr, buildCpal, colorLayers } from './colorLayers'
+import { type ColorGlyph, buildColr, buildCpal, buildSvg, colorLayers } from './colorLayers'
 
 // --- Pixel contour tracing ---
 
@@ -176,7 +176,7 @@ function setBounds(g: OutlineGlyph, points: Pt[], radius = 0) {
  * Add a glyph for each color layer and return the tables that stack them. The
  * original glyphs stay as they are, for apps that don't draw color.
  */
-function addColorLayers(font: FontConversionData, glyphs: OutlineGlyph[], scale: number, ascent: number) {
+function addColorLayers(font: FontConversionData, glyphs: OutlineGlyph[], scale: number, ascent: number, svg: boolean) {
   const { color, glyphWidth: w, glyphHeight: h } = font
   if (!color) return []
   const colored: ColorGlyph[] = []
@@ -198,6 +198,7 @@ function addColorLayers(font: FontConversionData, glyphs: OutlineGlyph[], scale:
   return [
     { tag: 'COLR', data: buildColr(colored, color) },
     { tag: 'CPAL', data: buildCpal(color) },
+    ...(svg ? [{ tag: 'SVG ', data: buildSvg(colored, color, id => glyphs[id].contours) }] : []),
   ]
 }
 
@@ -256,7 +257,8 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
   return { glyphs, mapping, family, scale, unitsPerEm, ascent, descent, fixed }
 }
 
-export function writeOpenType(font: FontConversionData, format: OutlineFormat): ArrayBuffer {
+/** `svg` adds the colors a second time as SVG drawings, which Adobe apps read. */
+export function writeOpenType(font: FontConversionData, format: OutlineFormat, svg = false): ArrayBuffer {
   const { xHeight = 0, capHeight = 0 } = font
   const variable = format === 'variableTtf' || format === 'variableCff2'
   const trueType = format === 'ttf' || format === 'variableTtf'
@@ -277,7 +279,7 @@ export function writeOpenType(font: FontConversionData, format: OutlineFormat): 
   const averageAdvance = Math.round(widths.reduce((a, b) => a + b, 0) / (widths.length || 1))
   // The pixels of a variable font shrink and would uncover the layers beneath,
   // so those stay in one color.
-  const colorTables = variable ? [] : addColorLayers(font, glyphs, scale, ascent)
+  const colorTables = variable ? [] : addColorLayers(font, glyphs, scale, ascent, svg)
 
   // Build hmtx table
   const hmtxWriter = new BinaryWriter(glyphs.length * 4)

@@ -57,7 +57,7 @@ import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
 
 /** Writers that keep a font's colors. The rest write its shape alone. */
-export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'cff2', 'woff'])
+export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff'])
 
 // WOFF compression is asynchronous in the browser and Node.
 export async function saveFontFileAsync(ext: string, data: FontConversionData): Promise<Uint8Array | string> {
@@ -80,6 +80,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'ttf':
     case 'cff':
     case 'cff2': return new Uint8Array(writeOpenType(data, e))
+    case 'otsvg': return new Uint8Array(writeOpenType(data, 'cff', true))
     case 'variablettf': return new Uint8Array(writeOpenType(data, 'variableTtf'))
     case 'variablecff2': return new Uint8Array(writeOpenType(data, 'variableCff2'))
     case 'bin':   return new Uint8Array(data.fontData)

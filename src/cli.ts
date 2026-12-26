@@ -17,6 +17,7 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   otf: { ext: '.otf', key: 'cff' },
   cff: { ext: '.otf', key: 'cff' },
   cff2: { ext: '.otf', key: 'cff2' },
+  'otf-svg': { ext: '.otf', key: 'otsvg' },
   ufo: { ext: '.ufoz', key: 'ufo' },
   ufoz: { ext: '.ufoz', key: 'ufo' },
   glyphs: { ext: '.glyphs', key: 'glyphs' },
@@ -242,7 +243,7 @@ async function main() {
     const key = format.key === '64c' && fontData.detectedCharset === 'c64upper' ? 'c64upper' : format.key
     // Repacking writes one font and must not replace the original collection.
     const repacking = ['.dsk', '.ssd', '.mgt', '.prc', '.ttf', '.otf'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
-    const suffix = formatName.startsWith('variable-') ? '-variable' : repacking || formatName === 'cff2' ? '-' + formatName : ''
+    const suffix = formatName.startsWith('variable-') ? '-variable' : formatName === 'otf-svg' ? '-svg' : repacking || formatName === 'cff2' ? '-' + formatName : ''
     const filename = screenOutputBase(base, key) + suffix + format.ext
     outputFile = join(dirname(inputFile), filename.toLowerCase() === basename(inputFile).toLowerCase()
       ? 'copy-' + filename : filename)

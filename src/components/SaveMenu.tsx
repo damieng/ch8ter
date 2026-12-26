@@ -15,6 +15,7 @@ const formats = {
   ttf: ['TrueType', '.ttf'],
   cff: ['PostScript (CFF)', '.otf'],
   cff2: ['PostScript (CFF2)', '.otf'],
+  otsvg: ['OpenType SVG for Adobe', '.otf'],
   ufo: ['UFO', '.ufoz'],
   glyphs: ['Glyphs 3', '.glyphs'],
   variableCff2: ['Variable PostScript', '.otf'],
@@ -150,6 +151,7 @@ export function SaveMenu({ is8x8, color, current, saveAs, openDialog, close }: {
         {item('ttf')}
         {item('cff')}
         {item('cff2')}
+        {color && item('otsvg')}
         {item('ufo')}
         {item('glyphs')}
         <MenuSeparator />
