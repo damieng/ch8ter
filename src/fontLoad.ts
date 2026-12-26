@@ -29,11 +29,15 @@ import { pickTapFont } from './fileFormats/tapParser'
 import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseCpcBasic } from './fileFormats/cpcBasicParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
+import { type TileLayout, TILE_NAMES, detectTiles, glyphTileBytes, readTiles, tileStartChar } from './fileFormats/tiles'
 import { bdfCharsetMap } from './charsets'
 import { bpr } from './bitUtils'
+import type { FontColor } from './fontColor'
 
 export interface FontConversionData {
   fontData: Uint8Array
+  /** Color of each inked pixel. Absent for a mono font. */
+  color?: FontColor
   glyphWidth: number
   glyphHeight: number
   startChar: number
@@ -56,7 +60,7 @@ export interface FontConversionData {
   c64Rom?: Uint8Array
 }
 
-export type InputFormat = ScreenFormat | 'bin' | ComFormatId
+export type InputFormat = ScreenFormat | 'bin' | TileLayout | ComFormatId
 
 export interface LoadOptions {
   width?: number
@@ -197,6 +201,21 @@ export function loadFontFile(
     return makeResult({
       fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 0, fontName: name,
+    })
+  }
+
+  const chosenTiles = input === 'gb' || input === 'nes' ? input : undefined
+  const tiles = chosenTiles || !options?.inputFormat ? detectTiles(lower, new Uint8Array(buf)) : null
+  // Nothing says where a Game Boy ROM keeps its tiles, so reading one has to be asked for
+  const layout = chosenTiles ?? (/\.gbc?$/.test(lower) ? undefined : tiles?.layout)
+  if (layout) {
+    const grid = { wide: bpr(w), high: Math.ceil(h / 8) }
+    const data = new Uint8Array(buf, tiles?.skip ?? 0)
+    if (data.length < glyphTileBytes(grid)) throw new Error(`${filename} is too small to hold a glyph`)
+    const font = readTiles(data, layout, grid)
+    return makeResult({
+      ...font, startChar: options?.startChar ?? tileStartChar(font.glyphCount),
+      meta: { format: TILE_NAMES[layout], properties: {} }, fontName: name,
     })
   }
 

@@ -11,18 +11,36 @@
 //   [22..25]:   dfh_Segment (0)
 //   [26..57]:   dfh_Name (32 bytes)
 //   [58..109]:  TextFont (tf_Message + fields)
-//   [110..]:    CharLoc, CharSpace, CharKern, CharData
+//   [110..153]: ColorTextFont fields, for a color font
+//   then:       ColorFontColors and color table, for a color font
+//   then:       CharLoc, CharSpace, CharKern, CharData (one bitmap per color bit)
 //
 // Also writes the accompanying `.font` directory file (FontDirHeader +
 // TFontContents entries) that makes the font visible to diskfont.library.
 
 import { bpr, getBit, setBit } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
+import { type FontColor, inkIndex, isFullText } from '../fontColor'
 
-export function writeAmigaFont(params: FontWriteData): Uint8Array {
+type AmigaFontData = FontWriteData & { color?: FontColor }
+
+const FSF_COLORFONT = 0x40
+
+/** Bitplanes needed for a font's colors. */
+function planeCount(color?: FontColor): number {
+  return color ? Math.max(1, 32 - Math.clz32(color.palette.length - 1)) : 1
+}
+
+/** 0x0RGB, the nearest color with 4 bits per channel. The Amiga has no opacity. */
+function amigaColor(rgba: number): number {
+  const channel = (shift: number) => Math.round(((rgba >>> shift) & 255) / 17)
+  return channel(24) << 8 | channel(16) << 4 | channel(8)
+}
+
+export function writeAmigaFont(params: AmigaFontData): Uint8Array {
   const {
     fontData, glyphWidth, glyphHeight, startChar, glyphCount,
-    glyphMeta, baseline, fontName, meta,
+    glyphMeta, baseline, fontName, meta, color,
   } = params
 
   const rowBytes = bpr(glyphWidth)
@@ -84,7 +102,10 @@ export function writeAmigaFont(params: FontWriteData): Uint8Array {
   // Pad modulo to even (word-aligned)
   const paddedModulo = (modulo + 1) & ~1
 
-  const bitmapSize = paddedModulo * glyphHeight
+  // A color font has one bitmap for each bit of a color number
+  const depth = planeCount(color)
+  const planeSize = paddedModulo * glyphHeight
+  const bitmapSize = planeSize * depth
   const bitmap = new Uint8Array(bitmapSize)
 
   for (let i = 0; i < numChars; i++) {
@@ -96,16 +117,21 @@ export function writeAmigaFont(params: FontWriteData): Uint8Array {
       const srcRow = glyphBase + y * rowBytes
       const dstRowBase = y * paddedModulo
       for (let px = 0; px < bitW; px++) {
-        if (getBit(fontData, srcRow, px)) {
-          const dstBit = bitOff + px
-          setBit(bitmap, dstRowBase, dstBit)
+        if (!getBit(fontData, srcRow, px)) continue
+        const index = color ? inkIndex(color, (i * glyphHeight + y) * glyphWidth + px) : 1
+        for (let plane = 0; plane < depth; plane++) {
+          if (index >> plane & 1) setBit(bitmap, plane * planeSize + dstRowBase, bitOff + px)
         }
       }
     }
   }
 
   // Calculate data layout offsets (within hunk data)
-  const headerSize = 110 // DiskFontHeader (4+14+4+4+32) + TextFont (52)
+  const colorFontColorsOff = 154 // DiskFontHeader (4+14+4+4+32) + ColorTextFont (96)
+  const colorTableOff = colorFontColorsOff + 8
+  const headerSize = color
+    ? colorTableOff + color.palette.length * 2
+    : 110 // DiskFontHeader + TextFont (52)
   const charLocSize = numEntries * 4
   const charSpaceSize = isProportional ? numEntries * 2 : 0
   const charKernSize = isProportional ? numEntries * 2 : 0
@@ -146,7 +172,7 @@ export function writeAmigaFont(params: FontWriteData): Uint8Array {
   const tf = 58
   // tf_Message: Node (14 bytes) + ReplyPort (4) + Length (2) = 20 bytes, all zeros
   hv.setUint16(tf + 20, glyphHeight, false) // tf_YSize
-  hunkData[tf + 22] = 0 // tf_Style
+  hunkData[tf + 22] = color ? FSF_COLORFONT : 0 // tf_Style
   hunkData[tf + 23] = (isProportional ? 0x20 : 0x00) | 0x40 | 0x02 // FPF_PROPORTIONAL | FPF_DESIGNED | FPF_DISKFONT
   hv.setUint16(tf + 24, maxAdvance, false) // tf_XSize
   hv.setUint16(tf + 26, baseline + 1, false) // tf_Baseline (1-indexed from top)
@@ -159,6 +185,24 @@ export function writeAmigaFont(params: FontWriteData): Uint8Array {
   hv.setUint32(tf + 40, charLocOff, false) // tf_CharLoc
   hv.setUint32(tf + 44, isProportional ? charSpaceOff : 0, false) // tf_CharSpace
   hv.setUint32(tf + 48, isProportional ? charKernOff : 0, false) // tf_CharKern
+
+  if (color) {
+    hv.setUint16(tf + 52, 1, false) // ctf_Flags: CT_COLORFONT
+    hunkData[tf + 54] = depth // ctf_Depth
+    // ctf_FgColor: the one color that changes with the pen. Without one, -1 becomes 0xFF
+    hunkData[tf + 55] = color.palette.findIndex(isFullText)
+    hunkData[tf + 56] = 0 // ctf_Low
+    hunkData[tf + 57] = (1 << depth) - 1 // ctf_High
+    hunkData[tf + 58] = 0xFF // ctf_PlanePick: every bit has a plane
+    // ctf_PlaneOnOff = 0
+    hv.setUint32(tf + 60, colorFontColorsOff, false) // ctf_ColorFontColors
+    for (let plane = 0; plane < depth; plane++) {
+      hv.setUint32(tf + 64 + plane * 4, charDataOff + plane * planeSize, false) // ctf_CharData
+    }
+    hv.setUint16(colorFontColorsOff + 2, color.palette.length, false) // cfc_Count
+    hv.setUint32(colorFontColorsOff + 4, colorTableOff, false) // cfc_ColorTable
+    color.palette.forEach((c, i) => hv.setUint16(colorTableOff + i * 2, amigaColor(c.rgba), false))
+  }
 
   // CharLoc table: {bitOffset: u16, bitWidth: u16} per entry
   for (let i = 0; i < numEntries; i++) {
@@ -196,6 +240,11 @@ export function writeAmigaFont(params: FontWriteData): Uint8Array {
   if (isProportional) {
     relocOffsets.push(tf + 44) // tf_CharSpace
     relocOffsets.push(tf + 48) // tf_CharKern
+  }
+  if (color) {
+    relocOffsets.push(tf + 60) // ctf_ColorFontColors
+    for (let plane = 0; plane < depth; plane++) relocOffsets.push(tf + 64 + plane * 4) // ctf_CharData
+    relocOffsets.push(colorFontColorsOff + 4) // cfc_ColorTable
   }
 
   // Build HUNK_RELOC32 section
@@ -253,6 +302,11 @@ export function amigaFontBaseName(fontName: string): string {
   return cleaned.length > 0 ? cleaned.slice(0, 28) : 'font'
 }
 
+/** Files are named by height, with the number of colors added for a color font: "8" or "8.16C". */
+function sizeFileName({ glyphHeight, color }: AmigaFontData): string {
+  return color ? `${glyphHeight}.${1 << planeCount(color)}C` : String(glyphHeight)
+}
+
 /**
  * Write the `.font` directory file (FontContentsHeader + FontContents entry)
  * that references the size-suffixed hunk font. diskfont.library reads this
@@ -266,7 +320,7 @@ export function amigaFontBaseName(fontName: string): string {
  *     UBYTE fc_Style
  *     UBYTE fc_Flags
  */
-export function writeAmigaFontIndex(params: FontWriteData): Uint8Array {
+export function writeAmigaFontIndex(params: AmigaFontData): Uint8Array {
   const { glyphWidth, glyphHeight, startChar, glyphCount, glyphMeta, fontName } = params
 
   if (glyphCount < 1) throw new Error('Amiga font index requires at least one glyph')
@@ -276,7 +330,7 @@ export function writeAmigaFontIndex(params: FontWriteData): Uint8Array {
   }
 
   const baseName = amigaFontBaseName(fontName)
-  const entryPath = `${baseName}/${glyphHeight}`
+  const entryPath = `${baseName}/${sizeFileName(params)}`
   const isProportional = (glyphMeta?.some(g => g?.dwidth?.[0] != null && g.dwidth[0] !== glyphWidth)) ?? false
 
   const HEADER_SIZE = 4      // UWORD fch_FileID + UWORD fch_NumEntries
@@ -291,7 +345,7 @@ export function writeAmigaFontIndex(params: FontWriteData): Uint8Array {
   const e = HEADER_SIZE
   out.set(new TextEncoder().encode(entryPath.slice(0, NAME_SIZE - 1)), e)  // fc_FileName, null-terminated
   view.setUint16(e + NAME_SIZE, glyphHeight, false)                        // fc_YSize
-  out[e + NAME_SIZE + 2] = 0                                               // fc_Style
+  out[e + NAME_SIZE + 2] = params.color ? FSF_COLORFONT : 0                // fc_Style
   out[e + NAME_SIZE + 3] = (isProportional ? 0x20 : 0x00) | 0x40 | 0x02    // fc_Flags: PROPORTIONAL?, DESIGNED, DISKFONT
 
   return out
@@ -302,10 +356,10 @@ export function writeAmigaFontIndex(params: FontWriteData): Uint8Array {
  * the `.font` directory entry plus the size-suffixed hunk font.
  * Paths follow the standard FONTS: drawer layout.
  */
-export function buildAmigaFontDirectory(data: FontWriteData): { path: string; data: Uint8Array }[] {
+export function buildAmigaFontDirectory(data: AmigaFontData): { path: string; data: Uint8Array }[] {
   const baseName = amigaFontBaseName(data.fontName)
   return [
     { path: `Fonts/${baseName}.font`, data: writeAmigaFontIndex(data) },
-    { path: `Fonts/${baseName}/${data.glyphHeight}`, data: writeAmigaFont(data) },
+    { path: `Fonts/${baseName}/${sizeFileName(data)}`, data: writeAmigaFont(data) },
   ]
 }

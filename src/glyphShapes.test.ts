@@ -72,7 +72,7 @@ describe('floodFill', () => {
     const set = (x: number, y: number) => { font.fontData.value[y + (x >> 3)] |= 0x80 >> (x & 7) }
     for (let y = 0; y < 5; y++) set(2, y)
 
-    floodFill(font, 0, 0, 0, true)
+    floodFill(font, 0, 0, 0, 1)
 
     // left region (cols 0-1, rows 0-3) filled; right region untouched;
     // the wall itself was already set so it stays set
@@ -85,7 +85,7 @@ describe('floodFill', () => {
 
   it('does nothing when the target already matches', () => {
     const font = createFont(new Uint8Array(4), 'test', 0, 2, 2)
-    floodFill(font, 0, 0, 0, false)
+    floodFill(font, 0, 0, 0, 0)
     expect(font.fontData.value.every(b => b === 0)).toBe(true)
   })
 })

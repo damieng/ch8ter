@@ -3,8 +3,9 @@ import { CHARSETS, cpToUnicode, type Charset } from './charsets'
 import { platformGlyph } from './commonGlyphs'
 import { isGlyphEmpty } from './fileFormats/glyphUtils'
 import { bytesPerGlyph, type FontInstance } from './fontModel'
-import { markDirty } from './fontOps'
-import { snapshotRotationLive, restoreRotationLive, type UndoCommand } from './undoHistory'
+import { defaultIndices } from './fontColor'
+import { markDirty, newInkIndex } from './fontOps'
+import { snapshotGlyph, writeGlyphs, snapshotRotationLive, restoreRotationLive, type UndoCommand } from './undoHistory'
 
 export interface SpecialGlyph {
   index: number
@@ -72,27 +73,26 @@ export function execFillSpecial(
   const selected = selection ?? missingIndices(glyphs)
   const entries = glyphs
     .filter(({ index, bitmap }) => selected.has(index) && bitmap.some((b, i) => b !== original[index * size + i]))
-    .map(({ index, bitmap }) => ({ index, bitmap, before: original.slice(index * size, (index + 1) * size) }))
+    .map(({ index, bitmap }) => ({ index, bitmap, before: snapshotGlyph(font, index) }))
   if (!entries.length) return
+  const ink = newInkIndex(font)
+  const afters = entries.map(({ index, bitmap }) => [index, {
+    ink: bitmap,
+    indices: font.color.value && defaultIndices(bitmap, font.glyphWidth.value, font.glyphHeight.value, ink),
+  }] as const)
   const indices = entries.map(g => g.index)
   const prevLive = snapshotRotationLive(font, indices)
   const prevPop = font.populatedGlyphs.value
   const cmd: UndoCommand = {
     name: `Fill special glyphs (${CHARSETS[system].label})`,
     execute() {
-      const data = font.fontData.value.slice()
-      for (const { index, bitmap } of entries) {
-        data.set(bitmap, index * size)
-        font.glyphRotationLive.delete(index)
-      }
-      font.fontData.value = data
+      writeGlyphs(font, afters)
+      for (const index of indices) font.glyphRotationLive.delete(index)
       if (prevPop) font.populatedGlyphs.value = new Set([...prevPop, ...indices])
       markDirty(font)
     },
     undo() {
-      const data = font.fontData.value.slice()
-      for (const { index, before } of entries) data.set(before, index * size)
-      font.fontData.value = data
+      writeGlyphs(font, entries.map(({ index, before }) => [index, before]))
       font.populatedGlyphs.value = prevPop
       restoreRotationLive(font, indices, prevLive)
       markDirty(font)

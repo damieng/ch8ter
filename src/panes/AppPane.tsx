@@ -1,4 +1,5 @@
 import { pickFile } from "../components/Fields"
+import { download } from "../download"
 import { useEffect, useRef, useState, useId } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
@@ -35,7 +36,7 @@ import { parseTga } from "../fileFormats/tgaParser"
 import { imageToData } from "../fileFormats/pngImport"
 import { Button, Choice, ControlDivider, ControlGroup, ExternalLink, MenuItem, MenuSeparator } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
-import { PngImportDialog } from "../dialogs/PngImportDialog"
+import { PngImportDialog, SHEET_FILE } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
 import { FormatChoiceDialog } from "../dialogs/FormatChoiceDialog"
 import { ErrorDialog } from "../dialogs/ErrorDialog"
@@ -45,6 +46,7 @@ import { Dropdown } from "../components/Dropdown"
 import { SubMenu } from "../components/SubMenu"
 import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
+import { decodePng } from "../pngDecode"
 
 const APP_VERSION = __APP_VERSION__
 
@@ -86,6 +88,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.draw',         name: 'Acorn Draw' },
   { exts: '.bas .dsk',     name: 'Amstrad CPC' },
   { exts: '.com',          name: 'Amstrad CP/M Plus' },
+  { exts: '.ase .aseprite', name: 'Aseprite tile sheet' },
   { exts: '.fnt',          name: 'Atari 8-bit' },
   { exts: '.fnt',          name: 'Atari ST GDOS' },
   { exts: '.bbc .ssd',     name: 'BBC Micro' },
@@ -93,7 +96,9 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.bin .rom',     name: 'C64 Character ROM' },
   { exts: '.fnt .msx .alf', name: 'MSX International' },
   { exts: '',              name: 'Commodore Amiga' },
+  { exts: '.2bpp .gb .gbc', name: 'Game Boy tiles' },
   { exts: '.psf',          name: 'Linux console' },
+  { exts: '.chr .nes',     name: 'NES tiles' },
   { exts: '.pdb',          name: 'PalmOS' },
   { exts: '.prc',          name: 'Palm OS Fonts4OS5' },
   { exts: '.com .cpi .cpx .fnt', name: 'PC DOS' },
@@ -119,6 +124,8 @@ const HOTKEYS: { key: string; desc: string }[] = [
   { key: 'Delete', desc: 'Delete selected glyphs' },
   { key: '↑ ↓ ← →', desc: '↑ ↓ ← →' },
   { key: 'Ctrl+↑ ↓ ← →', desc: 'Navigate glyph grid' },
+  { key: 'Alt+Click', desc: 'Pick a color for that mouse button in the pixel editor' },
+  { key: 'Ctrl+Shift+Drag', desc: 'Erase in the pixel editor' },
   { key: 'A-Z, 0-9', desc: 'Jump to that glyph' },
 ]
 
@@ -199,6 +206,7 @@ export function AppPane() {
       {
         meta: result.meta ?? undefined,
         encodings: result.encodings ?? undefined,
+        color: result.color,
         baseline: result.baseline,
         glyphMeta: result.glyphMeta ?? undefined,
         spacing: result.spacingMode,
@@ -277,9 +285,12 @@ export function AppPane() {
     }
   }
 
-  /** Load the pixels of a texture page. The browser decodes everything but TGA. */
+  /** Load the pixels of a texture page. The browser only decodes what we can't. */
   async function loadPageImage(file: File): Promise<PixelSource> {
-    if (file.name.toLowerCase().endsWith('.tga')) return parseTga(new Uint8Array(await file.arrayBuffer()))
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (file.name.toLowerCase().endsWith('.tga')) return parseTga(bytes)
+    const exact = await decodePng(bytes).catch(() => null)
+    if (exact) return exact
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file)
       const image = new Image()
@@ -325,6 +336,7 @@ export function AppPane() {
         const bpg = built.glyphHeight * Math.ceil(built.glyphWidth / 8)
         applyLoadResult(name, {
           fontData: built.fontData,
+          color: built.color,
           glyphWidth: built.glyphWidth,
           glyphHeight: built.glyphHeight,
           startChar: built.startChar,
@@ -352,6 +364,7 @@ export function AppPane() {
             height: built.glyphHeight,
             numChars: built.populated.size,
             fontData: built.fontData,
+            color: built.color,
             baseline: built.baseline,
             meta: { properties: {}, family: built.fontName || undefined },
             glyphMeta: built.glyphMeta,
@@ -376,7 +389,7 @@ export function AppPane() {
   async function openFontFile(file: File) {
     const lower = file.name.toLowerCase()
 
-    if (lower.endsWith(".png")) {
+    if (SHEET_FILE.test(lower)) {
       setPngFile(file)
       return
     }
@@ -415,7 +428,7 @@ export function AppPane() {
       const buf = await response.arrayBuffer()
       const lower = name.toLowerCase()
 
-      if (lower.endsWith(".png")) {
+      if (SHEET_FILE.test(lower)) {
         setPngFile(new File([buf], name))
         return
       }
@@ -559,7 +572,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.ase,.aseprite,.bin,.raw,.cpi,.cpx,.2bpp,.gb,.gbc,.chr,.nes,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {
@@ -596,15 +609,6 @@ export function AppPane() {
         window.location.reload()
       },
     })
-  }
-
-  function download(blob: Blob, filename: string) {
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   function handleExportWorkspace() {

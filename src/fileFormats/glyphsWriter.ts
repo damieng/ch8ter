@@ -1,3 +1,4 @@
+import { type FontColor, isFullText } from '../fontColor'
 import type { FontConversionData } from '../fontLoad'
 import { buildEditableOutlines, type EditableGlyph } from './editableOutlines'
 
@@ -9,18 +10,33 @@ function quote(value: string) {
   return JSON.stringify(value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]/gu, ''))
 }
 
-function glyphSource({ name, code, contours, advanceWidth }: EditableGlyph) {
+function shapes(contours: EditableGlyph['contours']) {
   const paths = contours.map(contour => {
     const nodes = contour.map(({ x, y }) => `(${x},${y},l)`)
     // Glyphs stores the start point of a closed contour last.
     nodes.push(nodes.shift()!)
     return `{ closed = 1; nodes = (${nodes.join(',')}); }`
   })
+  return paths.length ? [`shapes = (\n${paths.join(',\n')}\n);`] : []
+}
+
+/** Layers need an ID that is unique in the document, in the form of a UUID. */
+function layerId(glyph: number, layer: number) {
+  const digits = (value: number, length: number) => value.toString(16).toUpperCase().padStart(length, '0')
+  return quote(`${digits(glyph, 8)}-0000-4000-8000-${digits(layer, 12)}`)
+}
+
+function glyphSource({ name, code, contours, advanceWidth, layers }: EditableGlyph, id: number, color?: FontColor) {
   const lines = ['{', `glyphname = ${quote(name)};`]
   // Version 3 uses decimal Unicode scalars, not hexadecimal strings.
   if (code !== undefined) lines.push(`unicode = ${code};`)
   lines.push('layers = ({', `layerId = ${masterId};`, `width = ${advanceWidth};`)
-  if (paths.length) lines.push(`shapes = (\n${paths.join(',\n')}\n);`)
+  lines.push(...shapes(contours))
+  // The master layer is what apps without color show. Glyphs stacks the others in this order.
+  layers.forEach((layer, i) => lines.push('},', '{', `associatedMasterId = ${masterId};`,
+    // Its palette leaves out the transparent entry
+    `attr = { colorPalette = ${isFullText(color!.palette[layer.index]) ? '"*"' : layer.index - 1}; };`,
+    `layerId = ${layerId(id, i)};`, `width = ${advanceWidth};`, ...shapes(layer.contours)))
   lines.push('});', '}')
   return lines.join('\n')
 }
@@ -57,6 +73,11 @@ export function writeGlyphs(font: FontConversionData): string {
   if (font.meta?.copyright) {
     lines.push(`properties = ({ key = copyrights; value = ${quote(font.meta.copyright)}; });`)
   }
-  lines.push('glyphs = (', glyphs.map(glyphSource).join(',\n'), ');', '}', '')
+  const { color } = font
+  if (color && glyphs.some(g => g.layers.length)) {
+    const colors = color.palette.slice(1).map(({ rgba }) => `(${[24, 16, 8, 0].map(shift => rgba >>> shift & 255).join(',')})`)
+    lines.push(`customParameters = ({ name = "Color Palettes"; value = ((${colors.join(', ')})); });`)
+  }
+  lines.push('glyphs = (', glyphs.map((glyph, id) => glyphSource(glyph, id, color)).join(',\n'), ');', '}', '')
   return lines.join('\n')
 }

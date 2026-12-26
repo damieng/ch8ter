@@ -3,7 +3,8 @@
 
 import { describe, it, expect } from 'vitest'
 import { createFont } from './fontModel'
-import { getPixel, setPixel, glyphToText } from './fontOps'
+import { getPixel, setPixel } from './fontOps'
+import { glyphToText } from './glyphText'
 import {
   execClearGlyph, execClearSelection, execDeleteSelection, execPasteGlyph, execCopyRange, execSetAdvances,
   execTransformGlyph, execTransformSelection,

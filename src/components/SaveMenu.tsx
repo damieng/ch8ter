@@ -1,7 +1,9 @@
 import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
-import { MenuItem, MenuSeparator } from './Controls'
+import { COLOR_FORMATS, GRAY_FORMATS, TILE_FORMATS } from '../fontSave'
+import { MenuHeading, MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
+import { TILE_NAMES } from '../fileFormats/tiles'
 import { C64_ROM, MSX_BSAVE, MSX_FONT } from '../fileFormats/screenFontParser'
 
 // The writer key identifies the format even when several share a file extension.
@@ -14,6 +16,7 @@ const formats = {
   ttf: ['TrueType', '.ttf'],
   cff: ['PostScript (CFF)', '.otf'],
   cff2: ['PostScript (CFF2)', '.otf'],
+  otsvg: ['OpenType SVG for Adobe', '.otf'],
   ufo: ['UFO', '.ufoz'],
   glyphs: ['Glyphs 3', '.glyphs'],
   variableCff2: ['Variable PostScript', '.otf'],
@@ -33,6 +36,8 @@ const formats = {
   c64rom: ['C64 Character ROM', '.bin'],
   msx: ['MSX International', '.fnt'],
   msxbsave: ['MSX with BSAVE Header', '.alf'],
+  gb: [TILE_NAMES.gb, '.2bpp'],
+  nes: [TILE_NAMES.nes, '.chr'],
   geos: ['C64 GEOS', '.cvt'],
   cpi: ['DOS Code Page', '.cpi'],
   ega: ['EGA/VGA', '.com'],
@@ -58,6 +63,9 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
   if (format === 'BMFont' || format === 'AngelCode BMFont') return 'bmfont'
   if (format === 'Amiga NFNT') return 'amiga'
   if (format === C64_ROM) return 'c64rom'
+  // ROMs and tile files can hold either kind
+  if (format === TILE_NAMES.gb) return 'gb'
+  if (format === TILE_NAMES.nes) return 'nes'
   if (format === MSX_BSAVE) return 'msxbsave'
   if (format === MSX_FONT || extension === '.msx') return 'msx'
   switch (extension) {
@@ -107,31 +115,38 @@ export function ContainerSaveMenu({ container, saveAs, close }: {
   })}</>
 }
 
-export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
+/** `gray` is for a color font whose colors are shades of a single ink. */
+export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, close }: {
   is8x8: boolean
+  color?: boolean
+  gray?: boolean
   current?: Format
   saveAs: (format: Format, extension: string) => void
   openDialog: (dialog: 'source' | 'png') => void
   close: () => void
 }) {
+  const colorLabel = (keepsColor: boolean) => color && keepsColor ? 'color ' : ''
+
   function item(key: Format) {
     const [name, extension] = formats[key]
     function select() {
       close()
       saveAs(key, extension)
     }
-    return <MenuItem key={key} shortcut={extension} onSelect={select}>{name}</MenuItem>
+    const label = color && TILE_FORMATS.has(key) ? '3-color ' : gray && GRAY_FORMATS.has(key) ? 'gray ' : colorLabel(COLOR_FORMATS.has(key))
+    return <MenuItem key={key} shortcut={label + extension} onSelect={select}>{name}</MenuItem>
   }
 
   return (
     <>
+      {color && <MenuHeading>{gray ? 'Text, Image, Outline and Amiga can keep shades' : 'Image, Outline and Amiga can keep color'}</MenuHeading>}
       {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />
       </>}
       <SubMenu label="Image">
         {item('bin')}
-        <MenuItem shortcut=".png" onSelect={() => { close(); openDialog('png') }}>PNG...</MenuItem>
+        <MenuItem shortcut={colorLabel(true) + '.png'} onSelect={() => { close(); openDialog('png') }}>PNG...</MenuItem>
         {item('bmfont')}
       </SubMenu>
       <SubMenu label="Text">
@@ -145,6 +160,7 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
         {item('ttf')}
         {item('cff')}
         {item('cff2')}
+        {color && item('otsvg')}
         {item('ufo')}
         {item('glyphs')}
         <MenuSeparator />
@@ -190,6 +206,10 @@ export function SaveMenu({ is8x8, current, saveAs, openDialog, close }: {
         {item('msx')}
         {item('msxbsave')}
       </SubMenu>}
+      <SubMenu label="Nintendo">
+        {item('gb')}
+        {item('nes')}
+      </SubMenu>
       <SubMenu label="Palm OS">
         {item('pdb')}
         {item('prc')}

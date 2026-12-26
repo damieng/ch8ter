@@ -2,6 +2,7 @@ import { AlertTitle, DialogActions } from '../components/DialogHeader'
 import { Button } from '../components/Controls'
 import { useRef, useEffect, useMemo } from 'preact/hooks'
 import { type FontInstance, bytesPerGlyph } from '../store'
+import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { bpr } from '../bitUtils'
 import { DialogOverlay } from '../components/DialogOverlay'
@@ -21,15 +22,16 @@ export function ConfirmDialog({ font, onConfirm, onCancel }: Props) {
     const bpg = bytesPerGlyph(font)
     if (bpg === 0) return 0
     const gc = Math.floor(data.length / bpg)
+    const colors = font.color.value?.pixels
+    const savedColors = font.savedColor.value?.pixels
+    const size = font.glyphWidth.value * font.glyphHeight.value
     let count = 0
     for (let g = 0; g < gc; g++) {
-      const off = g * bpg
-      for (let b = 0; b < bpg; b++) {
-        if (data[off + b] !== saved[off + b]) { count++; break }
-      }
+      const inkChanged = data.subarray(g * bpg, (g + 1) * bpg).some((b, i) => b !== saved[g * bpg + i])
+      if (inkChanged || colors?.subarray(g * size, (g + 1) * size).some((c, i) => c !== (savedColors?.[g * size + i] ?? 0))) count++
     }
     return count
-  }, [font.fontData.value, font.savedSnapshot.value])
+  }, [font.fontData.value, font.savedSnapshot.value, font.color.value, font.savedColor.value])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -49,12 +51,16 @@ export function ConfirmDialog({ font, onConfirm, onCancel }: Props) {
     canvas.height = gh * scale
 
     ctx.clearRect(0, 0, canvas.width, canvas.height)
+    if (font.color.value) {
+      ctx.fillStyle = checkerPattern(ctx, 4)
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
     ctx.fillStyle = '#000000'
 
     for (let i = 0; i < text.length; i++) {
       const gi = text.charCodeAt(i) - start
       if (gi < 0 || gi >= gc) continue
-      drawGlyphToCtx(ctx, data, gi * bpg, gw, gh, rowBytes, i * gw * scale, 0, scale, scale)
+      drawGlyphToCtx(ctx, data, gi * bpg, gw, gh, rowBytes, i * gw * scale, 0, scale, scale, font.color.value)
     }
   }, [font])
 

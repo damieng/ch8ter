@@ -108,6 +108,36 @@ textarea.field-input { flex: 1; resize: none; padding: 12px; white-space: pre; }
 .field-options legend { color: var(--control-muted); font-size: var(--label); font-weight: 600; }
 .field-range input { flex: 1; width: 10rem; min-width: 0; min-height: var(--size); }
 .field-range output { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.field-range label { flex: 0 0 4.25rem; }
+.field-range label ~ output { flex: 0 0 2.75rem; text-align: end; }
+.field-range input[data-track] { appearance: none; background: none; }
+.field-range input[data-track]::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--track), repeating-conic-gradient(#bbc1cc 0 25%, #a8afbc 0 50%) 0 0 / 12px 12px;
+}
+.field-range input[data-track]::-moz-range-track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--track), repeating-conic-gradient(#bbc1cc 0 25%, #a8afbc 0 50%) 0 0 / 12px 12px;
+}
+.field-range input[data-track]::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 18px;
+  margin-top: -3px;
+  border: 1px solid #475569;
+  border-radius: 3px;
+  background: #fff;
+}
+.field-range input[data-track]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 10px;
+  height: 18px;
+  border: 1px solid #475569;
+  border-radius: 3px;
+  background: #fff;
+}
 .field-input[type="color"] { width: calc(var(--size) * 1.5); height: var(--size); padding: 2px; }
 .field-input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 

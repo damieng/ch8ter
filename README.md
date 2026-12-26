@@ -23,9 +23,9 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Format | Extension | Load | Save | Notes |
 |--------|-----------|:----:|:----:|-------|
 | Acorn Draw | `.draw` | ✓ | ✓ | |
-| Amiga hunk | _(any)_ → `.lha` | ✓ | ✓ | Save = LHA archive with `.font` index + hunk font |
+| Amiga hunk | _(any)_ → `.lha` | ✓ | ✓ | Save = LHA archive with `.font` index + hunk font. Color fonts keep up to 255 colors, saved with 4 bits per channel and no transparency |
 | Amstrad CPC | `.bas`, `.dsk` | ✓ | ✓ | Locomotive BASIC SYMBOL definitions, standalone or on a CPC DATA disk |
-| AngelCode BMFont | `.fnt` + `.png` / `.tga` | ✓ | ✓ | Loads text and binary descriptors; saves text + PNG. Drop descriptor and pages together |
+| AngelCode BMFont | `.fnt` + `.png` / `.tga` | ✓ | ✓ | Loads text and binary descriptors; saves text + PNG. Drop descriptor and pages together. Color pages open as color fonts, and pages with glyphs in separate channels are read too |
 | Atari 8-bit | `.fnt` | ✓ | ✓ | |
 | Atari ST GDOS | `.fnt` | ✓ | ✓ | Source auto-detected |
 | Atari ST screen font | `.fnt` | ✓ | ✗ | 8×16 DEGAS fonts and system font replacements |
@@ -46,6 +46,9 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
 | [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse 72 and 144 dpi styles. Save the complete package or a single bitmap. |
+| Aseprite tile sheet | `.ase`, `.aseprite` | ✓ | ✗ | First frame, in color, with visible layers and tilemaps flattened. Uses the PNG import window |
+| [Game Boy tiles](docs/formats/Tiles.md) | `.2bpp`, `.gb`, `.gbc` | ✓ | ✓ | Up to 3 colors besides the background, and glyphs of one or more 8×8 tiles. Saves `.2bpp` |
+| [NES tiles](docs/formats/Tiles.md) | `.chr`, `.nes` | ✓ | ✓ | As Game Boy tiles. Finds the tiles in a ROM. Saves `.chr` |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
 | OpenType outlines | `.ttf`, `.otf` | ✗ | ✓ | TrueType, PostScript CFF and CFF2, including variable TrueType and CFF2 |
@@ -54,9 +57,9 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Glyphs 3 | `.glyphs` | ✗ | ✓ | Editable outlines in a single file with one Regular master |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
-| X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
+| X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset. Reads and writes grayscale at 2, 4 and 8 bits per pixel |
 | X11 PCF | `.pcf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
-| Yaff | `.yaff` | ✓ | ✓ | |
+| Yaff | `.yaff` | ✓ | ✓ | Reads and writes grayscale at 4, 16 and 256 levels |
 | ZX Spectrum FZX | `.fzx` | ✓ | ✓ | Proportional spacing |
 | ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
@@ -71,9 +74,13 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 **Save As → Image** offers **Raw Bitmap** (`.bin`) for any glyph size, **PNG...** for a configurable tile sheet and **BMFont** for an AngelCode descriptor (`.fnt`) and its texture atlas (`.png`). For 8×8 glyphs, **Save As → ZX Spectrum** also offers **ZX Spectrum Bitmap** (`.ch8`).
 
+**Save As → Nintendo** saves **Game Boy Tiles** and **NES Tiles**. They store which of 3 colors each pixel uses, but not the colors, so a font reopens in shades of the text color. To read tiles from any other file, rename it to `.bin` and choose the pixel format in the import window.
+
 **Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
 
-**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
+**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. Color fonts keep their colors in TrueType, both PostScript formats and WOFF (OpenType COLR), and apps without color font support show the plain shapes. **OpenType SVG for Adobe**, offered for color fonts, writes a larger PostScript CFF `.otf` that also holds the colors as SVG drawings, for apps such as Photoshop and InDesign. UFO and Glyphs files keep the colors as editable layers.
+
+Variable fonts are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
 
@@ -82,15 +89,22 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
+- Paint in color: choose **Color** when creating a font, or **Tools → Create Color Font** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Tools → Create Monochrome Font** opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
+- Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Alt+click picks one for that mouse button
+- Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. A font holds up to 255 colors
+- **Load Palette...** in the same menu opens GIMP (`.gpl`), JASC and Windows (`.pal`), Photoshop (`.act`), Lospec (`.hex`) and Paint.NET (`.txt`) palettes, and the bare `.pal` files that console emulators use. **Save Palette** writes `.gpl`, `.pal` or `.hex`. These files don't keep opacity
+- Starting on a pixel that already has the button's color erases it. The checkered swatch erases, and so does holding Ctrl+Shift with either button and any tool. Fill replaces one connected color
 - Adjustable zoom on both the pixel editor and the character grid
 - Per-glyph transforms: flip horizontal/vertical, rotate CW/CCW, invert, shift in all directions, center horizontally
 - Multi-select glyphs with click, Shift+click range, Ctrl+click toggle
 - Quick select by category: all, numbers, uppercase, lowercase, symbols, invert selection
 - Batch transforms on entire selections
-- Clipboard support: copy/paste/cut glyph data as ASCII art
+- Clipboard support: copy/paste/cut glyph data as ASCII art. A color glyph lists its colors below the art. Pasting it into another font uses that font's nearest colors, and pasting a mono glyph into a color font uses the current color
 - Undo/redo with up to 100 steps per font (Ctrl+Z / Ctrl+Y) plus a browsable undo history
 - Metric guidelines in the editor: baseline, ascender, cap height, x-height, numeric height, descender
 - Compare any two open fonts glyph-by-glyph with difference highlighting
+- **Tools → Combine Fonts...** stacks open fonts, or offset copies of one font, into a new color font. Give each font a color or let it use the preview's text color. **Save As** marks the formats that keep color. The rest save the glyph shapes alone, and leave the font marked as unsaved.
+- **Tools → Split Font...** opens each color you choose from a color font as its own one-color font, with the same metrics. The original stays open. Saving one of them to a font file writes just that color's shape, for apps that stack mono fonts in layers.
 
 ### Font-wide transforms
 
@@ -127,15 +141,19 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 ### PNG import & export
 
+Aseprite sprites open in the same window as PNG sheets. The import keeps the sprite's palette order and color names, and takes the glyph size from the sprite's grid if you changed it from 16×16 and it fits the canvas. Every layer must use the Normal blend mode.
+
 Use **Presets → Save Preset...** in either PNG dialog to name the current settings. Choose a saved name to restore it, save under the same name to replace it, or use **Delete Preset**. Presets are shared by both dialogs in this browser.
 
 Gaps and borders use PNG pixels at every scale. Import takes glyph dimensions from the preset and calculates the grid from the image. Export uses the open font's glyph dimensions and the saved column count. Presets also remember export colors and transparency, plus the import codepage and optional mapping text. Preview zoom stays independent.
 
 **Import**: auto-detection of glyph dimensions, scale factor, gap and border sizes with live grid overlay preview; optional "map to text" field to assign cells to specific characters (screenshot → font)
 
-For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The preview shows the resulting monochrome glyphs. **Pick** samples the original image at any zoom, including colors beyond the first 256 listed. Use **Auto** to return to automatic detection. Presets remember the selected color and fall back to Auto when the new sheet lacks that color.
+For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The preview shows the resulting monochrome glyphs. **Pick** samples the original image at any zoom, including colors beyond the first 256 listed. Use **Auto** to return to automatic detection.
 
-**Export**: configurable scale, column count, gap/border sizes, foreground/background colors, transparent background, division and border colors
+Choose **Color → All Colors** to import a color font. This is selected for you when the sheet has more than one ink color, unless the extra colors are only smoothed edges. Every pixel that is not the background keeps its exact color and transparency. **Background** shows the color treated as empty and lets you correct it. A font holds up to 255 colors, and busier sheets are reduced to fit. Presets remember these choices, and fall back to Auto when the new sheet lacks the chosen color.
+
+**Export**: configurable scale, column count, gap/border sizes, foreground/background colors, transparent background, division and border colors. Color fonts keep their colors, in palette order, and start with a transparent background
 
 ### Keyboard shortcuts
 
@@ -150,6 +168,8 @@ For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The 
 | Ctrl+Arrow | Navigate between glyphs in the grid |
 | Arrow keys | Shift active glyph pixels in that direction |
 | Delete | Clear active glyph |
+| Alt+Click | Pick a color for that mouse button from a color font in the pixel editor |
+| Ctrl+Shift+Drag | Erase in the pixel editor |
 | Any character | Jump to that glyph in the grid |
 
 ## CLI
@@ -160,7 +180,7 @@ Batch convert fonts from the command line:
 ch8ter convert <input-file> <format> [output-file] [options]
 ```
 
-Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
+Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk`, `bas`, `gb` and `nes`.
 
 Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
 
@@ -201,15 +221,16 @@ pnpm convert original.fnt bdf --input-format msx
 | TrueType (.ttf) | `ttf` | `variable-ttf` |
 | PostScript CFF (.otf) | `otf` or `cff` | — |
 | PostScript CFF2 (.otf) | `cff2` | `variable-cff2` |
+| PostScript CFF with SVG color (.otf) | `otf-svg` | — |
 | WOFF (.woff) | `woff` | `variable-woff` |
 | UFO 3 (.ufoz) | `ufo` or `ufoz` | — |
 | Glyphs 3 (.glyphs) | `glyphs` | — |
 
-**Save As → Outline → UFO** downloads a [UFO 3 ZIP](https://unifiedfontobject.org/versions/ufo3/) with one editable layer. Open the `.ufoz` in a compatible font editor, or unzip it and open the enclosed `.ufo` folder. The CLI produces the same package.
+**Save As → Outline → UFO** downloads a [UFO 3 ZIP](https://unifiedfontobject.org/versions/ufo3/) with one editable layer. Open the `.ufoz` in a compatible font editor, or unzip it and open the enclosed `.ufo` folder. The CLI produces the same package. In a color font, each color of a glyph is a glyph of its own, such as `A.color0`, and the font holds the palette and stacking order that ufo2ft and fontmake use to build a color font.
 
-**Save As → Outline → Glyphs 3** downloads a single [Glyphs 3 source file](https://github.com/schriftgestalt/GlyphsSDK/blob/Glyphs3/GlyphsFileFormat/GlyphsFileFormatv3.md) with one Regular master. Open the `.glyphs` file in Glyphs to edit the traced outlines, names, Unicode assignments and spacing.
+**Save As → Outline → Glyphs 3** downloads a single [Glyphs 3 source file](https://github.com/schriftgestalt/GlyphsSDK/blob/Glyphs3/GlyphsFileFormat/GlyphsFileFormatv3.md) with one Regular master. Open the `.glyphs` file in Glyphs to edit the traced outlines, names, Unicode assignments and spacing. Color fonts add a color palette and a palette layer for each color of a glyph, above the plain master layer. Glyphs layers can't make the text color translucent, so the shades of a smoothed font become fixed colors.
 
-Without an explicit output path, static CFF2 adds `-cff2` and variable fonts add `-variable` before the extension.
+Without an explicit output path, static CFF2 adds `-cff2`, SVG color adds `-svg` and variable fonts add `-variable` before the extension.
 
 ```sh
 pnpm convert sample.bdf otf

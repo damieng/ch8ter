@@ -2,7 +2,10 @@ export interface ColorSystem {
   name: string
   fg: string
   bg: string
+  /** In the order of the hardware's color numbers. */
   palette?: string[]
+  /** The palette lists all the shades of one hue, then of the next. */
+  ramps?: boolean
 }
 
 export const COLOR_SYSTEMS: ColorSystem[] = [
@@ -38,7 +41,7 @@ export const COLOR_SYSTEMS: ColorSystem[] = [
     ],
   },
   {
-    name: 'Atari 8-bit',
+    name: 'Atari 8-bit', ramps: true,
     fg: '#bda2e3', bg: '#0a0097',
     palette: [
       '#000000', '#111111', '#222222', '#333333', '#444444', '#555555', '#666666', '#777777', '#888888', '#999999', '#aaaaaa', '#bbbbbb', '#cccccc', '#dddddd', '#eeeeee', '#ffffff',
@@ -70,7 +73,7 @@ export const COLOR_SYSTEMS: ColorSystem[] = [
     ],
   },
   {
-    name: 'Commodore Plus/4',
+    name: 'Commodore Plus/4', ramps: true,
     fg: '#ffffff', bg: '#000000',
     palette: [
       '#000000', '#202020', '#404040', '#606060', '#808080', '#9f9f9f', '#bfbfbf', '#dfdfdf',
@@ -111,7 +114,7 @@ export const COLOR_SYSTEMS: ColorSystem[] = [
     ],
   },
   {
-    name: 'Nintendo NES',
+    name: 'Nintendo NES', ramps: true,
     fg: '#fcfcfc', bg: '#000000',
     palette: [
       '#000000', '#fcfcfc', '#f8f8f8', '#bcbcbc', '#7c7c7c', '#a4e4fc', '#3cbcfc', '#0078f8',

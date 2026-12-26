@@ -121,6 +121,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
   // Preview text is Unicode, mapped to glyphs through the previewed font's
   // own codepage; subscribe so changing it re-lays-out and redraws
   const activeCharset = font?.charset.value
+  const fontColor = font?.color.value
 
   const wrapResult = useMemo(() => {
     if (!proportional || !font) {
@@ -161,7 +162,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
       proportional,
       lineHeight: gh,
     })
-  }, [font, wrappedLines, attrs, zoom, cols, fg, bg, cursorPos, cursorVisible, selected, proportional, gh, selectionTick, activeCharset])
+  }, [font, wrappedLines, attrs, zoom, cols, fg, bg, cursorPos, cursorVisible, selected, proportional, gh, selectionTick, activeCharset, fontColor])
 
   // Normal reactive render
   useEffect(renderCanvas, [renderCanvas])

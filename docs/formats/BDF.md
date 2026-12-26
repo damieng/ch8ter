@@ -85,6 +85,18 @@ Required. Defines the design size of the font.
 
 Example: `SIZE 12 75 75` means a 12-point font designed for 75 dpi.
 
+#### Grayscale extension
+
+Microsoft added a fourth field for smoothed fonts, which [FontForge](https://fontforge.org/docs/techref/BDFGrey.html), gbdfed and FreeType also read:
+
+```
+SIZE pointSize xResolution yResolution bitsPerPixel
+```
+
+`bitsPerPixel` is 1, 2, 4 or 8. FontForge also marks these files `STARTFONT 2.3` and gives them a `BITS_PER_PIXEL` property. The rows of `BITMAP` then hold 8, 4, 2 or 1 pixels per byte, leftmost first, where 0 is no ink and the highest value is full ink. The row `C8` means 3,0,2,0 at 2 bits per pixel, C,8 at 4 bits and C8 at 8 bits.
+
+Ch8ter accepts the depth from either place, and reads 16 and 32-bit pixels by their high byte. It opens the levels as opacities of the text color, and writes the smallest depth that holds every opacity exactly.
+
 ### FONTBOUNDINGBOX
 
 ```

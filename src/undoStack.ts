@@ -29,6 +29,18 @@ export class UndoHistory {
     this.redoStack.length = 0
   }
 
+  /** Make the last two commands one step, named after the second. */
+  join() {
+    const second = this.undoStack.pop()
+    const first = this.undoStack.pop()
+    if (!first || !second) throw new Error('Nothing to join')
+    this.undoStack.push({
+      name: second.name,
+      execute() { first.execute(); second.execute() },
+      undo() { second.undo(); first.undo() },
+    })
+  }
+
   undo(): boolean {
     const cmd = this.undoStack.pop()
     if (!cmd) return false

@@ -11,6 +11,10 @@ export interface PngSettings {
   codepage: Charset
   mappingText?: string
   inkColor?: number | null
+  /** Import every color rather than one ink. */
+  keepColors?: boolean
+  /** Background when keeping colors: 0xRRGGBB, -1 for transparent or null to detect it. */
+  background?: number | null
   colors?: Colors
 }
 
@@ -45,6 +49,8 @@ function valid(p: PngPreset): boolean {
     inRange(p.cols, 1, Number.MAX_SAFE_INTEGER) && typeof p.codepage === 'string' && isCharset(p.codepage) &&
     (p.mappingText === undefined || typeof p.mappingText === 'string') &&
     (p.inkColor == null || inRange(p.inkColor, 0, 0xffffff)) &&
+    (p.keepColors === undefined || typeof p.keepColors === 'boolean') &&
+    (p.background == null || inRange(p.background, -1, 0xffffff)) &&
     (c === undefined || (!!c && typeof c.bgTransparent === 'boolean' &&
       [c.fg, c.bg, c.divisionColor, c.borderColor].every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))))
 }
@@ -70,6 +76,8 @@ export function savePngPreset(name: string, settings: PngSettings): PngPreset[] 
     ...settings, name: name.trim(),
     colors: settings.colors ?? previous?.colors,
     inkColor: settings.inkColor === undefined ? previous?.inkColor : settings.inkColor,
+    keepColors: settings.keepColors ?? previous?.keepColors,
+    background: settings.background === undefined ? previous?.background : settings.background,
     mappingText: settings.mappingText ?? previous?.mappingText,
     codepage: settings.mappingText === undefined && previous?.mappingText !== undefined
       ? previous.codepage : settings.codepage,

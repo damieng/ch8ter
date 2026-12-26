@@ -11,34 +11,20 @@ import { Dropdown } from './Dropdown'
 import { saveContainerFile, type ContainerFormat } from '../containerSave'
 import { C64_ROM, screenOutputBase } from '../fileFormats/screenFontParser'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
+import { download } from '../download'
 import { baseName } from '../fontLoad'
-import { saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
-import { packBmFontAtlas, renderAtlasRgba, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
-
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
+import { keepsColor, saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
+import { inkLevels } from '../fileFormats/inkLevels'
+import { encodePng } from '../pngEncode'
+import { packBmFontAtlas, renderAtlas, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
 
 async function exportBmFont(font: FontInstance, base: string) {
   const conv = fontToConversionData(font)
   const atlas = packBmFontAtlas(conv)
   const pageFile = `${base}_0.png`
-  const rgba = renderAtlasRgba(conv, atlas)
-  const canvas = document.createElement('canvas')
-  canvas.width = atlas.scaleW
-  canvas.height = atlas.scaleH
-  const ctx = canvas.getContext('2d')!
-  const imageData = ctx.createImageData(atlas.scaleW, atlas.scaleH)
-  imageData.data.set(rgba)
-  ctx.putImageData(imageData, 0, 0)
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('Could not encode atlas PNG')
-  download(blob, pageFile)
+  // Game engines handle RGBA pages more widely than indexed ones.
+  const page = await encodePng(renderAtlas(conv, atlas), true)
+  download(new Blob([page], { type: 'image/png' }), pageFile)
   download(new Blob([bmFontDescriptorText(conv, atlas, pageFile)], { type: 'text/plain' }), base + '.fnt')
 }
 
@@ -88,6 +74,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
       const base = baseName(font.fileName.value)
       const pixels = font.fontData.value
       const version = font.paintVersion.value
+      const color = font.color.value
       if (formatKey === 'bmfont') {
         await exportBmFont(font, base)
       } else {
@@ -97,11 +84,12 @@ export function SaveBar({ font }: { font: FontInstance }) {
         const result = await saveFontFileAsync(formatKey, data)
         const blobOpts = TEXT_FORMATS.has(formatKey) ? { type: 'text/plain' } : undefined
         const blobData = typeof result === 'string' ? result : result.buffer as ArrayBuffer
-        const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : ''
+        const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : formatKey === 'otsvg' ? '-svg' : ''
         download(new Blob([blobData], blobOpts), screenOutputBase(base, formatKey) + suffix + fileExt)
       }
+      // A color font saved without its color still has something to lose.
       // WOFF compression and PNG encoding can finish after the next edit.
-      if (pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
+      if ((!color || keepsColor(formatKey, color)) && pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -110,7 +98,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
   return (
     <>
       <Dropdown icon={<Download />} label="Save As" iconOnly>
-        {close => <SaveMenu is8x8={is8x8} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
+        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} gray={!!inkLevels(font.color.value)} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
       </Dropdown>
       {dialog === 'source' && <SourceExportDialog font={font} onClose={() => setDialog(null)} />}
       {dialog === 'png' && <PngExportDialog font={font} onClose={() => setDialog(null)} />}

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
-  glyphCount, getPixel, setPixel, glyphToText, glyphAdvance, setGlyphAdvance,
+  glyphCount, getPixel, setPixel, glyphAdvance, setGlyphAdvance,
   isDirty, markDirty, saveFont, resizeFont, calcMissingMetrics, recalcMetrics,
   fontToConversionData,
 } from './fontOps'
+import { glyphToText } from './glyphText'
 import { createFont } from './fontModel'
 import { bpr } from './bitUtils'
 

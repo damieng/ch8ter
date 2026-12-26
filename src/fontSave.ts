@@ -3,6 +3,8 @@
 
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import type { FontConversionData } from './fontLoad'
+import type { FontColor } from './fontColor'
+import { inkLevels } from './fileFormats/inkLevels'
 
 /** Shared parameter interface accepted by all font format writers. */
 export interface FontWriteData {
@@ -21,6 +23,7 @@ export interface FontWriteData {
   detectedCharset?: string
   encodings?: number[] | null
   c64Rom?: Uint8Array
+  color?: FontColor
 }
 
 import { writeBdf } from './fileFormats/bdfWriter'
@@ -49,12 +52,28 @@ import { screenBitmap, writeC64Rom, writeMsxBsave } from './fileFormats/screenFo
 import { writeTap } from './fileFormats/tapWriter'
 import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
 import { writeCpcBasic } from './fileFormats/cpcBasicWriter'
+import { keepsTileColors, writeTiles } from './fileFormats/tiles'
 import { writePsf1 } from './fileFormats/psfWriter'
 import { writeLhaArchive } from './containers/lhaWriter'
 import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 
 /** Formats whose output is text (useful for setting Blob MIME type). */
 export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
+
+/** Writers that keep a font's colors. The rest write its shape alone. */
+export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff', 'ufo', 'ufoz', 'glyphs'])
+
+/** Writers that keep the shades of a single ink, and no other color. */
+export const GRAY_FORMATS = new Set(['bdf', 'yaff'])
+
+/** Writers that keep the numbers of three colors, but not the colors themselves. */
+export const TILE_FORMATS = new Set(['gb', 'nes'])
+
+/** Whether opening the saved file again would give these colors back. */
+export function keepsColor(format: string, color: FontColor): boolean {
+  return COLOR_FORMATS.has(format) || (GRAY_FORMATS.has(format) && !!inkLevels(color)?.exact) ||
+    (TILE_FORMATS.has(format) && keepsTileColors(color))
+}
 
 // WOFF compression is asynchronous in the browser and Node.
 export async function saveFontFileAsync(ext: string, data: FontConversionData): Promise<Uint8Array | string> {
@@ -77,6 +96,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'ttf':
     case 'cff':
     case 'cff2': return new Uint8Array(writeOpenType(data, e))
+    case 'otsvg': return new Uint8Array(writeOpenType(data, 'cff', true))
     case 'variablettf': return new Uint8Array(writeOpenType(data, 'variableTtf'))
     case 'variablecff2': return new Uint8Array(writeOpenType(data, 'variableCff2'))
     case 'bin':   return new Uint8Array(data.fontData)
@@ -118,6 +138,8 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'c64rom': return writeC64Rom(data)
     case 'msx': return screenBitmap(data, 'msx')
     case 'msxbsave': return writeMsxBsave(data)
+    case 'gb':
+    case 'nes':   return writeTiles(data, e)
     case 'tap':   return writeTap(data)
     case 'psf1':  return writePsf1(data)
     default:

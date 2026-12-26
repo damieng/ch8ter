@@ -1,4 +1,5 @@
-import { signal } from '@preact/signals'
+import { batch, signal } from '@preact/signals'
+import type { FontColor } from './fontColor'
 import { bpr as calcBpr } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
@@ -346,6 +347,7 @@ export interface ContainerFont {
   height: number
   numChars: number
   fontData: Uint8Array
+  color?: FontColor | null
   baseline?: number
   meta?: FontMeta | null
   glyphMeta?: (GlyphMeta | null)[] | null
@@ -658,6 +660,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
   let newData = new Uint8Array(newCount * bpg)
   let newGlyphMeta: (GlyphMeta | null)[] | null = oldGm ? new Array(newCount).fill(null) : null
   const newPop = new Set<number>()
+  const moves: [number, number][] = []
 
   const reverse = buildUnicodeReverse(newCs)
   const filled = new Set<number>()
@@ -680,6 +683,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
     growToInclude(newIdx)
     const offset = oldIdx * bpg
     newData.set(oldData.subarray(offset, offset + bpg), newIdx * bpg)
+    moves.push([oldIdx, newIdx])
     filled.add(newIdx)
     if (hasData) newPop.add(newIdx)
     if (newGlyphMeta && oldGm?.[oldIdx]) newGlyphMeta[newIdx] = oldGm[oldIdx]
@@ -723,8 +727,20 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
     }
   }
 
-  font.startChar.value = newStart
-  font.fontData.value = newData
+  const oldColor = font.color.value
+  let newColor = oldColor
+  if (oldColor) {
+    const size = font.glyphWidth.value * font.glyphHeight.value
+    const pixels = new Uint8Array(newCount * size)
+    for (const [from, to] of moves) pixels.set(oldColor.pixels.subarray(from * size, (from + 1) * size), to * size)
+    newColor = { ...oldColor, pixels }
+  }
+
+  batch(() => {
+    font.startChar.value = newStart
+    font.fontData.value = newData
+    font.color.value = newColor
+  })
   if (newGlyphMeta) font.glyphMeta.value = newGlyphMeta
   // The old saved state can't be compared with the remapped glyphs, so unsaved
   // edits stay marked until a save rather than until an undo
@@ -758,7 +774,8 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
 // These are pure functions of a FontInstance; they live in their own module
 // and are re-exported here so the many existing `from './store'` imports hold.
 export {
-  calcMissingMetrics, recalcMetrics, glyphCount, getPixel, glyphToText,
+  calcMissingMetrics, recalcMetrics, glyphCount, getPixel, pixelColor, buttonPaint, newInkIndex,
   glyphAdvance, setGlyphAdvance, setPixel, isDirty, markDirty, markPropertiesDirty, saveFont,
   resizeFont, fontToConversionData,
 } from './fontOps'
+export { glyphToText } from './glyphText'

@@ -1,6 +1,7 @@
 // PNG bitmap font import — detection and glyph extraction
 
 import { bpr, setBit } from '../bitUtils'
+import { type FontColor, type PaletteColor, MAX_COLORS, TRANSPARENT } from '../fontColor'
 
 export interface PngImportSettings {
   scale: number
@@ -20,6 +21,19 @@ export interface PngImportResult {
   startChar: number
   glyphCount: number
   populated: Set<number>
+  /** Only when importing in color. */
+  color?: FontColor
+}
+
+/** As a background, means that only fully transparent pixels are background. */
+export const TRANSPARENT_BACKGROUND = -1
+
+/** The colors inside a sheet's cells. */
+export interface PngColors extends FontColor {
+  /** 0xRRGGBB, or TRANSPARENT_BACKGROUND */
+  background: number
+  /** Ink colors in the sheet, which may be more than a palette can hold. */
+  found: number
 }
 
 // Get ImageData from a loaded image
@@ -516,8 +530,178 @@ export function calcGridSize(imgW: number, imgH: number, s: PngImportSettings): 
   return { cols, rows, total: cols * rows }
 }
 
-// Extract glyphs from image data using given settings
-export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapping?: string, inkColor: number | null = null): PngImportResult {
+// Exact color as 0xRRGGBBAA; every fully transparent pixel is 0.
+function rgbaKey(data: ImageData, x: number, y: number): number {
+  if (x < 0 || y < 0 || x >= data.width || y >= data.height) return 0
+  const i = (y * data.width + x) * 4
+  const a = data.data[i + 3]
+  return a === 0 ? 0 : ((data.data[i] << 24) | (data.data[i + 1] << 16) | (data.data[i + 2] << 8) | a) >>> 0
+}
+
+/** Whether there is more to the sheet than one ink on one background. */
+export function hasSeveralColors(data: ImageData): boolean {
+  const seen = new Set<number>()
+  for (let y = 0; y < data.height; y++) {
+    for (let x = 0; x < data.width; x++) {
+      if (seen.add(rgbaKey(data, x, y)).size > 2) return true
+    }
+  }
+  return false
+}
+
+const channels = (rgba: number) => [rgba >>> 24, (rgba >>> 16) & 255, (rgba >>> 8) & 255, rgba & 255]
+
+/**
+ * Median cut: split the box of colors with the widest channel at its middle
+ * pixel until there are enough boxes, then average each one. Returns the box
+ * colors and a lookup from source color to box.
+ */
+function reduceColors(source: Map<number, number>, max: number): { palette: number[]; boxOf: (rgba: number) => number } {
+  // A photo can have millions of colors. Merge the ones that differ in the low bits first.
+  const merge = source.size > 10000
+  const mask = merge ? 0xf8f8f8f0 : 0xffffffff
+  const counts = new Map<number, number>()
+  for (const [rgba, n] of source) {
+    const key = (rgba & mask) >>> 0
+    counts.set(key, (counts.get(key) ?? 0) + n)
+  }
+  interface Box { colors: { rgba: number; c: number[]; n: number }[]; channel: number; spread: number }
+  const makeBox = (colors: Box['colors']): Box => {
+    const spreads = [0, 1, 2, 3].map(k => {
+      let lo = 255, hi = 0
+      for (const { c } of colors) { lo = Math.min(lo, c[k]); hi = Math.max(hi, c[k]) }
+      return hi - lo
+    })
+    const spread = Math.max(...spreads)
+    return { colors, spread, channel: spreads.indexOf(spread) }
+  }
+  const boxes = [makeBox([...counts].map(([rgba, n]) => ({
+    // Fill the merged bits back in, so that white stays white
+    rgba, n, c: channels(merge ? (rgba | ((rgba >>> 5) & 0x07070700) | ((rgba >>> 4) & 15)) >>> 0 : rgba),
+  })))]
+  while (boxes.length < max) {
+    const box = boxes.reduce((a, b) => b.spread > a.spread ? b : a)
+    if (box.spread === 0) break
+    const { colors, channel } = box
+    colors.sort((a, b) => a.c[channel] - b.c[channel])
+    const half = colors.reduce((sum, c) => sum + c.n, 0) / 2
+    let split = 1
+    for (let sum = colors[0].n; split < colors.length - 1 && sum + colors[split].n <= half; split++) sum += colors[split].n
+    boxes.splice(boxes.indexOf(box), 1, makeBox(colors.slice(0, split)), makeBox(colors.slice(split)))
+  }
+
+  const boxOf = new Map<number, number>()
+  const palette = boxes.map(({ colors }, i) => {
+    const total = colors.reduce((sum, c) => sum + c.n, 0)
+    const mean = [0, 1, 2, 3].map(k => Math.round(colors.reduce((sum, { c, n }) => sum + c[k] * n, 0) / total))
+    for (const { rgba } of colors) boxOf.set(rgba, i)
+    return ((mean[0] << 24) | (mean[1] << 16) | (mean[2] << 8) | mean[3]) >>> 0
+  })
+  return { palette, boxOf: rgba => boxOf.get((rgba & mask) >>> 0) ?? -1 }
+}
+
+/** Turn ink colors into palette indices. Pixels whose color isn't in `counts` have no ink. */
+export function indexColors(source: Uint32Array, counts: Map<number, number>): FontColor {
+  let palette: number[]
+  const indices = new Map<number, number>()
+  if (counts.size > MAX_COLORS) {
+    const reduced = reduceColors(counts, MAX_COLORS)
+    palette = reduced.palette
+    for (const c of counts.keys()) indices.set(c, reduced.boxOf(c) + 1)
+  } else {
+    // Commonest first, because new ink takes the first entry
+    palette = [...counts].sort((a, b) => b[1] - a[1]).map(([c]) => c)
+    palette.forEach((c, i) => indices.set(c, i + 1))
+  }
+  const pixels = new Uint8Array(source.length)
+  for (let i = 0; i < source.length; i++) pixels[i] = indices.get(source[i]) ?? 0
+  return { pixels, palette: [TRANSPARENT, ...palette.map(rgba => ({ rgba }))] }
+}
+
+/**
+ * Read every cell in color. A pixel is background only when it is fully
+ * transparent or exactly the background color, so dark ink on black survives.
+ */
+export function extractColors(data: ImageData, settings: PngImportSettings, background: number | null = null): PngColors {
+  const { scale, glyphWidth, glyphHeight, borderX, borderY } = settings
+  const { cellW, cellH } = pngCellSize(settings)
+  const { cols, total } = calcGridSize(data.width, data.height, settings)
+  const size = glyphWidth * glyphHeight
+
+  const source = new Uint32Array(total * size)
+  const counts = new Map<number, number>()
+  const plainCells = new Map<number, number>()
+  for (let cell = 0, i = 0; cell < total; cell++) {
+    const px = borderX + (cell % cols) * cellW
+    const py = borderY + Math.floor(cell / cols) * cellH
+    let plain = true
+    for (let y = 0; y < glyphHeight; y++) {
+      for (let x = 0; x < glyphWidth; x++, i++) {
+        const c = rgbaKey(data, px + Math.floor((x + 0.5) * scale), py + Math.floor((y + 0.5) * scale))
+        source[i] = c
+        counts.set(c, (counts.get(c) ?? 0) + 1)
+        if (c !== source[cell * size]) plain = false
+      }
+    }
+    if (plain) plainCells.set(source[cell * size], (plainCells.get(source[cell * size]) ?? 0) + 1)
+  }
+
+  if (background === null) {
+    background = TRANSPARENT_BACKGROUND
+    if ((counts.get(0) ?? 0) <= source.length * 0.05) {
+      // Blank cells show the background even when chunky glyphs outnumber it
+      let best = 0, most = 0
+      for (const [c, n] of counts) {
+        const score = (plainCells.get(c) ?? 0) * source.length + n
+        if ((c & 255) === 255 && score > most) { best = c; most = score }
+      }
+      if (most > 0) background = best >>> 8
+    }
+  }
+
+  counts.delete(0)
+  if (background !== TRANSPARENT_BACKGROUND) counts.delete(((background << 8) | 255) >>> 0)
+
+  return { ...indexColors(source, counts), background, found: counts.size }
+}
+
+/** Put colors in the order of a palette they came from, and take its names. Others follow. */
+export function arrangeColors(colors: PngColors, order: PaletteColor[]): PngColors {
+  const place = new Map<number, number>()
+  order.forEach((c, i) => { if (!place.has(c.rgba)) place.set(c.rgba, i) })
+  const rank = (i: number) => place.get(colors.palette[i].rgba) ?? order.length
+  const from = colors.palette.map((_, i) => i).slice(1).sort((a, b) => rank(a) - rank(b) || a - b)
+  const to = new Uint8Array(256)
+  from.forEach((old, i) => { to[old] = i + 1 })
+  return {
+    ...colors,
+    pixels: colors.pixels.map(index => to[index]),
+    palette: [TRANSPARENT, ...from.map(old => order[rank(old)] ?? colors.palette[old])],
+  }
+}
+
+/** Whether every color is one ink, faded into the background by smoothing. */
+export function isSmoothedInk({ palette, background }: Pick<PngColors, 'palette' | 'background'>): boolean {
+  const inks = palette.slice(1).map(c => channels(c.rgba))
+  if (inks.length < 2) return true
+  if (background === TRANSPARENT_BACKGROUND) {
+    // Canvas rounding makes the color of a faint pixel vague
+    const ink = inks.reduce((a, b) => b[3] > a[3] ? b : a)
+    return inks.every(c => [0, 1, 2].every(k => Math.abs(c[k] - ink[k]) * c[3] <= 3 * 255))
+  }
+  const bg = [background >> 16, (background >> 8) & 255, background & 255]
+  const distance = (c: number[]) => bg.reduce((sum, b, k) => sum + (c[k] - b) ** 2, 0)
+  const ink = inks.reduce((a, b) => distance(b) > distance(a) ? b : a)
+  return inks.every(c => {
+    const t = bg.reduce((sum, b, k) => sum + (c[k] - b) * (ink[k] - b), 0) / distance(ink)
+    return c[3] === 255 && bg.every((b, k) => Math.abs(b + t * (ink[k] - b) - c[k]) <= 12)
+  })
+}
+
+/** Extract glyphs in one color, or in every color when given `colors` read with the same settings. */
+export function extractGlyphs(
+  data: ImageData, settings: PngImportSettings, mapping?: string, inkColor: number | null = null, colors?: PngColors,
+): PngImportResult {
   const { scale, glyphWidth, glyphHeight, borderX, borderY } = settings
   const { cellW, cellH } = pngCellSize(settings)
   const { cols, rows, total } = calcGridSize(data.width, data.height, settings)
@@ -546,7 +730,8 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
           const sx = px + Math.floor((x + 0.5) * scale)
           const sy = py + Math.floor((y + 0.5) * scale)
 
-          const foreground = bg ? isForeground(data, sx, sy, transparentBg, bg) : colourKey(data, sx, sy) === inkColor
+          const foreground = colors ? colors.pixels[(idx * glyphHeight + y) * glyphWidth + x] > 0
+            : bg ? isForeground(data, sx, sy, transparentBg, bg) : colourKey(data, sx, sy) === inkColor
 
           if (foreground) {
             setBit(fontData, idx * bpg + y * rowBytes, x)
@@ -568,6 +753,7 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
   // just NUL. Otherwise take the first blank cell to be the space.
   const fullSet = total >= 256 && !populated.has(32)
   const startChar = fullSet ? 0 : spaceIndex >= 0 ? 32 - spaceIndex : 32
+  const color: FontColor | undefined = colors && { pixels: colors.pixels, palette: colors.palette }
 
   // Explicit cell→character mapping: cell i becomes the i-th character of
   // `mapping` (by code point); cells beyond the text are dropped.
@@ -578,10 +764,13 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
       const span = Math.max(...codes) - minCode + 1
       const mapped = new Uint8Array(span * bpg)
       const mappedPopulated = new Set<number>()
+      const size = glyphWidth * glyphHeight
+      const mappedPixels = new Uint8Array(color ? span * size : 0)
       const count = Math.min(total, codes.length)
       for (let i = 0; i < count; i++) {
         const slot = codes[i] - minCode
         mapped.set(fontData.subarray(i * bpg, i * bpg + bpg), slot * bpg)
+        if (color) mappedPixels.set(color.pixels.subarray(i * size, (i + 1) * size), slot * size)
         if (populated.has(i)) mappedPopulated.add(slot)
       }
       return {
@@ -591,6 +780,7 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
         startChar: minCode,
         glyphCount: span,
         populated: mappedPopulated,
+        color: color && { ...color, pixels: mappedPixels },
       }
     }
   }
@@ -602,5 +792,6 @@ export function extractGlyphs(data: ImageData, settings: PngImportSettings, mapp
     startChar: Math.max(0, startChar),
     glyphCount: total,
     populated,
+    color,
   }
 }

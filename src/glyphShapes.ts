@@ -2,7 +2,7 @@
 // Pixels are keyed as "x,y" strings; all functions are bounds-agnostic
 // (the caller clamps to the glyph when applying).
 
-import { getPixel, setPixel, type FontInstance } from './store'
+import { pixelColor, setPixel, type FontInstance } from './store'
 
 /** Bresenham line from (x0,y0) to (x1,y1), inclusive. */
 export function linePixels(x0: number, y0: number, x1: number, y1: number): Set<string> {
@@ -60,20 +60,20 @@ export function ellipsePixels(x0: number, y0: number, x1: number, y1: number, fi
   return pts
 }
 
-/** Flood-fill the connected region of the original color at (x, y). */
+/** Flood-fill the connected region of the original color at (x, y). 0 clears it. */
 export function floodFill(
-  font: FontInstance, idx: number, x: number, y: number, color: boolean,
+  font: FontInstance, idx: number, x: number, y: number, color: number,
 ): void {
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const target = getPixel(font, idx, x, y)
+  const target = pixelColor(font, idx, x, y)
   if (target === color) return
   const stack: [number, number][] = [[x, y]]
   while (stack.length > 0) {
     const [cx, cy] = stack.pop()!
     if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue
-    if (getPixel(font, idx, cx, cy) !== target) continue
-    setPixel(font, idx, cx, cy, color)
+    if (pixelColor(font, idx, cx, cy) !== target) continue
+    setPixel(font, idx, cx, cy, color > 0, color)
     stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1])
   }
 }

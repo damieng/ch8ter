@@ -17,6 +17,7 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   otf: { ext: '.otf', key: 'cff' },
   cff: { ext: '.otf', key: 'cff' },
   cff2: { ext: '.otf', key: 'cff2' },
+  'otf-svg': { ext: '.otf', key: 'otsvg' },
   ufo: { ext: '.ufoz', key: 'ufo' },
   ufoz: { ext: '.ufoz', key: 'ufo' },
   glyphs: { ext: '.glyphs', key: 'glyphs' },
@@ -57,11 +58,13 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   c64rom:   { ext: '.bin', key: 'c64rom' },
   msx:      { ext: '.fnt', key: 'msx' },
   'msx-bsave': { ext: '.alf', key: 'msxbsave' },
+  gb:       { ext: '.2bpp', key: 'gb' },
+  nes:      { ext: '.chr',  key: 'nes' },
   tap:      { ext: '.tap',  key: 'tap' },
   psf1:     { ext: '.psf',  key: 'psf1' },
 }
 
-const INPUT_FORMATS: InputFormat[] = ['msx', 'c64rom', 'c64mixed', 'c64upper', 'bin', ...COM_FORMATS.map(f => f.id)]
+const INPUT_FORMATS: InputFormat[] = ['msx', 'c64rom', 'c64mixed', 'c64upper', 'bin', 'gb', 'nes', ...COM_FORMATS.map(f => f.id)]
 const INPUT_FORMAT_NAMES = INPUT_FORMATS.join(', ')
 
 const FORMAT_NAMES = Object.keys(OUTPUT_FORMATS).join(', ')
@@ -85,6 +88,8 @@ Disk input selects the largest supported font unless --disk-font is set.
 Fonts4OS5 PRC input defaults to the first style at its lowest density.
 C64 ROMs default to uppercase/graphics. MSX International uses 2048-byte .fnt files.
 Use msx-bsave for MSX files with a BSAVE header, such as Graphos III .alf fonts.
+Game Boy (.2bpp) and NES (.chr) tiles hold up to 3 colors besides the background.
+Glyphs larger than 8x8 use several tiles, stored left to right and then down.
 
 Options:
   --width <N>       Glyph width for raw formats (default: 8)
@@ -233,7 +238,7 @@ async function main() {
       c64Bank = 'mixed'
     fontData = loadFontFile(inputName, ab, { width, height, startChar, diskFont, prcFont, inputFormat, c64Bank })
   } catch (e) {
-    die(`Failed to parse input: ${(e as Error).message}${e instanceof AmbiguousFormatError ? ' Use --input-format.' : ''}`)
+    die(`Failed to parse input: ${(e as Error).message}${e instanceof AmbiguousFormatError ? ' Use --input-format.' : !inputFormat && /\.gbc?$/i.test(inputName) ? '. Use --input-format gb to read all of it as tiles.' : ''}`)
   }
 
   let outputFile = positional[2]
@@ -242,7 +247,7 @@ async function main() {
     const key = format.key === '64c' && fontData.detectedCharset === 'c64upper' ? 'c64upper' : format.key
     // Repacking writes one font and must not replace the original collection.
     const repacking = ['.dsk', '.ssd', '.mgt', '.prc', '.ttf', '.otf'].includes(format.ext) && extname(inputFile).toLowerCase() === format.ext
-    const suffix = formatName.startsWith('variable-') ? '-variable' : repacking || formatName === 'cff2' ? '-' + formatName : ''
+    const suffix = formatName.startsWith('variable-') ? '-variable' : formatName === 'otf-svg' ? '-svg' : repacking || formatName === 'cff2' ? '-' + formatName : ''
     const filename = screenOutputBase(base, key) + suffix + format.ext
     outputFile = join(dirname(inputFile), filename.toLowerCase() === basename(inputFile).toLowerCase()
       ? 'copy-' + filename : filename)

@@ -3,7 +3,8 @@ import { Button } from '../components/Controls'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { type FontInstance } from '../store'
 import { createObliqueVariant } from '../createVariants'
-import { shearGlyphBytes } from '../glyphTransforms'
+import { mapIndices, mapInk, shearMap } from '../glyphTransforms'
+import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
@@ -61,15 +62,20 @@ function PreviewGrid({ font, angle }: { font: FontInstance; angle: number }) {
       const oy = row * (cellH + gap)
       const offset = glyphIdx * bpg
       const bytes = font.fontData.value.slice(offset, offset + bpg)
-      const sheared = shearGlyphBytes(bytes, angle, gw, gh)
+      const map = shearMap(bytes, angle, gw, gh)
+      const color = font.color.value
+      const size = gw * gh
+      const sheared = color && {
+        ...color, pixels: mapIndices(map, color.pixels.subarray(glyphIdx * size, (glyphIdx + 1) * size)),
+      }
 
-      ctx.fillStyle = '#e2e8f0'
+      ctx.fillStyle = color ? checkerPattern(ctx, 4) : '#e2e8f0'
       ctx.fillRect(ox, oy, cellW, cellH)
 
       ctx.fillStyle = '#1e293b'
-      drawGlyphToCtx(ctx, sheared, 0, gw, gh, rowBytes, ox, oy, scale, scale)
+      drawGlyphToCtx(ctx, mapInk(map, bytes, gw), 0, gw, gh, rowBytes, ox, oy, scale, scale, sheared)
     })
-  }, [font.fontData.value, angle])
+  }, [font.fontData.value, font.color.value, angle])
 
   return (
     <canvas

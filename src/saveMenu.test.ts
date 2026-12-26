@@ -8,15 +8,15 @@ const saveAs = vi.fn()
 const openDialog = vi.fn()
 const close = vi.fn()
 
-function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>) {
-  const rows: { name: string; group: string; select: () => void }[] = []
+function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, color = false, gray = false) {
+  const rows: { name: string; group: string; shortcut?: string; select: () => void }[] = []
   function collect(children: ComponentChildren, group: string) {
     for (const child of toChildArray(children)) {
       if (!isValidElement(child)) continue
-      expect(child.type).not.toBe(MenuHeading)
+      if (!color) expect(child.type).not.toBe(MenuHeading)
       if (child.type === MenuItem) {
-        const { children, onSelect } = child.props as ComponentProps<typeof MenuItem>
-        rows.push({ name: String(children), group, select: onSelect })
+        const { children, onSelect, shortcut } = child.props as ComponentProps<typeof MenuItem>
+        rows.push({ name: String(children), group, shortcut, select: onSelect })
       } else if (child.type === SubMenu) {
         const { children, label } = child.props as ComponentProps<typeof SubMenu>
         collect(children, label)
@@ -25,7 +25,7 @@ function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>) {
       }
     }
   }
-  collect(SaveMenu({ is8x8, current, saveAs, openDialog, close }), '')
+  collect(SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, close }), '')
   return rows
 }
 
@@ -39,7 +39,7 @@ describe('Save As menu', () => {
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(42)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(44)
     expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
     expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
@@ -50,6 +50,16 @@ describe('Save As menu', () => {
     for (const key of ['c64mixed', 'c64upper']) expect(saveAs).toHaveBeenCalledWith(key, '.64c')
     for (const key of ['psf', 'psf1']) expect(saveAs).toHaveBeenCalledWith(key, '.psf')
     expect(close).toHaveBeenCalledTimes(rows.length)
+  })
+
+  it('marks the formats that keep the colors of a color font', () => {
+    const marked = menu(true, 'bmfont', true).filter(row => row.shortcut?.startsWith('color '))
+    expect(marked.map(row => row.name)).toEqual(
+      ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'UFO', 'Glyphs 3', 'WOFF', 'Amiga Font'])
+    expect(menu(true, undefined, true).filter(row => row.shortcut?.startsWith('3-color ')).map(row => row.name)).toEqual(['Game Boy Tiles', 'NES Tiles'])
+    expect(menu().some(row => row.name.includes('SVG'))).toBe(false)
+    expect(menu().some(row => row.shortcut?.includes('color'))).toBe(false)
+    expect(menu(true, undefined, true, true).filter(row => row.shortcut?.startsWith('gray ')).map(row => row.name)).toEqual(['BDF', 'YAFF'])
   })
 
   it('opens PNG settings and saves BMFont directly from Image', async () => {
@@ -150,6 +160,10 @@ describe('Save As menu', () => {
     ['font.dsk', 'zx', 'Amstrad CPC DSK', 'cpcdsk'],
     ['font.dsk', 'cpc', 'ZX Spectrum +3 DSK', 'dsk'],
     ['font.PRC', 'palmos', 'Fonts4OS5', 'prc'],
+    ['font.2bpp', 'iso8859_1', undefined, 'gb'],
+    ['font.chr', 'iso8859_1', undefined, 'nes'],
+    ['font.chr', 'iso8859_1', 'Game Boy Tiles', 'gb'],
+    ['game.nes', 'iso8859_1', 'NES Tiles', 'nes'],
   ])('selects the right writer for %s (%s, %s)', (name, charset, format, expected) => {
     expect(currentSaveFormat(name, charset, format)).toBe(expected)
   })

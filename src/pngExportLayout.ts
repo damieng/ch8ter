@@ -2,7 +2,7 @@
 //
 // Kept in its own module rather than inside PngExportDialog.tsx so it can be
 // tested without rendering Preact or providing a canvas. The drawing itself
-// still lives in the dialog; everything here is arithmetic and storage.
+// lives in pngSheet.ts; everything here is arithmetic and storage.
 
 export interface ExportSettings {
   scale: number

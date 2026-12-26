@@ -1,6 +1,8 @@
 // Parse BDF (Bitmap Distribution Format) font files into our internal format.
 
 import { bpr, setBit } from '../bitUtils'
+import type { FontColor } from '../fontColor'
+import { levelsToColor } from './inkLevels'
 
 export interface FontMeta {
   format?: string       // e.g. 'BDF 2.1'
@@ -34,6 +36,7 @@ export interface BdfParseResult {
   encodings: number[] // per-glyph Unicode codepoint (index -> codepoint)
   glyphMeta: (GlyphMeta | null)[] // per-glyph metadata (index-aligned with encodings)
   baseline?: number   // row index (0-based from top)
+  color?: FontColor   // grayscale fonts only
 }
 
 // Fast hex nibble lookup
@@ -65,6 +68,7 @@ export function parseBdf(text: string): BdfParseResult {
   const lines = text.split(/\r?\n/)
   let fontBBW = 0, fontBBH = 0, fontBBOffX = 0, fontBBOffY = 0
   const meta: FontMeta = { properties: {} }
+  let depth = 1
 
   // First pass: header only (up to first STARTCHAR)
   let i = 0
@@ -82,6 +86,8 @@ export function parseBdf(text: string): BdfParseResult {
       meta.pointSize = parseInt(parts[1])
       meta.xDpi = parseInt(parts[2])
       meta.yDpi = parseInt(parts[3])
+      // Microsoft's extension for grayscale fonts
+      if (/^(2|4|8|16|32)$/.test(parts[4])) depth = parseInt(parts[4])
     } else if (line.startsWith('FONTBOUNDINGBOX ')) {
       const parts = line.split(/\s+/)
       fontBBW = parseInt(parts[1])
@@ -105,6 +111,7 @@ export function parseBdf(text: string): BdfParseResult {
           case 'FAMILY_NAME': meta.family = val; break
           case 'WEIGHT_NAME': meta.weight = val; break
           case 'SLANT': meta.slant = val; break
+          case 'BITS_PER_PIXEL': if (/^(2|4|8|16|32)$/.test(val)) depth = parseInt(val); break
           case 'FONT_ASCENT': meta.fontAscent = parseInt(val); break
           case 'FONT_DESCENT': meta.fontDescent = parseInt(val); break
         }
@@ -145,6 +152,9 @@ export function parseBdf(text: string): BdfParseResult {
   const encodings = new Array<number>(totalGlyphs)
   const glyphMetaArr: (GlyphMeta | null)[] = new Array(totalGlyphs).fill(null)
   for (let e = 0; e < totalGlyphs; e++) encodings[e] = minEnc + e
+  const levels = depth > 1 ? new Uint8Array(totalGlyphs * cellW * cellH) : null
+  // Deeper pixels only count for their high byte
+  const levelBits = Math.min(depth, 8)
   // Main parse: write directly to fontData
   while (i < lines.length) {
     const line = lines[i]
@@ -198,7 +208,19 @@ export function parseBdf(text: string): BdfParseResult {
         const gl = lines[i]
         if (gl === 'ENDCHAR') break
         const destY = py + row
-        if (destY >= 0 && destY < cellH) {
+        if (destY >= 0 && destY < cellH && levels) {
+          for (let x = 0; x < bbxW; x++) {
+            const at = Math.floor(x * depth / 8) * 2
+            const destX = px + x
+            if (at + 1 >= gl.length) break
+            if (destX < 0 || destX >= cellW) continue
+            const byte = hexByte(gl.charCodeAt(at), gl.charCodeAt(at + 1))
+            const level = (byte >> (8 - levelBits - (x * depth) % 8)) & ((1 << levelBits) - 1)
+            if (!level) continue
+            setBit(fontData, base + destY * rowBytes, destX)
+            levels[(idx * cellH + destY) * cellW + destX] = level
+          }
+        } else if (destY >= 0 && destY < cellH) {
           // Parse hex string directly into output bytes
           const hexLen = gl.length
           let srcBit = 0
@@ -234,5 +256,6 @@ export function parseBdf(text: string): BdfParseResult {
     encodings,
     glyphMeta: glyphMetaArr,
     baseline,
+    ...(levels && { color: levelsToColor(levels, (1 << levelBits) - 1) }),
   }
 }

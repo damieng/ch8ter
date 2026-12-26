@@ -5,6 +5,7 @@
 
 import { signal, type Signal } from '@preact/signals'
 import { bpr as calcBpr } from './bitUtils'
+import { type FontColor, type Paint, type PaintButton, DEFAULT_INK, cloneColor, matchInk } from './fontColor'
 import { UndoHistory } from './undoStack'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { type Charset, defaultCharset } from './charsets'
@@ -28,7 +29,14 @@ export interface SavedShape {
 
 export interface FontInstance {
   id: string
+  /** 1-bit pixels. These alone decide where there is ink. */
   fontData: Signal<Uint8Array>
+  /** Color of each inked pixel, or null for a mono font. */
+  color: Signal<FontColor | null>
+  /** What each mouse button draws with. Read them through `buttonPaint`. */
+  paint: Record<PaintButton, Signal<Paint>>
+  /** Palette entries drawn with, latest first. */
+  recentColors: Signal<number[]>
   glyphWidth: Signal<number>
   glyphHeight: Signal<number>
   startChar: Signal<number>
@@ -60,6 +68,7 @@ export interface FontInstance {
   /** Extra glyph editor windows pinned to one glyph each. They stop following the selection. */
   pinnedEditors: Signal<PinnedEditor[]>
   savedSnapshot: Signal<Uint8Array>
+  savedColor: Signal<FontColor | null>
   savedShape: Signal<SavedShape>
   /** A change with no undo (font properties, metrics) is waiting to be saved. */
   unsavedProps: Signal<boolean>
@@ -72,7 +81,7 @@ export interface FontInstance {
    * original glyph even when intermediate rotations had to clip to fit. Cleared on
    * any other edit to that glyph or on font resize.
    */
-  glyphRotationLive: Map<number, { data: Uint8Array; w: number; h: number }>
+  glyphRotationLive: Map<number, { data: Uint8Array; w: number; h: number; indices?: Uint8Array | null }>
   /** If opened from a container pane, the container's id. */
   sourceContainerId?: string
   /** Original byte index for each glyph slot, if known. Sparse  —  only set for glyphs loaded from file. */
@@ -116,6 +125,7 @@ export interface FontOptions {
   tracking?: number
   /** Codepage the font's byte positions map through; defaults to the remembered one. */
   charset?: Charset
+  color?: FontColor | null
 }
 
 export function createFont(
@@ -128,7 +138,7 @@ export function createFont(
 ): FontInstance {
   const {
     meta, encodings, baseline: baselineOverride, glyphMeta,
-    spacing: spacingMode = 'monospace', tracking = 0, charset: charsetKey,
+    spacing: spacingMode = 'monospace', tracking = 0, charset: charsetKey, color: sourceColor,
   } = options
   const id = `font-${nextFontId++}`
   const w = width ?? 8
@@ -153,10 +163,14 @@ export function createFont(
     }
     if (blank) blankCount++
   }
+  const color = sourceColor ? matchInk(sourceColor, initial, w, h, numGlyphs) : null
   const defaultHideEmpty = data != null && numGlyphs > 0 && blankCount > numGlyphs / 2
   return {
     id,
     fontData: signal(initial),
+    color: signal<FontColor | null>(color),
+    paint: { left: signal<Paint>(DEFAULT_INK), right: signal<Paint>(0) },
+    recentColors: signal<number[]>([]),
     glyphWidth: signal(w),
     glyphHeight: signal(h),
     startChar: signal(start ?? 32),
@@ -184,6 +198,7 @@ export function createFont(
     pinnedEditors: signal<PinnedEditor[]>([]),
     dirty: signal(false),
     savedSnapshot: signal(new Uint8Array(initial)),
+    savedColor: signal<FontColor | null>(cloneColor(color)),
     savedShape: signal<SavedShape>({ width: w, height: h, glyphMeta: glyphMeta ?? null }),
     unsavedProps: signal(false),
     paintVersion: signal(0),

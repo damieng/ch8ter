@@ -3,6 +3,7 @@ import { ArrowLeftRight } from 'lucide-preact'
 import type { COLOR_SYSTEMS } from '../colorSystems'
 import { Button, MenuHeading } from './Controls'
 import { Dropdown, Select } from './Dropdown'
+import { PaletteChips } from './PaletteChips'
 
 export function ColorIcon({ fg, bg }: { fg: string; bg: string }) {
   return (
@@ -26,15 +27,11 @@ export function ColorSwatch({ fg, bg, palette, systems, systemIdx, onFgPick, onB
   function picker(label: string, value: string, pick: (color: string) => void) {
     if (!palette) return <ColorField label={label} value={value} onChange={pick} />
     return (
-      <div>
+      <div data-surface="row">
         <MenuHeading>{label}</MenuHeading>
-        <div data-surface="row" class="grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.min(8, palette.length)}, 1fr)` }}>
-          {palette.map((color, i) => (
-            <Button key={i} intent="swatch" label={`${label} ${i + 1}, ${color}`}
-              pressed={i === palette.indexOf(value)} onClick={() => pick(color)}>
-              <span style={{ backgroundColor: color }} />
-            </Button>
-          ))}
+        <div class="palette-panel">
+          <PaletteChips label={label} current={value} onPick={pick}
+            swatches={{ name: systems[systemIdx].name, colors: [...new Set(palette)] }} />
         </div>
       </div>
     )

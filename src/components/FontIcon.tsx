@@ -4,6 +4,8 @@ import { useRef, useEffect } from 'preact/hooks'
 import { type FontInstance, glyphCount, glyphAdvance } from '../store'
 import { glyphCodeForChar } from '../charsets'
 import { getBit, bpr } from '../bitUtils'
+import { setInk } from '../drawGlyph'
+import { inkIndex } from '../fontColor'
 import { theme } from '../theme'
 
 const BOX = 36 // pixels available inside the icon tile
@@ -13,8 +15,9 @@ const BOX = 36 // pixels available inside the icon tile
  * get their proper spacing), then crop to the inked pixels so the result is
  * centred in the tile regardless of side bearings or descender space.
  */
-function layoutAZ(font: FontInstance): { pixels: [number, number][]; w: number; h: number } {
+function layoutAZ(font: FontInstance): { pixels: [number, number, number][]; w: number; h: number } {
   const data = font.fontData.value
+  const color = font.color.value
   const start = font.startChar.value
   const gw = font.glyphWidth.value
   const gh = font.glyphHeight.value
@@ -22,7 +25,8 @@ function layoutAZ(font: FontInstance): { pixels: [number, number][]; w: number; 
   const rowBytes = bpr(gw)
   const bpg = gh * rowBytes
 
-  const pixels: [number, number][] = []
+  // Position and palette entry
+  const pixels: [number, number, number][] = []
   const cs = font.charset.value
   let x0 = 0
   for (const ch of ['A', 'Z']) {
@@ -30,7 +34,8 @@ function layoutAZ(font: FontInstance): { pixels: [number, number][]; w: number; 
     if (idx < 0 || idx >= count) continue
     for (let y = 0; y < gh; y++) {
       for (let x = 0; x < gw; x++) {
-        if (getBit(data, idx * bpg + y * rowBytes, x)) pixels.push([x0 + x, y])
+        if (!getBit(data, idx * bpg + y * rowBytes, x)) continue
+        pixels.push([x0 + x, y, color ? inkIndex(color, (idx * gh + y) * gw + x) : 0])
       }
     }
     x0 += glyphAdvance(font, idx)
@@ -45,7 +50,7 @@ function layoutAZ(font: FontInstance): { pixels: [number, number][]; w: number; 
     if (y > maxY) maxY = y
   }
   return {
-    pixels: pixels.map(([x, y]) => [x - minX, y - minY] as [number, number]),
+    pixels: pixels.map(([x, y, index]) => [x - minX, y - minY, index]),
     w: maxX - minX + 1,
     h: maxY - minY + 1,
   }
@@ -58,6 +63,7 @@ export function FontIcon({ font }: { font: FontInstance }) {
   // whenever the glyphs, spacing, codepage or theme change
   const { pixels, w, h } = layoutAZ(font)
   const cs = font.charset.value
+  const color = font.color.value
   const themeName = theme.value
 
   const scale = Math.min(BOX / w, BOX / h)
@@ -68,10 +74,15 @@ export function FontIcon({ font }: { font: FontInstance }) {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
+    ctx.globalAlpha = 1
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     // Follow the tile's text colour so it reads in light and dark themes
-    ctx.fillStyle = getComputedStyle(canvas).color
-    for (const [x, y] of pixels) ctx.fillRect(x, y, 1, 1)
+    const textColor = getComputedStyle(canvas).color
+    ctx.fillStyle = textColor
+    for (const [x, y, index] of pixels) {
+      if (color) setInk(ctx, color, index, textColor)
+      ctx.fillRect(x, y, 1, 1)
+    }
   })
 
   return (

@@ -5,7 +5,9 @@
 // descriptor text this module generates.
 
 import type { FontWriteData } from '../fontSave'
+import type { IndexedImage } from '../pngEncode'
 import { bpr, getBit } from '../bitUtils'
+import { type FontColor, entryRgba, inkIndex } from '../fontColor'
 
 export interface GlyphPlacement {
   id: number          // unicode codepoint
@@ -141,10 +143,16 @@ export function bmFontDescriptorText(data: FontWriteData, atlas: BmFontAtlas, pa
   return lines.join('\n') + '\n'
 }
 
-/** Read one placement's pixels into an RGBA atlas buffer (white glyphs, transparent background). */
-export function renderAtlasRgba(data: FontWriteData, atlas: BmFontAtlas): Uint8ClampedArray {
-  const { fontData, glyphWidth, glyphHeight, startChar } = data
-  const rgba = new Uint8ClampedArray(atlas.scaleW * atlas.scaleH * 4)
+const WHITE = 0xffffffff
+
+/**
+ * Draw the atlas on a transparent background. Glyphs are white, which games
+ * tint to the text color, and so is a color font's text color.
+ */
+export function renderAtlas(data: FontWriteData & { color?: FontColor }, atlas: BmFontAtlas): IndexedImage {
+  const { fontData, glyphWidth, glyphHeight, startChar, color } = data
+  const pixels = new Uint16Array(atlas.scaleW * atlas.scaleH)
+  const palette = color ? color.palette.map(c => entryRgba(c, WHITE)) : [0, WHITE]
   const rowBytes = bpr(glyphWidth)
   const bpg = glyphHeight * rowBytes
 
@@ -155,13 +163,10 @@ export function renderAtlasRgba(data: FontWriteData, atlas: BmFontAtlas): Uint8C
     for (let y = 0; y < p.height; y++) {
       for (let x = 0; x < p.width; x++) {
         if (!getBit(fontData, idx * bpg + (p.yoffset + y) * rowBytes, p.xoffset + x)) continue
-        const o = ((p.y + y) * atlas.scaleW + (p.x + x)) * 4
-        rgba[o] = 255
-        rgba[o + 1] = 255
-        rgba[o + 2] = 255
-        rgba[o + 3] = 255
+        const source = (idx * glyphHeight + p.yoffset + y) * glyphWidth + p.xoffset + x
+        pixels[(p.y + y) * atlas.scaleW + p.x + x] = color ? inkIndex(color, source) : 1
       }
     }
   }
-  return rgba
+  return { width: atlas.scaleW, height: atlas.scaleH, pixels, palette }
 }

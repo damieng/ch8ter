@@ -7,9 +7,19 @@ import { createFont } from './fontModel'
 import type { FontContainer, ContainerMeta } from './store'
 import { isCharset } from './charsets'
 import { bpr } from './bitUtils'
+import { type FontColor, type PaletteColor, type Swatches, indexBits, packIndices, unpackIndices } from './fontColor'
 import { calcAllMetrics, buildGlyphLookup } from './charMetrics'
 
 // --- Types ---
+
+/** Palette indices packed to as few bits as the palette needs, then base64. */
+export interface StoredColor {
+  pixels: string
+  palette: PaletteColor[]
+  /** In fonts stored before every entry could follow the text color: the one that did. */
+  textColor?: number | null
+  swatches?: Swatches
+}
 
 export interface StoredFont {
   /** Runtime id (exported so previews can be remapped on import). */
@@ -18,12 +28,15 @@ export interface StoredFont {
   fontName?: string
   startChar: number
   fontData: string // base64
+  /** Absent for a mono font. Builds that predate it open the font without color. */
+  color?: StoredColor
   /** Unsaved changes at the time of storing. Absent means clean. */
   dirty?: boolean
   /** Pixels as last saved to a file (base64), kept only while dirty. */
   savedData?: string
   /** Size and glyph metadata as last saved, kept only while dirty. */
   savedShape?: SavedShape
+  savedColor?: StoredColor
   unsavedProps?: boolean
   glyphWidth?: number
   glyphHeight?: number
@@ -163,6 +176,22 @@ function fromBase64(b64: string): Uint8Array {
   return bytes
 }
 
+function toStoredColor(color: FontColor | null): StoredColor | undefined {
+  return color
+    ? { ...color, pixels: toBase64(packIndices(color.pixels, indexBits(color.palette.length))) }
+    : undefined
+}
+
+function fromStoredColor(s: StoredColor | undefined, dataLength: number, w: number, h: number): FontColor | null {
+  if (!s || !Array.isArray(s.palette) || s.palette.length < 2) return null
+  const count = Math.ceil(dataLength / (h * bpr(w)))
+  return {
+    ...Array.isArray(s.swatches?.colors) ? { swatches: s.swatches } : {},
+    pixels: unpackIndices(fromBase64(s.pixels), indexBits(s.palette.length), count * w * h),
+    palette: s.palette.map((c, i) => i === s.textColor ? { ...c, rgba: (c.rgba | 255) >>> 0, text: true } : c),
+  }
+}
+
 // --- Font persistence ---
 
 /** Rebuild a FontInstance from its stored form. */
@@ -183,6 +212,7 @@ export function fontFromStored(s: StoredFont): FontInstance {
       tracking: s.tracking ?? 0,
       // Saved before codepages were per font: fall back to the remembered default
       charset: isCharset(s.charset) ? s.charset : undefined,
+      color: fromStoredColor(s.color, data.length, s.glyphWidth ?? 8, s.glyphHeight ?? 8),
     },
   )
   if (s.fontName) font.fontName.value = s.fontName
@@ -201,6 +231,10 @@ export function fontFromStored(s: StoredFont): FontInstance {
   font.savedSnapshot.value = s.savedData != null ? fromBase64(s.savedData) : new Uint8Array(data)
   font.dirty.value = s.dirty ?? false
   if (s.savedShape) font.savedShape.value = s.savedShape
+  if (s.dirty) {
+    const { width, height } = font.savedShape.value
+    font.savedColor.value = fromStoredColor(s.savedColor, font.savedSnapshot.value.length, width, height)
+  }
   font.unsavedProps.value = s.unsavedProps ?? false
   if (s.ascender != null) font.ascender.value = s.ascender
   if (s.capHeight != null) font.capHeight.value = s.capHeight
@@ -252,9 +286,11 @@ export function toStoredFonts(fontList: FontInstance[]): StoredFont[] {
     fontName: f.fontName.value || undefined,
     startChar: f.startChar.value,
     fontData: toBase64(f.fontData.value),
+    color: toStoredColor(f.color.value),
     dirty: f.dirty.value || undefined,
     savedData: f.dirty.value ? toBase64(f.savedSnapshot.value) : undefined,
     savedShape: f.dirty.value ? f.savedShape.value : undefined,
+    savedColor: f.dirty.value ? toStoredColor(f.savedColor.value) : undefined,
     unsavedProps: f.unsavedProps.value || undefined,
     glyphWidth: f.glyphWidth.value,
     glyphHeight: f.glyphHeight.value,
@@ -424,10 +460,12 @@ export function setupFontAutoSave(getFonts: () => FontInstance[]) {
     for (const f of allFonts) {
       // Access all reactive values we want to track
       f.fontData.value
+      f.color.value
       // Saving to a file changes only these, and must still be recorded
       f.dirty.value
       f.savedSnapshot.value
       f.savedShape.value
+      f.savedColor.value
       f.unsavedProps.value
       f.fileName.value
       f.fontName.value
@@ -469,6 +507,7 @@ export interface StoredContainerFont {
   height: number
   numChars: number
   fontData: string // base64
+  color?: StoredColor
   baseline?: number
   meta?: FontMeta | null
   glyphMeta?: (GlyphMeta | null)[] | null
@@ -495,23 +534,27 @@ export function containerFromStored(sc: StoredContainer): FontContainer {
     format: sc.format,
     originalPrc: sc.originalPrc ? fromBase64(sc.originalPrc) : undefined,
     meta: sc.meta ?? null,
-    fonts: sc.fonts.map(sf => ({
-      label: sf.label,
-      codepage: sf.codepage,
-      deviceName: sf.deviceName,
-      deviceType: sf.deviceType ?? 1,
-      startChar: sf.startChar ?? 0,
-      width: sf.width,
-      height: sf.height,
-      numChars: sf.numChars,
-      fontData: fromBase64(sf.fontData),
-      baseline: sf.baseline,
-      meta: sf.meta,
-      glyphMeta: sf.glyphMeta,
-      populated: sf.populated ? new Set(sf.populated) : null,
-      spacingMode: sf.spacingMode,
-      charsetKey: sf.charsetKey,
-    })),
+    fonts: sc.fonts.map(sf => {
+      const fontData = fromBase64(sf.fontData)
+      return {
+        label: sf.label,
+        codepage: sf.codepage,
+        deviceName: sf.deviceName,
+        deviceType: sf.deviceType ?? 1,
+        startChar: sf.startChar ?? 0,
+        width: sf.width,
+        height: sf.height,
+        numChars: sf.numChars,
+        fontData,
+        color: fromStoredColor(sf.color, fontData.length, sf.width, sf.height),
+        baseline: sf.baseline,
+        meta: sf.meta,
+        glyphMeta: sf.glyphMeta,
+        populated: sf.populated ? new Set(sf.populated) : null,
+        spacingMode: sf.spacingMode,
+        charsetKey: sf.charsetKey,
+      }
+    }),
   }
 }
 
@@ -546,6 +589,7 @@ export function toStoredContainers(containerList: FontContainer[]): StoredContai
       height: f.height,
       numChars: f.numChars,
       fontData: toBase64(f.fontData),
+      color: toStoredColor(f.color ?? null),
       baseline: f.baseline,
       meta: f.meta,
       glyphMeta: f.glyphMeta,

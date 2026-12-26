@@ -13,6 +13,7 @@ import { SaveBar } from '../components/Toolbar'
 import { ToolsDropdown } from '../components/ToolsDropdown'
 import { SelectDropdown } from '../components/SelectDropdown'
 import { FilterDropdown } from '../components/FilterDropdown'
+import { PaletteDropdown } from '../components/PaletteDropdown'
 import { ZoomControl } from '../components/ZoomControl'
 import { MetricsDialog } from '../dialogs/MetricsDialog'
 
@@ -192,10 +193,12 @@ export function FontPane({ font }: Props) {
       if (e.defaultPrevented || target.closest('[role="dialog"], [role="combobox"], [data-surface="popup"], [data-surface="desktop"]')) return
       const tag = target.tagName
       if (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return
-      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+      const ctrl = e.ctrlKey || e.metaKey
+      // Choosing a tool or color leaves its radio button focused, which has no use for shortcuts
+      const radio = target instanceof HTMLInputElement && target.type === 'radio'
+      if ((tag === 'INPUT' && !(radio && ctrl)) || tag === 'SELECT' || tag === 'TEXTAREA') return
 
       const active = font.lastClickedGlyph.value
-      const ctrl = e.ctrlKey || e.metaKey
       // toLowerCase so shortcuts work with CapsLock or Shift held (key becomes 'Z')
       const key = e.key.toLowerCase()
 
@@ -340,6 +343,7 @@ export function FontPane({ font }: Props) {
             <SizeButton font={font} />
             <PreviewButton font={font} />
             <FilterDropdown font={font} visibleCount={visibleCount} />
+            {font.color.value && <PaletteDropdown font={font} color={font.color.value} />}
           </ControlGroup>
           <div class="ml-auto">
             <ZoomDropdown font={font} />

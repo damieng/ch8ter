@@ -1,6 +1,9 @@
-import { type FontInstance, bytesPerGlyph, bytesPerRow, markDirty, glyphCount } from './store'
+import { batch } from '@preact/signals'
+import { type FontInstance, bytesPerGlyph, markDirty, glyphCount, newInkIndex } from './store'
 import { getBit, setBit, bpr as calcBpr } from './bitUtils'
-import { type GlyphTransform, type TransformResult, rotateCWBytes, rotateCCWBytes } from './glyphTransforms'
+import { cloneColor, defaultIndices } from './fontColor'
+import { type GlyphTransform, mapIndices, mapInk, rotateCWBytes, rotateCCWBytes } from './glyphTransforms'
+import { parseGlyphText } from './glyphText'
 import { type UndoCommand } from './undoStack'
 
 export { type UndoCommand, type UndoHistoryEntry, UndoHistory } from './undoStack'
@@ -24,13 +27,26 @@ function clipGlyphBytes(srcBytes: Uint8Array, srcW: number, srcH: number, dstW: 
   return out
 }
 
-type RotationLive = { data: Uint8Array; w: number; h: number }
+/** The same clip/pad for palette indices. */
+function clipGlyphIndices(src: Uint8Array, srcW: number, srcH: number, dstW: number, dstH: number): Uint8Array {
+  const out = new Uint8Array(dstW * dstH)
+  for (let y = 0; y < Math.min(srcH, dstH); y++) {
+    out.set(src.subarray(y * srcW, y * srcW + Math.min(srcW, dstW)), y * dstW)
+  }
+  return out
+}
+
+type RotationLive = { data: Uint8Array; w: number; h: number; indices?: Uint8Array | null }
+
+function copyRotationLive(e: RotationLive): RotationLive {
+  return { ...e, data: e.data.slice(), indices: e.indices?.slice() }
+}
 
 export function snapshotRotationLive(font: FontInstance, indices: Iterable<number>): Map<number, RotationLive> {
   const snap = new Map<number, RotationLive>()
   for (const i of indices) {
     const e = font.glyphRotationLive.get(i)
-    if (e) snap.set(i, { data: e.data.slice(), w: e.w, h: e.h })
+    if (e) snap.set(i, copyRotationLive(e))
   }
   return snap
 }
@@ -38,67 +54,84 @@ export function snapshotRotationLive(font: FontInstance, indices: Iterable<numbe
 export function restoreRotationLive(font: FontInstance, indices: Iterable<number>, snap: Map<number, RotationLive>) {
   for (const i of indices) {
     const e = snap.get(i)
-    if (e) font.glyphRotationLive.set(i, { data: e.data.slice(), w: e.w, h: e.h })
+    if (e) font.glyphRotationLive.set(i, copyRotationLive(e))
     else font.glyphRotationLive.delete(i)
   }
 }
 
-// --- Helpers to snapshot/restore glyph bytes ---
+// --- Helpers to snapshot/restore glyph pixels ---
 
-function snapshotGlyph(font: FontInstance, index: number): Uint8Array {
-  const bpg = bytesPerGlyph(font)
-  const offset = index * bpg
-  return font.fontData.value.slice(offset, offset + bpg)
+export interface GlyphPixels {
+  ink: Uint8Array
+  /** Palette index per pixel. Null draws the ink in the default color. */
+  indices: Uint8Array | null
 }
 
-function restoreGlyph(font: FontInstance, index: number, bytes: Uint8Array) {
+export function snapshotGlyph(font: FontInstance, index: number): GlyphPixels {
+  const bpg = bytesPerGlyph(font)
+  const size = font.glyphWidth.value * font.glyphHeight.value
+  return {
+    ink: font.fontData.value.slice(index * bpg, (index + 1) * bpg),
+    indices: font.color.value?.pixels.slice(index * size, (index + 1) * size) ?? null,
+  }
+}
+
+/** Replace glyphs, keeping ink and color in step and notifying subscribers once. */
+export function writeGlyphs(font: FontInstance, glyphs: Iterable<readonly [number, GlyphPixels]>) {
+  const w = font.glyphWidth.value
+  const h = font.glyphHeight.value
   const bpg = bytesPerGlyph(font)
   const data = new Uint8Array(font.fontData.value)
-  data.set(bytes, index * bpg)
-  font.fontData.value = data
+  const color = cloneColor(font.color.value)
+  for (const [index, { ink, indices }] of glyphs) {
+    data.set(ink, index * bpg)
+    color?.pixels.set(indices ?? defaultIndices(ink, w, h), index * w * h)
+  }
+  batch(() => {
+    font.fontData.value = data
+    font.color.value = color
+  })
+}
+
+function transformPixels(font: FontInstance, transform: GlyphTransform, { ink, indices }: GlyphPixels, w: number, h: number) {
+  const map = transform.map(ink, w, h)
+  return { ink: mapInk(map, ink, w), indices: indices && mapIndices(map, indices, newInkIndex(font)), w: map.w, h: map.h }
 }
 
 // --- Command factories ---
 
 function execRotateGlyphs(
-  font: FontInstance, indices: number[],
-  transformFn: typeof rotateCWBytes | typeof rotateCCWBytes, name: string,
+  font: FontInstance, indices: number[], transform: GlyphTransform, name: string,
 ) {
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpg = bytesPerGlyph(font)
 
-  const beforeBytes = new Map<number, Uint8Array>()
-  const afterBytes = new Map<number, Uint8Array>()
+  const befores = new Map<number, GlyphPixels>()
+  const afters = new Map<number, GlyphPixels>()
   const newLive = new Map<number, RotationLive>()
   for (const idx of indices) {
-    beforeBytes.set(idx, snapshotGlyph(font, idx))
+    const before = snapshotGlyph(font, idx)
+    befores.set(idx, before)
     const prev = font.glyphRotationLive.get(idx)
-    const srcBytes = prev?.data ?? snapshotGlyph(font, idx)
-    const srcW = prev?.w ?? w
-    const srcH = prev?.h ?? h
-    const result = transformFn(srcBytes, srcW, srcH) as TransformResult
-    newLive.set(idx, { data: result.data, w: result.w, h: result.h })
-    afterBytes.set(idx, clipGlyphBytes(result.data, result.w, result.h, w, h))
+    const source = prev ? { ink: prev.data, indices: prev.indices ?? null } : before
+    const r = transformPixels(font, transform, source, prev?.w ?? w, prev?.h ?? h)
+    newLive.set(idx, { data: r.ink, w: r.w, h: r.h, indices: r.indices })
+    afters.set(idx, {
+      ink: clipGlyphBytes(r.ink, r.w, r.h, w, h),
+      indices: r.indices && clipGlyphIndices(r.indices, r.w, r.h, w, h),
+    })
   }
   const prevLive = snapshotRotationLive(font, indices)
 
   const cmd: UndoCommand = {
     name,
     execute() {
-      const data = new Uint8Array(font.fontData.value)
-      for (const idx of indices) data.set(afterBytes.get(idx)!, idx * bpg)
-      font.fontData.value = data
-      for (const idx of indices) {
-        const live = newLive.get(idx)!
-        font.glyphRotationLive.set(idx, { data: live.data.slice(), w: live.w, h: live.h })
-      }
+      writeGlyphs(font, afters)
+      restoreRotationLive(font, indices, newLive)
       markDirty(font)
     },
     undo() {
-      const data = new Uint8Array(font.fontData.value)
-      for (const idx of indices) data.set(beforeBytes.get(idx)!, idx * bpg)
-      font.fontData.value = data
+      writeGlyphs(font, befores)
       restoreRotationLive(font, indices, prevLive)
       markDirty(font)
     },
@@ -112,23 +145,23 @@ export function execTransformGlyph(
   transformFn: GlyphTransform, name: string,
 ) {
   if (isRotation(transformFn)) {
-    execRotateGlyphs(font, [index], transformFn as typeof rotateCWBytes, name)
+    execRotateGlyphs(font, [index], transformFn, name)
     return
   }
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
   const before = snapshotGlyph(font, index)
-  const after = transformFn(before, w, h) as Uint8Array
+  const after = transformPixels(font, transformFn, before, w, h)
   const prevLive = snapshotRotationLive(font, [index])
   const cmd: UndoCommand = {
     name,
     execute() {
-      restoreGlyph(font, index, after)
+      writeGlyphs(font, [[index, after]])
       font.glyphRotationLive.delete(index)
       markDirty(font)
     },
     undo() {
-      restoreGlyph(font, index, before)
+      writeGlyphs(font, [[index, before]])
       restoreRotationLive(font, [index], prevLive)
       markDirty(font)
     },
@@ -143,28 +176,23 @@ export function execTransformSelection(
 ) {
   const indices = [...font.selectedGlyphs.value]
   if (isRotation(transformFn)) {
-    execRotateGlyphs(font, indices, transformFn as typeof rotateCWBytes, name)
+    execRotateGlyphs(font, indices, transformFn, name)
     return
   }
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpg = bytesPerGlyph(font)
-  const befores = indices.map(i => snapshotGlyph(font, i))
-  const afters = befores.map(b => transformFn(b, w, h) as Uint8Array)
+  const befores = indices.map(i => [i, snapshotGlyph(font, i)] as const)
+  const afters = befores.map(([i, b]) => [i, transformPixels(font, transformFn, b, w, h)] as const)
   const prevLive = snapshotRotationLive(font, indices)
   const cmd: UndoCommand = {
     name,
     execute() {
-      const data = new Uint8Array(font.fontData.value)
-      for (let i = 0; i < indices.length; i++) data.set(afters[i], indices[i] * bpg)
-      font.fontData.value = data
+      writeGlyphs(font, afters)
       for (const idx of indices) font.glyphRotationLive.delete(idx)
       markDirty(font)
     },
     undo() {
-      const data = new Uint8Array(font.fontData.value)
-      for (let i = 0; i < indices.length; i++) data.set(befores[i], indices[i] * bpg)
-      font.fontData.value = data
+      writeGlyphs(font, befores)
       restoreRotationLive(font, indices, prevLive)
       markDirty(font)
     },
@@ -180,12 +208,12 @@ export function execClearGlyph(font: FontInstance, index: number) {
   const cmd: UndoCommand = {
     name: 'Clear',
     execute() {
-      restoreGlyph(font, index, new Uint8Array(bpg))
+      writeGlyphs(font, [[index, { ink: new Uint8Array(bpg), indices: null }]])
       font.glyphRotationLive.delete(index)
       markDirty(font)
     },
     undo() {
-      restoreGlyph(font, index, before)
+      writeGlyphs(font, [[index, before]])
       restoreRotationLive(font, [index], prevLive)
       markDirty(font)
     },
@@ -203,16 +231,15 @@ export function execClearGlyph(font: FontInstance, index: number) {
 function execClearIndices(font: FontInstance, indices: number[], name: string, remove: boolean) {
   if (indices.length === 0) return
   const bpg = bytesPerGlyph(font)
-  const befores = indices.map(i => snapshotGlyph(font, i))
+  const befores = indices.map(i => [i, snapshotGlyph(font, i)] as const)
+  const blank: GlyphPixels = { ink: new Uint8Array(bpg), indices: null }
   const prevLive = snapshotRotationLive(font, indices)
   const prevMeta = font.glyphMeta.value
   const prevPop = font.populatedGlyphs.value
   const cmd: UndoCommand = {
     name,
     execute() {
-      const data = new Uint8Array(font.fontData.value)
-      for (const idx of indices) data.fill(0, idx * bpg, (idx + 1) * bpg)
-      font.fontData.value = data
+      writeGlyphs(font, indices.map(i => [i, blank]))
       for (const idx of indices) font.glyphRotationLive.delete(idx)
       if (remove) {
         if (prevMeta) {
@@ -229,9 +256,7 @@ function execClearIndices(font: FontInstance, indices: number[], name: string, r
       markDirty(font)
     },
     undo() {
-      const data = new Uint8Array(font.fontData.value)
-      for (let i = 0; i < indices.length; i++) data.set(befores[i], indices[i] * bpg)
-      font.fontData.value = data
+      writeGlyphs(font, befores)
       restoreRotationLive(font, indices, prevLive)
       if (remove) {
         font.glyphMeta.value = prevMeta
@@ -255,33 +280,19 @@ export function execDeleteSelection(font: FontInstance) {
 }
 
 export function execPasteGlyph(font: FontInstance, index: number, text: string): boolean {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  const bpr = bytesPerRow(font)
-  const bpg = bytesPerGlyph(font)
-  const rows = text.split(/\r?\n/)
-  if (rows.length !== h) return false
-  const re = new RegExp(`^[ *]{${w}}$`)
-  if (!rows.every(r => r.length === w && re.test(r))) return false
+  const after: GlyphPixels | null = parseGlyphText(font, text)
+  if (!after) return false
   const before = snapshotGlyph(font, index)
-  const after = new Uint8Array(bpg)
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (rows[y][x] === '*') {
-        setBit(after, y * bpr, x)
-      }
-    }
-  }
   const prevLive = snapshotRotationLive(font, [index])
   const cmd: UndoCommand = {
     name: 'Paste',
     execute() {
-      restoreGlyph(font, index, after)
+      writeGlyphs(font, [[index, after]])
       font.glyphRotationLive.delete(index)
       markDirty(font)
     },
     undo() {
-      restoreGlyph(font, index, before)
+      writeGlyphs(font, [[index, before]])
       restoreRotationLive(font, [index], prevLive)
       markDirty(font)
     },
@@ -297,33 +308,27 @@ export function execCopyRange(
   const s = font.startChar.value
   const bpg = bytesPerGlyph(font)
   const count = bpg > 0 ? Math.floor(font.fontData.value.length / bpg) : 0
-  const entries: { dstIdx: number; before: Uint8Array; srcBytes: Uint8Array }[] = []
+  const befores: [number, GlyphPixels][] = []
+  const copies: [number, GlyphPixels][] = []
   for (let c = srcStart; c <= srcEnd; c++) {
     const srcIdx = c - s
     const dstIdx = (dstStart + (c - srcStart)) - s
     if (srcIdx >= 0 && srcIdx < count && dstIdx >= 0 && dstIdx < count) {
-      entries.push({
-        dstIdx,
-        before: snapshotGlyph(font, dstIdx),
-        srcBytes: snapshotGlyph(font, srcIdx),
-      })
+      befores.push([dstIdx, snapshotGlyph(font, dstIdx)])
+      copies.push([dstIdx, snapshotGlyph(font, srcIdx)])
     }
   }
-  const dstIndices = entries.map(e => e.dstIdx)
+  const dstIndices = copies.map(([idx]) => idx)
   const prevLive = snapshotRotationLive(font, dstIndices)
   const cmd: UndoCommand = {
     name,
     execute() {
-      const data = new Uint8Array(font.fontData.value)
-      for (const e of entries) data.set(e.srcBytes, e.dstIdx * bpg)
-      font.fontData.value = data
+      writeGlyphs(font, copies)
       for (const idx of dstIndices) font.glyphRotationLive.delete(idx)
       markDirty(font)
     },
     undo() {
-      const data = new Uint8Array(font.fontData.value)
-      for (const e of entries) data.set(e.before, e.dstIdx * bpg)
-      font.fontData.value = data
+      writeGlyphs(font, befores)
       restoreRotationLive(font, dstIndices, prevLive)
       markDirty(font)
     },
@@ -334,7 +339,7 @@ export function execCopyRange(
 
 // --- Paint stroke (live painting, commit on mouseup) ---
 
-let pendingStroke: { font: FontInstance; index: number; before: Uint8Array; prevLive: Map<number, RotationLive> } | null = null
+let pendingStroke: { font: FontInstance; index: number; before: GlyphPixels; prevLive: Map<number, RotationLive> } | null = null
 
 export function beginPaintStroke(font: FontInstance, glyphIndex: number) {
   pendingStroke = {
@@ -345,35 +350,37 @@ export function beginPaintStroke(font: FontInstance, glyphIndex: number) {
   }
 }
 
-export function commitPaintStroke(font: FontInstance) {
-  if (!pendingStroke || pendingStroke.font !== font) { pendingStroke = null; return }
+/** False when the stroke changed nothing, which leaves no undo step. */
+export function commitPaintStroke(font: FontInstance): boolean {
+  if (!pendingStroke || pendingStroke.font !== font) { pendingStroke = null; return false }
   const { index, before, prevLive } = pendingStroke
   const after = snapshotGlyph(font, index)
   pendingStroke = null
   // Don't push if nothing changed
-  let changed = false
-  for (let i = 0; i < before.length; i++) { if (before[i] !== after[i]) { changed = true; break } }
-  if (!changed) return
-  // Assign a new array ref so the fontData signal fires for all subscribers
+  const changed = before.ink.some((b, i) => b !== after.ink[i]) ||
+    before.indices?.some((b, i) => b !== after.indices?.[i])
+  if (!changed) return false
+  // Assign new references so the pixel signals fire for all subscribers
   // (tiles, preview, localStorage persistence).  During the stroke itself,
   // setPixel mutated in place and only bumped paintVersion.
-  font.fontData.value = new Uint8Array(font.fontData.value)
+  writeGlyphs(font, [])
   font.glyphRotationLive.delete(index)
   markDirty(font)
   const cmd: UndoCommand = {
     name: 'Paint',
     execute() {
-      restoreGlyph(font, index, after)
+      writeGlyphs(font, [[index, after]])
       font.glyphRotationLive.delete(index)
       markDirty(font)
     },
     undo() {
-      restoreGlyph(font, index, before)
+      writeGlyphs(font, [[index, before]])
       restoreRotationLive(font, [index], prevLive)
       markDirty(font)
     },
   }
   font.undoHistory.push(cmd)
+  return true
 }
 
 // --- Undo/Redo entry points ---
