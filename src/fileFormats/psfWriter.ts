@@ -1,7 +1,7 @@
 // Write PSF2 font files from our internal format.
 
 import { bpr, getBit } from '../bitUtils'
-import { isGlyphEmpty } from './glyphUtils'
+import { isGlyphEmpty, requireCharsInRange } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 
 const PSF2_MAGIC = 0x864AB572
@@ -83,6 +83,7 @@ export function writePsf1(params: FontWriteData): Uint8Array {
   const { fontData, glyphWidth: w, glyphHeight: h, startChar, glyphCount } = params
   if (w > 8) throw new Error('PSF1 fonts are fixed at 8 pixels wide')
   if (h < 1 || h > 255) throw new Error('PSF1 height must be 1..255')
+  requireCharsInRange(params, 0, 255, 'PSF1')
 
   const srcRowBytes = bpr(w)
   const out = new Uint8Array(4 + 256 * h)

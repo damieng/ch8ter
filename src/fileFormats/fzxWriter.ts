@@ -3,7 +3,7 @@
 // Each offset in the character table is relative to the position of that offset word itself.
 
 import { bpr, getBit, setBit } from '../bitUtils'
-import { isGlyphEmpty } from './glyphUtils'
+import { isGlyphEmpty, requireCharsInRange } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 
 export function writeFzx(params: FontWriteData): Uint8Array {
@@ -18,6 +18,7 @@ export function writeFzx(params: FontWriteData): Uint8Array {
   if (glyphHeight <= 0 || glyphHeight > 255) {
     throw new Error('FZX export supports glyph heights from 1 to 255 pixels')
   }
+  requireCharsInRange(params, 32, 255, 'FZX')
   const rowBytes = bpr(glyphWidth)
   const bpg = glyphHeight * rowBytes
 
