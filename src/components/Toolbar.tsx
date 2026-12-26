@@ -106,7 +106,8 @@ export function SaveBar({ font }: { font: FontInstance }) {
   return (
     <>
       <Dropdown icon={<Download />} label="Save As" iconOnly>
-        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} gray={!!inkLevels(font.color.value)} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
+        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} gray={!!inkLevels(font.color.value)}
+          palettes={!!font.color.value?.sets} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
       </Dropdown>
       {dialog === 'source' && <SourceExportDialog font={font} onClose={() => setDialog(null)} />}
       {dialog === 'png' && <PngExportDialog font={font} onClose={() => setDialog(null)} />}

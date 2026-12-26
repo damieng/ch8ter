@@ -1,10 +1,10 @@
 # Color font support: research and plan
 
-Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, Game Boy and NES tiles, and color in Glyphs and UFO files are built; multiple palettes are a proposal.
+Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, Game Boy and NES tiles, color in Glyphs and UFO files, and multiple palettes are built. Nothing in the plan is left.
 
 ## Summary
 
-- **Indexed color, not RGB.** One palette per font, up to 255 colors plus transparent, stored as one index per pixel.
+- **Indexed color, not RGB.** Up to 255 colors plus transparent, stored as one index per pixel. A font can hold several palettes for the same pixels.
 - **Alpha belongs to palette entries.** Each entry is RGBA. There is no separate per-pixel alpha channel.
 - **Color TrueType is real and we can export it.** Use COLR version 0 with CPAL, and version 1 only for translucent text color. All current major browsers support it, and it is an indexed format, so it matches our model exactly.
 - **Keep today's 1-bit `fontData` and add color beside it.** Every existing writer, metric and mono feature keeps working, and sees the glyph's silhouette.
@@ -96,7 +96,9 @@ interface PaletteColor {
 
 interface FontColor {
   pixels: Uint8Array    // one byte per pixel, 0 = transparent
-  palette: PaletteColor[]   // entry 0 is always transparent
+  palette: PaletteColor[]   // the one in use; entry 0 is always transparent
+  sets?: PaletteSet[]       // every palette, when there are several
+  at?: number               // which of them is in use
 }
 
 // FontInstance:       color: Signal<FontColor | null>
@@ -210,7 +212,7 @@ Each phase can ship on its own.
 | **2. Export** | COLR in TTF, OTF and WOFF, color PNG and BMFont, Save As labels | Medium |
 | **3. Painting** | Palette strip and editor, eyedropper, color copy and paste | Medium |
 | **4. Import** | Color PNG, Amiga (read and write), BMFont including `chnl` | Medium |
-| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Game Boy and NES tiles (built), Glyphs and UFO color (built), multiple palettes | Pick by demand |
+| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Game Boy and NES tiles (built), Glyphs and UFO color (built), multiple palettes (built) | Pick by demand |
 
 Checks for each phase:
 
@@ -248,7 +250,9 @@ Game Boy and NES tiles follow Pan Docs and the NESdev wiki, and read the worked 
 
 Color UFO and Glyphs files were checked by painting their layers back into pixels, with none wrong in 12 generated fonts. The UFO files were read by fontTools' validating reader, which also built COLR tables from their color keys. The Glyphs files were read by a parser written from the published grammar. Neither has been opened in Glyphs or another font editor, or built with fontmake.
 
-Things left for later phases that show up in the app:
+Fonts with three palettes, one marked for light backgrounds and one for dark, drew with every pixel correct in Edge and Firefox as TTF, both kinds of OTF and WOFF. That covered `font-palette` set to `normal`, `light`, `dark` and a palette chosen by number. fontTools read the same palettes back from each font, and from a UFO.
+
+Limits that show up in the app:
 
 - Browsers that only know COLR version 0, such as Safari, draw the shades of a smoothed font in black. Only full ink follows the text color there.
 - Amiga fonts have no opacity, so saving a smoothed font as one makes its shades solid.

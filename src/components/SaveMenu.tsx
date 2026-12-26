@@ -1,6 +1,6 @@
 import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
-import { COLOR_FORMATS, GRAY_FORMATS, TILE_FORMATS } from '../fontSave'
+import { COLOR_FORMATS, GRAY_FORMATS, PALETTE_FORMATS, TILE_FORMATS } from '../fontSave'
 import { MenuHeading, MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
 import { TILE_NAMES } from '../fileFormats/tiles'
@@ -115,11 +115,12 @@ export function ContainerSaveMenu({ container, saveAs, close }: {
   })}</>
 }
 
-/** `gray` is for a color font whose colors are shades of a single ink. */
-export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, close }: {
+/** `gray` is for a color font whose colors are shades of a single ink, and `palettes` for one with several. */
+export function SaveMenu({ is8x8, color, gray, palettes, current, saveAs, openDialog, close }: {
   is8x8: boolean
   color?: boolean
   gray?: boolean
+  palettes?: boolean
   current?: Format
   saveAs: (format: Format, extension: string) => void
   openDialog: (dialog: 'source' | 'png') => void
@@ -133,13 +134,13 @@ export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, clos
       close()
       saveAs(key, extension)
     }
-    const label = color && TILE_FORMATS.has(key) ? '3-color ' : gray && GRAY_FORMATS.has(key) ? 'gray ' : colorLabel(COLOR_FORMATS.has(key))
+    const label = palettes && PALETTE_FORMATS.has(key) ? 'palettes ' : color && TILE_FORMATS.has(key) ? '3-color ' : gray && GRAY_FORMATS.has(key) ? 'gray ' : colorLabel(COLOR_FORMATS.has(key))
     return <MenuItem key={key} shortcut={label + extension} onSelect={select}>{name}</MenuItem>
   }
 
   return (
     <>
-      {color && <MenuHeading>{gray ? 'Text, Image, Outline and Amiga can keep shades' : 'Image, Outline and Amiga can keep color'}</MenuHeading>}
+      {color && <MenuHeading>{palettes ? 'Outline formats keep every palette' : gray ? 'Text, Image, Outline and Amiga can keep shades' : 'Image, Outline and Amiga can keep color'}</MenuHeading>}
       {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />

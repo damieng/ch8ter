@@ -1,11 +1,14 @@
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { Plus, SlidersHorizontal } from 'lucide-preact'
+import { Plus, SlidersHorizontal, SwatchBook } from 'lucide-preact'
 import { CHECKER_CSS } from '../checkerboard'
 import { COLOR_SYSTEMS } from '../colorSystems'
-import { type FontColor, MAX_COLORS, cssColor, entryStyle, isFullText, rgbaFromHex } from '../fontColor'
 import {
-  execAddColor, execAddColors, execMatchColors, execMergeColor, execMoveColor, execRecolor, execRemoveAllColor,
-  execRemoveColor, execFollowText, missingColors, paletteRoom,
+  type FontColor, type PaletteColor, MAX_COLORS, MAX_PALETTES, cssColor, entryStyle, isFullText, paletteSets, rgbaFromHex,
+} from '../fontColor'
+import {
+  execAddColor, execAddColors, execAddPalette, execDefaultPalette, execMatchColors, execMergeColor, execMoveColor,
+  execPaletteBackground, execRecolor, execRemoveAllColor, execRemoveColor, execRemovePalette, execFollowText,
+  missingColors, paletteRoom, selectPalette,
 } from '../palette'
 import { colorLabel } from '../splitFont'
 import { type FontInstance, CHARSETS, paintIndex } from '../store'
@@ -17,9 +20,11 @@ import { SubMenu } from './SubMenu'
 const MACHINES = COLOR_SYSTEMS.filter(s => s.palette)
 /** Pixels a swatch has to be dragged before it moves, so that a shaky click still selects. */
 const DRAG_DISTANCE = 5
+/** Colors shown beside each palette's name. */
+const SAMPLE = 8
 
 /** What a palette entry looks like, over the checks that stand for transparency. */
-function Patch({ color, index }: { color: FontColor; index: number }) {
+function Patch({ color, index }: { color: { palette: PaletteColor[] }; index: number }) {
   const entry = color.palette[index]
   if (index === 0) return <span class="palette-patch" style={{ background: CHECKER_CSS }} />
   if (isFullText(entry)) return <span class="palette-patch" data-text>T</span>
@@ -103,6 +108,39 @@ function ColorPanel({ font, color, index, machine, setMachine, close }: {
   )
 }
 
+/** Switch between a font's palettes, and add or remove them. */
+function PalettesMenu({ font, color, close }: { font: FontInstance; color: FontColor; close: () => void }) {
+  const sets = paletteSets(color)
+  const at = color.at ?? 0
+  const item = (label: string, title: string, act: () => void) =>
+    <MenuItem title={title} onSelect={() => { act(); close() }}>{label}</MenuItem>
+  const background = (key: 'light' | 'dark', label: string) =>
+    <MenuItem pressed={!!sets[at][key]} title={`Web pages that ask for a ${key} palette get the first one marked this way`}
+      onSelect={() => execPaletteBackground(font, key, !sets[at][key])}>{label}</MenuItem>
+  return (
+    <>
+      {sets.map((set, i) => (
+        <MenuItem key={i} pressed={i === at} shortcut={i === 0 && sets.length > 1 ? 'default' : undefined}
+          onSelect={() => { selectPalette(font, i); close() }}>
+          {`Palette ${i + 1}`}
+          <span class="palette-sample">
+            {set.colors.slice(1, SAMPLE + 1).map((_, n) => <Patch key={n} color={{ palette: set.colors }} index={n + 1} />)}
+          </span>
+        </MenuItem>
+      ))}
+      <MenuSeparator />
+      {sets.length < MAX_PALETTES && item('New Palette', 'Copy this palette, to give the same glyphs other colors', () => execAddPalette(font))}
+      {sets.length > 1 && <>
+        {at > 0 && item('Make Default', 'Fonts open in their first palette', () => execDefaultPalette(font))}
+        {item('Remove Palette', 'Remove the palette in use', () => execRemovePalette(font))}
+        <MenuSeparator />
+        {background('light', 'For Light Backgrounds')}
+        {background('dark', 'For Dark Backgrounds')}
+      </>}
+    </>
+  )
+}
+
 /** The palette of a color font: choose what to paint with, and edit the colors. */
 export function PaletteStrip({ font, color }: { font: FontInstance; color: FontColor }) {
   const group = useId()
@@ -178,6 +216,10 @@ export function PaletteStrip({ font, color }: { font: FontInstance; color: FontC
       <Dropdown label="Edit color" icon={<SlidersHorizontal />} iconOnly>
         {close => <ColorPanel font={font} color={color} index={current} close={close}
           machine={machine} setMachine={setMachine} />}
+      </Dropdown>
+      <Dropdown label={color.sets ? `Palette ${(color.at ?? 0) + 1}` : 'Palettes'} title="Palettes"
+        icon={<SwatchBook />} iconOnly={!color.sets}>
+        {close => <PalettesMenu font={font} color={color} close={close} />}
       </Dropdown>
     </ControlGroup>
   )

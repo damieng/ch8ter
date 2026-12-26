@@ -4,7 +4,8 @@
 
 import { batch } from '@preact/signals'
 import {
-  type FontColor, type PaletteColor, MAX_COLORS, TRANSPARENT, matchInk, nearestEntry, rgbaFromHex,
+  type FontColor, type PaletteColor, type PaletteSet, MAX_COLORS, MAX_PALETTES, TRANSPARENT,
+  matchInk, nearestEntry, paletteSets, rgbaFromHex, showPalette, withPalettes,
 } from './fontColor'
 import { type FontInstance, glyphCount, markDirty } from './store'
 
@@ -22,6 +23,12 @@ interface Edit {
   palette: PaletteColor[]
   /** New number of each old entry, when entries move. */
   map?: number[]
+  /** Old number of each new entry, when entries move or go. The other palettes follow. */
+  from?: number[]
+  /** All the palettes, when the edit is to more than the colors of one. */
+  sets?: PaletteSet[]
+  /** The palette to use afterwards. */
+  at?: number
   /** The color to paint with afterwards. */
   pick?: number
 }
@@ -37,6 +44,7 @@ function execPalette(font: FontInstance, name: string, edit: Edit | null, merge?
   const pickAfter = edit?.pick ?? edit?.map?.[pickBefore] ?? pickBefore
   const live = new Map(font.glyphRotationLive)
   let old = font.color.value
+  const at = old?.at ?? 0
 
   function apply(color: FontColor | null, pick: number) {
     batch(() => {
@@ -50,15 +58,19 @@ function execPalette(font: FontInstance, name: string, edit: Edit | null, merge?
     name,
     merge,
     execute() {
-      old = font.color.value
+      // Redoing an edit needs the palette it was made in
+      old = font.color.value && showPalette(font.color.value, at)
       let color: FontColor | null = null
       if (edit) {
-        const { palette, map } = edit
-        color = { palette, pixels: old?.pixels ?? new Uint8Array(0) }
+        const { palette, map, from } = edit
         if (!old) {
-          color = matchInk(color, font.fontData.value, font.glyphWidth.value, font.glyphHeight.value, glyphCount(font))
-        } else if (map) {
-          color.pixels = old.pixels.map(p => map[p])
+          color = matchInk({ palette, pixels: new Uint8Array(0) }, font.fontData.value,
+            font.glyphWidth.value, font.glyphHeight.value, glyphCount(font))
+        } else {
+          const sets = edit.sets ?? paletteSets(old).map((set, i) => ({
+            ...set, colors: i === at ? palette : palette.map((entry, n) => set.colors[from ? from[n] : n] ?? entry),
+          }))
+          color = withPalettes(map ? old.pixels.map(p => map[p]) : old.pixels, sets, edit.at ?? at)
         }
       }
       // Rotation buffers hold the old numbers
@@ -127,6 +139,7 @@ export function execMoveColor(font: FontInstance, from: number, to: number) {
   execPalette(font, 'Move color', {
     palette: order.map(i => color.palette[i]),
     map,
+    from: order,
   })
 }
 
@@ -136,10 +149,8 @@ export function execMergeColor(font: FontInstance, from: number, into: number, n
   if (!color || from === into || Math.min(from, into) < 1 || Math.max(from, into) >= color.palette.length) return
   const target = into > from ? into - 1 : into
   const map = color.palette.map((_, i) => i === from ? target : i > from ? i - 1 : i)
-  execPalette(font, name, {
-    palette: color.palette.filter((_, i) => i !== from),
-    map,
-  })
+  const left = map.map((_, i) => i).filter(i => i !== from)
+  execPalette(font, name, { palette: left.map(i => color.palette[i]), map, from: left })
 }
 
 /** Remove an entry. Its pixels keep their shape in the most similar color left. */
@@ -149,7 +160,11 @@ export function execRemoveColor(font: FontInstance, index: number) {
   execMergeColor(font, index, nearestEntry(color.palette, color.palette[index], index), 'Remove color')
 }
 
-/** Change every color to the nearest of the given solid ones, joining any that end up the same. */
+/**
+ * Change every color to the nearest of the given solid ones, joining any that
+ * end up the same. Fonts with several palettes keep those apart, as they can
+ * differ in another palette.
+ */
 export function execMatchColors(font: FontInstance, colors: string[]) {
   const color = font.color.value
   if (!color || !colors.length) return
@@ -160,12 +175,52 @@ export function execMatchColors(font: FontInstance, colors: string[]) {
     if (i === 0) return palette.push(TRANSPARENT) - 1
     if (entry.text) return palette.push(entry) - 1
     const target = targets[nearestEntry(targets, { rgba: (entry.rgba | 255) >>> 0 })]
-    const known = byColor.get(target.rgba) ?? palette.push(target) - 1
+    const known = (color.sets ? undefined : byColor.get(target.rgba)) ?? palette.push(target) - 1
     byColor.set(target.rgba, known)
     return known
   })
   if (palette.length === color.palette.length && palette.every((c, i) => c.rgba === color.palette[i].rgba)) return
   execPalette(font, 'Match colors', { palette, map })
+}
+
+// --- Several palettes ---
+
+/** Look at the font in another of its palettes. This isn't an edit: only which one is first gets saved. */
+export function selectPalette(font: FontInstance, at: number) {
+  if (font.color.value) font.color.value = showPalette(font.color.value, at)
+}
+
+function execSets(font: FontInstance, name: string, change: (sets: PaletteSet[], at: number) => { sets: PaletteSet[]; at: number }) {
+  const color = font.color.value!
+  const { sets, at } = change(paletteSets(color), color.at ?? 0)
+  execPalette(font, name, { palette: sets[at].colors, sets, at })
+}
+
+/** Add a copy of the palette in use, ready to be changed. */
+export function execAddPalette(font: FontInstance) {
+  const color = font.color.value
+  if (!color || paletteSets(color).length >= MAX_PALETTES) return
+  execSets(font, 'Add palette', sets => ({ sets: [...sets, { colors: color.palette }], at: sets.length }))
+}
+
+/** Remove the palette in use, unless it is the only one. */
+export function execRemovePalette(font: FontInstance) {
+  const color = font.color.value
+  if (!color?.sets) return
+  execSets(font, 'Remove palette', (sets, at) => ({ sets: sets.filter((_, i) => i !== at), at: Math.max(0, at - 1) }))
+}
+
+/** Move the palette in use to the front, which makes it the one that apps start with. */
+export function execDefaultPalette(font: FontInstance) {
+  if (!font.color.value?.at) return
+  execSets(font, 'Change default palette', (sets, at) => ({ sets: [sets[at], ...sets.filter((_, i) => i !== at)], at: 0 }))
+}
+
+/** Say whether the palette in use is meant for light or dark backgrounds. */
+export function execPaletteBackground(font: FontInstance, background: 'light' | 'dark', on: boolean) {
+  if (!font.color.value?.sets) return
+  execSets(font, 'Change palette background', (sets, at) =>
+    ({ sets: sets.map((set, i) => i === at ? { ...set, [background]: on } : set), at }))
 }
 
 /** Make the font mono again, keeping its shapes. */

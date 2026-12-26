@@ -136,6 +136,7 @@ html.dark {
   line-height: 1;
 }
 .palette-patch[data-text] { background: #1e293b; color: #fff; }
+.palette-sample { display: inline-flex; gap: 1px; }
 .palette-panel { width: 17rem; max-width: 100%; }
 .palette-machine {
   display: flex;

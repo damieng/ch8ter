@@ -7,7 +7,7 @@ import { createFont } from './fontModel'
 import type { FontContainer, ContainerMeta } from './store'
 import { isCharset } from './charsets'
 import { bpr } from './bitUtils'
-import { type FontColor, type PaletteColor, indexBits, packIndices, unpackIndices } from './fontColor'
+import { type FontColor, type PaletteColor, type PaletteSet, indexBits, packIndices, unpackIndices } from './fontColor'
 import { calcAllMetrics, buildGlyphLookup } from './charMetrics'
 
 // --- Types ---
@@ -18,6 +18,9 @@ export interface StoredColor {
   palette: PaletteColor[]
   /** In fonts stored before every entry could follow the text color: the one that did. */
   textColor?: number | null
+  /** For a font with several palettes. Builds that predate them open the one in use. */
+  sets?: PaletteSet[]
+  at?: number
 }
 
 export interface StoredFont {
@@ -184,7 +187,9 @@ function toStoredColor(color: FontColor | null): StoredColor | undefined {
 function fromStoredColor(s: StoredColor | undefined, dataLength: number, w: number, h: number): FontColor | null {
   if (!s || !Array.isArray(s.palette) || s.palette.length < 2) return null
   const count = Math.ceil(dataLength / (h * bpr(w)))
+  const several = Array.isArray(s.sets) && s.sets.every(set => Array.isArray(set?.colors)) && s.sets[s.at ?? -1]
   return {
+    ...several ? { sets: s.sets, at: s.at } : {},
     pixels: unpackIndices(fromBase64(s.pixels), indexBits(s.palette.length), count * w * h),
     palette: s.palette.map((c, i) => i === s.textColor ? { ...c, rgba: (c.rgba | 255) >>> 0, text: true } : c),
   }

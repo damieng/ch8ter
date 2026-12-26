@@ -8,7 +8,7 @@ const saveAs = vi.fn()
 const openDialog = vi.fn()
 const close = vi.fn()
 
-function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, color = false, gray = false) {
+function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, color = false, gray = false, palettes = false) {
   const rows: { name: string; group: string; shortcut?: string; select: () => void }[] = []
   function collect(children: ComponentChildren, group: string) {
     for (const child of toChildArray(children)) {
@@ -25,7 +25,7 @@ function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, colo
       }
     }
   }
-  collect(SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, close }), '')
+  collect(SaveMenu({ is8x8, color, gray, palettes, current, saveAs, openDialog, close }), '')
   return rows
 }
 
@@ -57,6 +57,8 @@ describe('Save As menu', () => {
     expect(marked.map(row => row.name)).toEqual(
       ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'UFO', 'Glyphs 3', 'WOFF', 'Amiga Font'])
     expect(menu(true, undefined, true).filter(row => row.shortcut?.startsWith('3-color ')).map(row => row.name)).toEqual(['Game Boy Tiles', 'NES Tiles'])
+    expect(menu(true, undefined, true, false, true).filter(row => row.shortcut?.startsWith('palettes ')).map(row => row.name)).toEqual(
+      ['TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'UFO', 'Glyphs 3', 'WOFF'])
     expect(menu().some(row => row.name.includes('SVG'))).toBe(false)
     expect(menu().some(row => row.shortcut?.includes('color'))).toBe(false)
     expect(menu(true, undefined, true, true).filter(row => row.shortcut?.startsWith('gray ')).map(row => row.name)).toEqual(['BDF', 'YAFF'])

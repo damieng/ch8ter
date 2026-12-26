@@ -2,7 +2,7 @@
 // font are divided into the stacked shapes those tables describe.
 
 import { bpr, getBit, setBit } from '../bitUtils'
-import { type FontColor, inkIndex, isFullText } from '../fontColor'
+import { type FontColor, inkIndex, isFullText, paletteSets } from '../fontColor'
 import { BinaryWriter } from './ttfUtils'
 
 /** COLR's palette index for "whatever color the text is". */
@@ -70,7 +70,8 @@ export function colorLayers(font: { fontData: Uint8Array; glyphWidth: number; gl
     .sort((a, b) => Number(isText(b)) - Number(isText(a)) || a - b)
   if (used.every(isText)) return []
 
-  const opaque = used.filter(index => (color.palette[index].rgba & 255) === 255)
+  // The same shapes serve every palette
+  const opaque = used.filter(index => paletteSets(color).every(set => (set.colors[index].rgba & 255) === 255))
   const translucent = used.filter(index => !opaque.includes(index))
   return [
     ...opaque.map((index, i) => ({ index, under: new Set(opaque.slice(i).filter(other => other === index || !isText(other))) })),
@@ -229,16 +230,27 @@ export function buildSvg(glyphs: ColorGlyph[], color: FontColor,
   return table
 }
 
+/** The palettes, with the default first. Only version 1 can say which background they suit. */
 export function buildCpal(color: FontColor): Uint8Array {
-  const entries = color.palette.slice(1)
-  const w = new BinaryWriter(14 + entries.length * 4)
-  w.u16(0) // version
-  w.u16(entries.length)
-  w.u16(1) // one palette
-  w.u16(entries.length)
-  w.u32(14)
-  w.u16(0) // the palette starts at the first color
-  for (const { rgba } of entries) {
+  const sets = paletteSets(color)
+  const typed = sets.some(set => set.light || set.dark)
+  const entries = color.palette.length - 1
+  const header = 12 + sets.length * 2 + (typed ? 12 : 0)
+  const colorStart = header + (typed ? sets.length * 4 : 0)
+  const w = new BinaryWriter(colorStart + sets.length * entries * 4)
+  w.u16(typed ? 1 : 0) // version
+  w.u16(entries)
+  w.u16(sets.length)
+  w.u16(sets.length * entries)
+  w.u32(colorStart)
+  sets.forEach((_, i) => w.u16(i * entries)) // first color of each palette
+  if (typed) {
+    w.u32(header) // palette types
+    w.u32(0) // no palette names
+    w.u32(0) // no color names
+    for (const { light, dark } of sets) w.u32((light ? 1 : 0) | (dark ? 2 : 0))
+  }
+  for (const { rgba } of sets.flatMap(set => set.colors.slice(1))) {
     w.u8(rgba >>> 8) // blue, green, red, alpha
     w.u8(rgba >>> 16)
     w.u8(rgba >>> 24)

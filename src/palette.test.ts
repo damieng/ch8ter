@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { bpr, getBit, setBit } from './bitUtils'
 import { execFillSpecial, specialGlyphs } from './fillSpecial'
+import { type FontColor, paletteSets, sameColor } from './fontColor'
 import { floodFill } from './glyphShapes'
 import { glyphToText } from './glyphText'
 import {
-  execAddColor, execAddColors, execMatchColors, execMergeColor, execMoveColor, execRecolor, execRemoveAllColor,
+  execAddColor, execAddColors, execAddPalette, execDefaultPalette, execPaletteBackground, execRemovePalette, selectPalette,
+  execMatchColors, execMergeColor, execMoveColor, execRecolor, execRemoveAllColor,
   execRemoveColor, execFollowText, missingColors, paletteRoom, starterPalette,
 } from './palette'
-import { type FontInstance, createFont, isDirty, paintIndex, pixelColor, setPixel } from './store'
+import { type FontInstance, createFont, isDirty, markDirty, paintIndex, pixelColor, saveFont, setPixel } from './store'
 import {
   beginPaintStroke, commitPaintStroke, execPasteGlyph, execTransformGlyph, redo, undo,
 } from './undoHistory'
@@ -209,6 +211,114 @@ describe('palette edits', () => {
     expect(colorsOf(font)).toEqual(COLORS)
     redo(font)
     expect(colorsOf(font)[0]).toBe(19999 * 256 + 255)
+  })
+})
+
+describe('several palettes', () => {
+  const BLUE = 0x0000ffff, WHITE = 0xffffffff, GRAY = 0x808080ff
+  const sets = (font: FontInstance) => paletteSets(font.color.value!).map(set => set.colors.slice(1).map(c => c.rgba))
+
+  /** The first palette is RED, GREEN and PINK. The second starts with BLUE and is in use. */
+  function twoPalettes() {
+    const font = makeFont(ROWS)
+    execAddPalette(font)
+    execRecolor(font, 1, BLUE)
+    return font
+  }
+
+  it('gives the same pixels other colors', () => {
+    const font = twoPalettes()
+    expect(sets(font)).toEqual([[RED, GREEN, PINK], [BLUE, GREEN, PINK]])
+    expect(font.color.value!.at).toBe(1)
+    expect(colorsOf(font)).toEqual([BLUE, GREEN, PINK])
+    const { pixels } = font.color.value!
+    selectPalette(font, 0)
+    expect(colorsOf(font)).toEqual([RED, GREEN, PINK])
+    expect(font.color.value!.pixels).toBe(pixels)
+    expect(sets(font)).toEqual([[RED, GREEN, PINK], [BLUE, GREEN, PINK]])
+  })
+
+  it('adds, moves and removes colors in every palette', () => {
+    const font = twoPalettes()
+    execAddColors(font, [{ rgba: WHITE }])
+    expect(sets(font)).toEqual([[RED, GREEN, PINK, WHITE], [BLUE, GREEN, PINK, WHITE]])
+    execMoveColor(font, 1, 3)
+    expect(sets(font)).toEqual([[GREEN, PINK, RED, WHITE], [GREEN, PINK, BLUE, WHITE]])
+    execMergeColor(font, 1, 3)
+    expect(sets(font)).toEqual([[PINK, RED, WHITE], [PINK, BLUE, WHITE]])
+    expect(look(font)).toEqual(['2200', '0210', '0010'])
+  })
+
+  it('keeps colors apart that only match in one palette', () => {
+    const font = twoPalettes()
+    selectPalette(font, 0)
+    execMatchColors(font, ['#ff0000', '#00ff00'])
+    expect(sets(font)).toEqual([[RED, GREEN, RED], [BLUE, GREEN, PINK]])
+  })
+
+  it('shares what follows the text color, and gives back separate colors after', () => {
+    const font = twoPalettes()
+    execFollowText(font, 1, true)
+    execRecolor(font, 1, 0x80)
+    selectPalette(font, 0)
+    expect(font.color.value!.palette[1]).toMatchObject({ rgba: 0x80, text: true })
+    execRecolor(font, 1, 0x40)
+    execFollowText(font, 1, false)
+    execRecolor(font, 1, GRAY)
+    expect(textOf(font)).toEqual([])
+    selectPalette(font, 1)
+    expect(textOf(font)).toEqual([])
+  })
+
+  const edits: Record<string, (f: FontInstance) => void> = {
+    recolor: f => execRecolor(f, 2, GRAY), add: f => execAddColor(f), move: f => execMoveColor(f, 1, 3), merge: f => execMergeColor(f, 1, 2),
+    match: f => execMatchColors(f, ['#ff0000']), 'text color': f => execFollowText(f, 2, true),
+    'add palette': f => execAddPalette(f), 'remove palette': f => execRemovePalette(f), default: f => execDefaultPalette(f),
+    background: f => execPaletteBackground(f, 'dark', true), 'remove all': f => execRemoveAllColor(f),
+  }
+  it.each(Object.entries(edits))('undoes and redoes %s, whichever palette is in use by then', (_, edit) => {
+    const font = twoPalettes()
+    const before = font.color.value
+    edit(font)
+    const after = font.color.value as FontColor | null
+    expect(sameColor(before, after)).toBe(false)
+    selectPalette(font, 0)
+    undo(font)
+    expect(sameColor(font.color.value, before)).toBe(true)
+    expect(font.color.value!.at).toBe(1)
+    selectPalette(font, 0)
+    redo(font)
+    expect(sameColor(font.color.value, after)).toBe(true)
+    expect(font.color.value?.at).toBe(after?.at)
+  })
+
+  it('keeps every palette when glyphs change', () => {
+    const font = twoPalettes()
+    font.paintColor.value = 3
+    setPixel(font, 0, 3, 0, true)
+    execTransformGlyph(font, 0, rotateCWBytes, 'Rotate')
+    expect(sets(font)).toEqual([[RED, GREEN, PINK], [BLUE, GREEN, PINK]])
+  })
+
+  it('is not an edit to look at another palette, but is one to change which is first', () => {
+    const font = twoPalettes()
+    saveFont(font)
+    selectPalette(font, 0)
+    markDirty(font)
+    expect(isDirty(font)).toBe(false)
+    selectPalette(font, 1)
+    execDefaultPalette(font)
+    expect(sets(font)).toEqual([[BLUE, GREEN, PINK], [RED, GREEN, PINK]])
+    expect(isDirty(font)).toBe(true)
+  })
+
+  it('has one plain palette again after removing the others', () => {
+    const font = twoPalettes()
+    execPaletteBackground(font, 'dark', true)
+    execRemovePalette(font)
+    expect(font.color.value).toEqual({ pixels: font.color.value!.pixels, palette: makeFont(ROWS).color.value!.palette })
+    execRemovePalette(font)
+    expect(colorsOf(font)).toEqual([RED, GREEN, PINK])
   })
 })
 

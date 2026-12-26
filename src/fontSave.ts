@@ -69,8 +69,12 @@ export const GRAY_FORMATS = new Set(['bdf', 'yaff'])
 /** Writers that keep the numbers of three colors, but not the colors themselves. */
 export const TILE_FORMATS = new Set(['gb', 'nes'])
 
-/** Whether opening the saved file again would give these colors back. */
+/** Color writers that keep every palette of a font. The rest write the one in use. */
+export const PALETTE_FORMATS = new Set(['ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff', 'ufo', 'ufoz', 'glyphs'])
+
+/** Whether the saved file holds all of these colors. */
 export function keepsColor(format: string, color: FontColor): boolean {
+  if (color.sets) return PALETTE_FORMATS.has(format)
   return COLOR_FORMATS.has(format) || (GRAY_FORMATS.has(format) && !!inkLevels(color)?.exact) ||
     (TILE_FORMATS.has(format) && keepsTileColors(color))
 }

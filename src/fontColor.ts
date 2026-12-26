@@ -16,21 +16,61 @@ export interface PaletteColor {
   text?: boolean
 }
 
+/** Other colors for the same glyphs, such as a set that suits dark backgrounds. */
+export interface PaletteSet {
+  /** Numbered like the palette in use. */
+  colors: PaletteColor[]
+  /** Web pages can ask for a palette meant for a light or dark background. */
+  light?: boolean
+  dark?: boolean
+}
+
 export interface FontColor {
   /** One palette index per pixel, row by row with no padding. */
   pixels: Uint8Array
-  /** Entry 0 is always transparent. */
+  /** The palette in use, which everything draws with. Entry 0 is always transparent. */
   palette: PaletteColor[]
+  /**
+   * Every palette of a font with several, the default first. Read them with
+   * paletteSets, because `palette` is more recent than its own copy in here.
+   */
+  sets?: PaletteSet[]
+  /** Which of `sets` is in use. */
+  at?: number
 }
 
 export const TRANSPARENT: PaletteColor = { rgba: 0 }
 /** Indices are bytes and 0 is transparent. */
 export const MAX_COLORS = 255
+/** With full palettes this many still fit in an OpenType table. */
+export const MAX_PALETTES = 256
 /** Color of ink that was added without choosing one. */
 export const DEFAULT_INK = 1
 
 export function cloneColor(color: FontColor | null): FontColor | null {
   return color && { ...color, pixels: color.pixels.slice() }
+}
+
+/** All of the font's palettes, the default first. What follows the text color does so in each. */
+export function paletteSets({ palette, sets, at }: FontColor): PaletteSet[] {
+  if (!sets) return [{ colors: palette }]
+  return sets.map((set, i) => i === at ? { ...set, colors: palette } : {
+    ...set,
+    colors: palette.map((entry, n) => {
+      const color = set.colors[n]
+      return !color || entry.text || n === 0 ? entry : color.text ? { rgba: color.rgba } : color
+    }),
+  })
+}
+
+/** The same pixels with these palettes, using number `at`. */
+export function withPalettes(pixels: Uint8Array, sets: PaletteSet[], at: number): FontColor {
+  return { pixels, palette: sets[at].colors, ...sets.length > 1 ? { sets, at } : {} }
+}
+
+/** The font as it looks in palette number `at`. */
+export function showPalette(color: FontColor, at: number): FontColor {
+  return !color.sets?.[at] || at === color.at ? color : withPalettes(color.pixels, paletteSets(color), at)
 }
 
 /** Palette index of an inked pixel, tolerating indices the palette doesn't have. */
@@ -93,11 +133,17 @@ export function nearestEntry(palette: PaletteColor[], { rgba, text }: PaletteCol
   return best
 }
 
+function samePalette(a: PaletteSet, b: PaletteSet): boolean {
+  return !a.light === !b.light && !a.dark === !b.dark && a.colors.length === b.colors.length &&
+    a.colors.every((c, i) => c.rgba === b.colors[i].rgba && c.name === b.colors[i].name && !c.text === !b.colors[i].text)
+}
+
+/** The same colors on the same pixels, whichever palette is in use. */
 export function sameColor(a: FontColor | null, b: FontColor | null): boolean {
   if (a === b) return true
   if (!a || !b) return false
-  return a.palette.length === b.palette.length &&
-    a.palette.every((c, i) => c.rgba === b.palette[i].rgba && c.name === b.palette[i].name && !c.text === !b.palette[i].text) &&
+  const sets = paletteSets(b)
+  return paletteSets(a).length === sets.length && paletteSets(a).every((set, i) => samePalette(set, sets[i])) &&
     a.pixels.length === b.pixels.length &&
     a.pixels.every((p, i) => p === b.pixels[i])
 }

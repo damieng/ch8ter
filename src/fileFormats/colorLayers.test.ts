@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { bpr, getBit, setBit } from '../bitUtils'
-import type { FontColor } from '../fontColor'
+import { type FontColor, withPalettes } from '../fontColor'
 import type { FontConversionData } from '../fontLoad'
-import { saveFontFileAsync } from '../fontSave'
+import { keepsColor, saveFontFileAsync } from '../fontSave'
 import { buildEditableOutlines } from './editableOutlines'
 import { colorLayers } from './colorLayers'
 
@@ -75,6 +75,63 @@ function table(bytes: Uint8Array, tag: string): DataView | null {
   }
   return null
 }
+
+describe('fonts with several palettes', () => {
+  /** Red and green, or blue and a translucent red. The second palette is in use. */
+  function several(flags = {}) {
+    const f = font([['12', '12']], [RED, GREEN])
+    f.color = withPalettes(f.color.pixels, [{ colors: f.color.palette },
+      { colors: [{ rgba: 0 }, { rgba: 0x0000ffff }, { rgba: 0xff000080 }], ...flags }], 1)
+    return f
+  }
+
+  it('only lays a color beneath others that are opaque in every palette', () => {
+    const f = several()
+    const stacked = (color: FontColor) => colorLayers(f, color, 0).map(l => [l.index, l.ink[0]])
+    expect(stacked(f.color)).toEqual([[1, 0x80], [2, 0x40]])
+    expect(stacked({ ...f.color, at: 0, palette: f.color.sets![0].colors })).toEqual([[1, 0x80], [2, 0x40]])
+    expect(stacked({ pixels: f.color.pixels, palette: f.color.sets![0].colors })).toEqual([[1, 0xc0], [2, 0x40]])
+  })
+
+  it('writes them all in CPAL, starting with the default', async () => {
+    const cpal = table(await saveFontFileAsync('ttf', several()) as Uint8Array, 'CPAL')!
+    // Version, entries, palettes and colors, then where each palette starts
+    expect([0, 2, 4, 6, 12, 14].map(at => cpal.getUint16(at))).toEqual([0, 2, 2, 4, 0, 2])
+    const colors = cpal.getUint32(8)
+    expect(cpal.byteLength).toBeGreaterThanOrEqual(colors + 16)
+    expect([0, 1, 2, 3].map(i => cpal.getUint32(colors + i * 4))).toEqual([0x0000ffff, 0x00ff00ff, 0xff0000ff, 0x0000ff80])
+  })
+
+  it('marks palettes for light and dark backgrounds with version 1', async () => {
+    const cpal = table(await saveFontFileAsync('cff', several({ dark: true })) as Uint8Array, 'CPAL')!
+    expect([cpal.getUint16(0), cpal.getUint32(20), cpal.getUint32(24)]).toEqual([1, 0, 0])
+    const types = cpal.getUint32(16)
+    expect([cpal.getUint32(types), cpal.getUint32(types + 4)]).toEqual([0, 2])
+    expect(cpal.getUint32(cpal.getUint32(8))).toBe(0x0000ffff)
+  })
+
+  it('draws SVG in the default palette', async () => {
+    const svg = new TextDecoder().decode(await saveFontFileAsync('otsvg', several()) as Uint8Array)
+    expect(svg).toContain('<path fill="#ff0000" d')
+    expect(svg).toContain('<path fill="#00ff00" d')
+    expect(svg).not.toContain('fill="#0000ff"')
+  })
+
+  it('counts as saved only in formats that keep every palette', () => {
+    const { color } = several()
+    for (const format of ['ttf', 'cff', 'cff2', 'woff', 'otsvg', 'ufo', 'glyphs']) expect(keepsColor(format, color), format).toBe(true)
+    for (const format of ['bmfont', 'amiga', 'bdf', 'gb', 'ch8']) expect(keepsColor(format, color), format).toBe(false)
+  })
+
+  it('writes them all in editable sources', async () => {
+    expect(await saveFontFileAsync('glyphs', several())).toContain(
+      'value = (((255,0,0,255), (0,255,0,255)),\n((0,0,255,255), (255,0,0,128)));')
+    const ufo = new TextDecoder().decode(await saveFontFileAsync('ufo', several()) as Uint8Array).replace(/\n/g, '')
+    const real = (...channels: number[]) => '<array>' + channels.map(c => `<real>${c}</real>`).join('') + '</array>'
+    expect(ufo).toContain(`colorPalettes</key><array><array>${real(1, 0, 0, 1)}${real(0, 1, 0, 1)}</array>` +
+      `<array>${real(0, 0, 1, 1)}${real(1, 0, 0, 0.50196)}</array></array>`)
+  })
+})
 
 describe('color outline export', () => {
   const colored = () => font([['11', '12'], ['33', '33'], ['..', '..'], ['13', '13']], [RED, GREEN, 0x112233ff], 3)

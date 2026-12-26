@@ -18,6 +18,7 @@ import {
   beginPaintStroke, commitPaintStroke, execClearGlyph, execClearSelection, execCopyRange, execDeleteSelection,
   execPasteGlyph, execTransformGlyph, execTransformSelection, redo, undo,
 } from './undoHistory'
+import { execAddPalette, execPaletteBackground, execRecolor, execRemovePalette } from './palette'
 
 const palette = [{ rgba: 0 }, { rgba: 0x112233ff }, { rgba: 0xff0000ff }, { rgba: 0x00ff0080, name: 'glass' }]
 
@@ -201,6 +202,23 @@ describe('storing color', () => {
     expect(g.dirty.value).toBe(true)
     execTransformGlyph(g, 0, flipYBytes, 'Flip Y')
     expect(g.dirty.value).toBe(false)
+  })
+
+  it('restores every palette, and what was saved before they changed', () => {
+    const f = colorFont([A])
+    execAddPalette(f)
+    execRecolor(f, 1, 0x0000ffff)
+    execPaletteBackground(f, 'dark', true)
+    const stored = JSON.parse(JSON.stringify(toStoredFonts([f])[0]))
+    const g = fontFromStored(stored)
+    expect(g.color.value).toEqual(f.color.value)
+    expect(g.dirty.value).toBe(true)
+    execRemovePalette(g)
+    expect(g.dirty.value).toBe(false)
+    // Builds that don't know about the others show the one in use
+    expect(stored.color.palette[1].rgba).toBe(0x0000ffff)
+    stored.color.at = 7
+    expect(fontFromStored(stored).color.value).toEqual({ pixels: f.color.value!.pixels, palette: f.color.value!.palette })
   })
 
   it('opens fonts stored when only one color could follow the text, and it was always solid', () => {
