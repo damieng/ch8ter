@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { bpr, getBit, setBit } from './bitUtils'
 import { execFillSpecial, specialGlyphs } from './fillSpecial'
-import { type FontColor, paletteSets, sameColor } from './fontColor'
+import { snapColor } from './fontColor'
 import { floodFill } from './glyphShapes'
 import { glyphToText } from './glyphText'
 import {
-  execAddColor, execAddColors, execAddPalette, execDefaultPalette, execPaletteBackground, execRemovePalette, selectPalette,
-  execMatchColors, execMergeColor, execMoveColor, execRecolor, execRemoveAllColor,
-  execRemoveColor, execFollowText, missingColors, paletteRoom, starterPalette,
+  colorsByUse, execUsePaint, execUseSwatches, noteColorUse, swapPaint,
+  execAddColors, paletteColors, paletteRoom,
 } from './palette'
-import { type FontInstance, createFont, isDirty, markDirty, paintIndex, pixelColor, saveFont, setPixel } from './store'
+import { type FontInstance, createFont, buttonPaint, pixelColor, setPixel } from './store'
 import {
   beginPaintStroke, commitPaintStroke, execPasteGlyph, execTransformGlyph, redo, undo,
 } from './undoHistory'
@@ -43,7 +42,7 @@ const colorsOf = (font: FontInstance) => font.color.value!.palette.slice(1).map(
 function state(font: FontInstance) {
   const c = font.color.value
   return {
-    ink: [...font.fontData.value], pick: font.paintColor.value,
+    ink: [...font.fontData.value], pick: font.paint.left.value,
     color: c && { pixels: [...c.pixels], palette: c.palette },
   }
 }
@@ -51,28 +50,15 @@ function state(font: FontInstance) {
 const ROWS = ['1200', '0230', '0030']
 
 describe('palette edits', () => {
-  it('starts a new color font with the palette that Add color gives a mono one', () => {
-    const font = makeFont(['0110'], null)
-    execAddColor(font)
-    expect(starterPalette()).toEqual(font.color.value!.palette)
-  })
-
   const edits: Record<string, (f: FontInstance) => void> = {
-    add: f => execAddColor(f),
+    add: f => execAddColors(f, [{ rgba: 0x010203ff }], 'Add color', 'left'),
     'add several': f => execAddColors(f, [{ rgba: 0x010203ff }, { rgba: 0x040506ff }]),
-    recolor: f => execRecolor(f, 2, 0x0000ff80),
-    'text color': f => execFollowText(f, 3, true),
-    'move later': f => execMoveColor(f, 1, 3),
-    'move earlier': f => execMoveColor(f, 3, 1),
-    merge: f => execMergeColor(f, 1, 3),
-    remove: f => execRemoveColor(f, 2),
-    match: f => execMatchColors(f, ['#ff0000', '#00ff00']),
-    'remove all': f => execRemoveAllColor(f),
+    match: f => execUseSwatches(f, { name: 'Two', colors: ['#00ff00', '#ff0000'] }),
   }
 
   it.each(Object.entries(edits))('%s keeps the shape, and undoes and redoes exactly', (_, edit) => {
     const font = makeFont(ROWS, COLORS, 1)
-    font.paintColor.value = 2
+    font.paint.left.value = 2
     execTransformGlyph(font, 0, rotateCWBytes, 'Rotate')
     const before = state(font)
     const live = new Map(font.glyphRotationLive)
@@ -84,7 +70,7 @@ describe('palette edits', () => {
       expect(p > 0).toBe(getBit(font.fontData.value, Math.floor(i / 4) * bpr(4), i % 4))
       expect(p).toBeLessThan(after.color!.palette.length)
     })
-    expect(paintIndex(font)).toBe(after.color ? after.pick : 1)
+    expect(buttonPaint(font, 'left')).toBe(after.pick)
 
     // Painting between the two must not leak into the saved states
     beginPaintStroke(font, 0)
@@ -102,223 +88,151 @@ describe('palette edits', () => {
     expect(state(font)).toEqual(painted)
   })
 
-  it('makes a mono font color, with its ink still in the text color', () => {
+  it('leaves mono fonts mono', () => {
     const font = makeFont(['1100', '0010'], null)
-    expect(execAddColor(font)).toBe(true)
-    expect(look(font)).toEqual(['1100', '0010'])
-    expect(textOf(font)).toEqual([1])
-    expect(font.color.value!.palette).toHaveLength(3)
-    expect(font.paintColor.value).toBe(2)
-    expect(isDirty(font)).toBe(true)
-    execRemoveAllColor(font)
+    expect(execAddColors(font, [{ rgba: RED }])).toBe(false)
+    execUseSwatches(font, { name: 'Two', colors: ['#00ff00', '#ff0000'] })
+    execUseSwatches(font, null)
     expect(font.color.value).toBeNull()
-    expect(isDirty(font)).toBe(false)
-  })
-
-  it('adds colors that differ, and stops when the palette is full', () => {
-    const font = makeFont(ROWS)
-    execAddColor(font)
-    execAddColor(font)
-    expect(new Set(colorsOf(font)).size).toBe(5)
-    expect(paletteRoom(font.color.value)).toBe(250)
-    expect(execAddColors(font, Array.from({ length: 251 }, (_, i) => ({ rgba: i })))).toBe(false)
-    expect(execAddColors(font, Array.from({ length: 250 }, (_, i) => ({ rgba: i })))).toBe(true)
-    expect(execAddColor(font)).toBe(false)
-    expect(font.color.value!.palette).toHaveLength(256)
-  })
-
-  it('renumbers the pixels, text color and current color when a color moves', () => {
-    const font = makeFont(ROWS, COLORS, 3)
-    font.paintColor.value = 1
-    execMoveColor(font, 1, 3)
-    expect(colorsOf(font)).toEqual([GREEN, PINK, RED])
-    expect(look(font)).toEqual(['3100', '0120', '0020'])
-    expect(textOf(font)).toEqual([2])
-    expect(font.paintColor.value).toBe(3)
-  })
-
-  it('lets several colors follow the text, each at its own opacity', () => {
-    const font = makeFont(ROWS, [0xff000080, GREEN, 0x000000ff], 3)
-    execFollowText(font, 1, true)
-    execRecolor(font, 1, 0xff000040)
-    expect(font.color.value!.palette[1]).toEqual({ rgba: 0xff000040, text: true })
-    expect(textOf(font)).toEqual([1, 3])
-    execFollowText(font, 3, false)
-    expect(textOf(font)).toEqual([1])
-    execFollowText(font, 0, true)
-    expect(textOf(font)).toEqual([1])
-  })
-
-  it('gives the pixels of a removed text shade the nearest other shade, whatever stands in for it', () => {
-    const font = makeFont(ROWS, [0xff000080, 0xff0000ff, 0x00000060], 1, 3)
-    execRemoveColor(font, 1)
-    expect(look(font)).toEqual(['2100', '0120', '0020'])
-    expect(textOf(font)).toEqual([2])
-  })
-
-  it('leaves the transparent entry where it is', () => {
-    const font = makeFont(ROWS)
-    execMoveColor(font, 0, 2)
-    execMoveColor(font, 2, 0)
-    execMergeColor(font, 1, 0)
-    execRemoveColor(font, 0)
-    execRecolor(font, 0, RED)
     expect(undo(font)).toBe(false)
   })
 
-  it('gives the pixels of a removed color the most similar one', () => {
+  it('stops adding when the palette is full', () => {
     const font = makeFont(ROWS)
-    execRemoveColor(font, 1)
-    expect(colorsOf(font)).toEqual([GREEN, PINK])
-    expect(look(font)).toEqual(['2100', '0120', '0020'])
-    execRemoveColor(font, 1)
-    execRemoveColor(font, 1)
-    expect(colorsOf(font)).toEqual([PINK])
-  })
-
-  it('gives merged pixels the chosen color', () => {
-    const font = makeFont(ROWS, COLORS, 1)
-    execMergeColor(font, 1, 2)
-    expect(look(font)).toEqual(['1100', '0120', '0020'])
-    expect(textOf(font)).toEqual([])
-  })
-
-  it('matches colors to a machine, joining those that become the same', () => {
-    const font = makeFont(ROWS, [0xff000080, GREEN, PINK, 0x123456ff], 4)
-    execMatchColors(font, ['#000000', '#ff0000', '#00ff00'])
-    expect(colorsOf(font)).toEqual([RED, GREEN, 0x123456ff])
-    expect(look(font)).toEqual(['1200', '0210', '0010'])
-    expect(textOf(font)).toEqual([3])
-    const steps = font.undoHistory.list().length
-    execMatchColors(font, ['#000000', '#ff0000', '#00ff00'])
-    expect(font.undoHistory.list()).toHaveLength(steps)
-  })
-
-  it('lists machine colors the palette lacks once each', () => {
-    const color = makeFont(ROWS, COLORS, 2).color.value!
-    expect(missingColors(color, ['#ff0000', '#00ff00', '#000000', '#000000']).map(c => c.rgba)).toEqual([GREEN, 0xff])
-  })
-
-  it('undoes one visit to the color panel as one step', () => {
-    const font = makeFont(ROWS)
-    const visit = {}
-    for (let i = 0; i < 20000; i++) execRecolor(font, 1, (i * 256 + 255) >>> 0, visit)
-    execRecolor(font, 1, 0x999999ff, {})
-    expect(font.undoHistory.list()).toHaveLength(2)
-    undo(font)
-    expect(colorsOf(font)[0]).toBe(19999 * 256 + 255)
-    undo(font)
-    expect(colorsOf(font)).toEqual(COLORS)
-    redo(font)
-    expect(colorsOf(font)[0]).toBe(19999 * 256 + 255)
+    const colors = (length: number) => Array.from({ length }, (_, i) => ({ rgba: i }))
+    expect(paletteRoom(font.color.value!)).toBe(252)
+    expect(execAddColors(font, colors(253))).toBe(false)
+    expect(execAddColors(font, colors(252))).toBe(true)
+    expect(execAddColors(font, colors(1))).toBe(false)
+    expect(font.color.value!.palette).toHaveLength(256)
   })
 })
 
-describe('several palettes', () => {
-  const BLUE = 0x0000ffff, WHITE = 0xffffffff, GRAY = 0x808080ff
-  const sets = (font: FontInstance) => paletteSets(font.color.value!).map(set => set.colors.slice(1).map(c => c.rgba))
+describe('a color for each mouse button', () => {
+  const PURPLE = 0x9333eaff
 
-  /** The first palette is RED, GREEN and PINK. The second starts with BLUE and is in use. */
-  function twoPalettes() {
+  it('starts with ink on the left and an eraser on the right, in mono fonts too', () => {
+    for (const font of [makeFont(ROWS), makeFont(ROWS, null)])
+      expect([buttonPaint(font, 'left'), buttonPaint(font, 'right')]).toEqual([1, 0])
+    const mono = makeFont(ROWS, null)
+    mono.paint.right.value = 2
+    expect(buttonPaint(mono, 'right')).toBe(0)
+  })
+
+  it('swaps them', () => {
     const font = makeFont(ROWS)
-    execAddPalette(font)
-    execRecolor(font, 1, BLUE)
-    return font
-  }
+    font.paint.left.value = { rgba: PURPLE }
+    swapPaint(font)
+    expect([buttonPaint(font, 'left'), buttonPaint(font, 'right')]).toEqual([0, { rgba: PURPLE }])
+  })
 
-  it('gives the same pixels other colors', () => {
-    const font = twoPalettes()
-    expect(sets(font)).toEqual([[RED, GREEN, PINK], [BLUE, GREEN, PINK]])
-    expect(font.color.value!.at).toBe(1)
-    expect(colorsOf(font)).toEqual([BLUE, GREEN, PINK])
-    const { pixels } = font.color.value!
-    selectPalette(font, 0)
+  it('knows a color that the palette has already', () => {
+    const font = makeFont(ROWS, COLORS, 3)
+    font.paint.right.value = { rgba: GREEN }
+    expect(buttonPaint(font, 'right')).toBe(2)
+    font.paint.right.value = { rgba: PINK }
+    expect(buttonPaint(font, 'right')).toEqual({ rgba: PINK })
+  })
+
+  it('adds a new color when it is painted, as part of the same undo step', () => {
+    const font = makeFont(ROWS)
+    font.paint.right.value = { rgba: PURPLE }
     expect(colorsOf(font)).toEqual([RED, GREEN, PINK])
-    expect(font.color.value!.pixels).toBe(pixels)
-    expect(sets(font)).toEqual([[RED, GREEN, PINK], [BLUE, GREEN, PINK]])
-  })
-
-  it('adds, moves and removes colors in every palette', () => {
-    const font = twoPalettes()
-    execAddColors(font, [{ rgba: WHITE }])
-    expect(sets(font)).toEqual([[RED, GREEN, PINK, WHITE], [BLUE, GREEN, PINK, WHITE]])
-    execMoveColor(font, 1, 3)
-    expect(sets(font)).toEqual([[GREEN, PINK, RED, WHITE], [GREEN, PINK, BLUE, WHITE]])
-    execMergeColor(font, 1, 3)
-    expect(sets(font)).toEqual([[PINK, RED, WHITE], [PINK, BLUE, WHITE]])
-    expect(look(font)).toEqual(['2200', '0210', '0010'])
-  })
-
-  it('keeps colors apart that only match in one palette', () => {
-    const font = twoPalettes()
-    selectPalette(font, 0)
-    execMatchColors(font, ['#ff0000', '#00ff00'])
-    expect(sets(font)).toEqual([[RED, GREEN, RED], [BLUE, GREEN, PINK]])
-  })
-
-  it('shares what follows the text color, and gives back separate colors after', () => {
-    const font = twoPalettes()
-    execFollowText(font, 1, true)
-    execRecolor(font, 1, 0x80)
-    selectPalette(font, 0)
-    expect(font.color.value!.palette[1]).toMatchObject({ rgba: 0x80, text: true })
-    execRecolor(font, 1, 0x40)
-    execFollowText(font, 1, false)
-    execRecolor(font, 1, GRAY)
-    expect(textOf(font)).toEqual([])
-    selectPalette(font, 1)
-    expect(textOf(font)).toEqual([])
-  })
-
-  const edits: Record<string, (f: FontInstance) => void> = {
-    recolor: f => execRecolor(f, 2, GRAY), add: f => execAddColor(f), move: f => execMoveColor(f, 1, 3), merge: f => execMergeColor(f, 1, 2),
-    match: f => execMatchColors(f, ['#ff0000']), 'text color': f => execFollowText(f, 2, true),
-    'add palette': f => execAddPalette(f), 'remove palette': f => execRemovePalette(f), default: f => execDefaultPalette(f),
-    background: f => execPaletteBackground(f, 'dark', true), 'remove all': f => execRemoveAllColor(f),
-  }
-  it.each(Object.entries(edits))('undoes and redoes %s, whichever palette is in use by then', (_, edit) => {
-    const font = twoPalettes()
-    const before = font.color.value
-    edit(font)
-    const after = font.color.value as FontColor | null
-    expect(sameColor(before, after)).toBe(false)
-    selectPalette(font, 0)
+    const { ink, added } = execUsePaint(font, 'right')
+    expect([ink, added]).toEqual([4, true])
+    beginPaintStroke(font, 0)
+    setPixel(font, 0, 3, 0, true, ink)
+    expect(commitPaintStroke(font)).toBe(true)
+    font.undoHistory.join()
+    expect(font.undoHistory.list().map(e => e.name)).toEqual(['Paint'])
+    expect(execUsePaint(font, 'right')).toEqual({ ink: 4, added: false })
     undo(font)
-    expect(sameColor(font.color.value, before)).toBe(true)
-    expect(font.color.value!.at).toBe(1)
-    selectPalette(font, 0)
-    redo(font)
-    expect(sameColor(font.color.value, after)).toBe(true)
-    expect(font.color.value?.at).toBe(after?.at)
-  })
-
-  it('keeps every palette when glyphs change', () => {
-    const font = twoPalettes()
-    font.paintColor.value = 3
-    setPixel(font, 0, 3, 0, true)
-    execTransformGlyph(font, 0, rotateCWBytes, 'Rotate')
-    expect(sets(font)).toEqual([[RED, GREEN, PINK], [BLUE, GREEN, PINK]])
-  })
-
-  it('is not an edit to look at another palette, but is one to change which is first', () => {
-    const font = twoPalettes()
-    saveFont(font)
-    selectPalette(font, 0)
-    markDirty(font)
-    expect(isDirty(font)).toBe(false)
-    selectPalette(font, 1)
-    execDefaultPalette(font)
-    expect(sets(font)).toEqual([[BLUE, GREEN, PINK], [RED, GREEN, PINK]])
-    expect(isDirty(font)).toBe(true)
-  })
-
-  it('has one plain palette again after removing the others', () => {
-    const font = twoPalettes()
-    execPaletteBackground(font, 'dark', true)
-    execRemovePalette(font)
-    expect(font.color.value).toEqual({ pixels: font.color.value!.pixels, palette: makeFont(ROWS).color.value!.palette })
-    execRemovePalette(font)
+    expect(look(font)).toEqual(ROWS)
     expect(colorsOf(font)).toEqual([RED, GREEN, PINK])
+    expect(buttonPaint(font, 'right')).toEqual({ rgba: PURPLE })
+    redo(font)
+    expect(look(font)).toEqual(['1204', '0230', '0030'])
+    expect(colorsOf(font)).toEqual([RED, GREEN, PINK, PURPLE])
+    expect(buttonPaint(font, 'right')).toBe(4)
+  })
+
+  it('uses the nearest color of a full palette', () => {
+    const font = makeFont(ROWS)
+    execAddColors(font, Array.from({ length: 252 }, (_, i) => ({ rgba: i * 256 + 255 })))
+    font.paint.left.value = { rgba: 0xfe0101ff }
+    expect(execUsePaint(font, 'left')).toEqual({ ink: 1, added: false })
+  })
+
+  it('lists the latest colors first, and keeps track when the palette changes', () => {
+    const font = makeFont(ROWS)
+    expect(colorsByUse(font)).toEqual([1, 2, 3])
+    noteColorUse(font, 2)
+    noteColorUse(font, 3)
+    noteColorUse(font, 0)
+    expect(colorsByUse(font)).toEqual([3, 2, 1])
+    // Both reds become one color
+    execUseSwatches(font, { name: 'Two', colors: ['#00ff00', '#ff0000'] })
+    expect(colorsByUse(font)).toEqual([1, 2])
+    undo(font)
+    expect(colorsByUse(font)).toEqual([3, 2, 1])
+  })
+
+  it('leaves the buttons alone when undoing an added color', () => {
+    const font = makeFont(ROWS)
+    execAddColors(font, [{ rgba: PURPLE }])
+    font.paint.left.value = 3
+    undo(font)
+    expect(buttonPaint(font, 'left')).toBe(3)
+  })
+})
+
+describe('the palette of a computer', () => {
+  const tiny = { name: 'Tiny', colors: ['#000000', '#ff0000', '#00ff00', '#ffffff'] }
+
+  it('changes the colors to the nearest it has, and offers the rest without adding them', () => {
+    const font = makeFont(ROWS, [0xd01010ff, GREEN, PINK], 2)
+    font.paint.left.value = 3
+    execUseSwatches(font, tiny)
+    expect(font.color.value!.swatches).toBe(tiny)
+    expect(colorsOf(font)).toEqual([RED, GREEN])
+    expect(look(font)).toEqual(['1200', '0210', '0010'])
+    expect(textOf(font)).toEqual([2])
+    expect(buttonPaint(font, 'left')).toBe(1)
+    undo(font)
+    expect(look(font)).toEqual(ROWS)
+    expect(font.color.value!.swatches).toBeUndefined()
+    redo(font)
+    expect(font.color.value!.swatches).toBe(tiny)
+  })
+
+  it('snaps a mixed color to the nearest in it, or to the font\'s own', () => {
+    const { value } = makeFont(ROWS, [0xc01010ff, GREEN, 0x00000080], 3).color
+    expect(snapColor(value!, { rgba: 0xee0000ff })).toEqual({ rgba: 0xc01010ff })
+    expect(snapColor({ ...value!, swatches: tiny }, { rgba: 0xee000090 })).toEqual({ rgba: RED })
+    expect(snapColor(value!, { rgba: 0x000000ff })).not.toMatchObject({ text: true })
+    expect(snapColor(makeFont(ROWS, [0xff], 1).color.value!, { rgba: RED })).toBeNull()
+  })
+
+  it('saves its colors, then any others the font has', () => {
+    const color = { ...makeFont(ROWS, [RED, 0x12345680, 0xff], 3).color.value!, swatches: tiny }
+    expect(paletteColors(color)).toEqual([...tiny.colors, '#123456'])
+    expect(paletteColors({ ...color, swatches: undefined })).toEqual(['#ff0000', '#123456'])
+  })
+
+  it('stays when colors and glyphs change, until another is chosen', () => {
+    const font = makeFont(ROWS, [RED, GREEN, 0xffffffff])
+    execUseSwatches(font, tiny)
+    expect(colorsOf(font)).toEqual([RED, GREEN, 0xffffffff])
+    font.paint.left.value = { rgba: 0x000000ff }
+    execUsePaint(font, 'left')
+    execTransformGlyph(font, 0, rotateCWBytes, 'Rotate')
+    expect(font.color.value!.swatches).toBe(tiny)
+    const steps = font.undoHistory.list().length
+    execUseSwatches(font, tiny)
+    expect(font.undoHistory.list()).toHaveLength(steps)
+    execUseSwatches(font, null)
+    expect(font.color.value!.swatches).toBeUndefined()
+    expect(colorsOf(font)).toEqual([RED, GREEN, 0xffffffff, 0x000000ff])
   })
 })
 
@@ -336,9 +250,9 @@ describe('filling with a color', () => {
 describe('ink added by commands', () => {
   it('uses the current color, or the first when that is set to erase', () => {
     const font = makeFont(['1200', '0230'])
-    font.paintColor.value = 3
+    font.paint.left.value = 3
     execTransformGlyph(font, 0, invertBytes, 'Invert')
-    font.paintColor.value = 0
+    font.paint.left.value = 0
     expect(look(font)).toEqual(['0033', '3003'])
     execTransformGlyph(font, 0, invertBytes, 'Invert')
     expect(look(font)).toEqual(['1100', '0110'])
@@ -351,12 +265,12 @@ describe('ink added by commands', () => {
     const font = createFont(new Uint8Array(96 * 8), 'f.ch8', 32, 8, 8, {
       charset: 'zx', color: { pixels: new Uint8Array(96 * 64), palette: [0, ...COLORS].map(rgba => ({ rgba })) },
     })
-    font.paintColor.value = 2
+    font.paint.left.value = 2
     execFillSpecial(font, null)
     const { index } = specialGlyphs(font, 'zx').find(g => g.bitmap.some(b => b))!
     const used = () => new Set(font.color.value!.pixels.subarray(index * 64, (index + 1) * 64))
     expect(used()).toEqual(new Set([0, 2]))
-    font.paintColor.value = 3
+    font.paint.left.value = 3
     undo(font)
     redo(font)
     expect(used()).toEqual(new Set([0, 2]))
@@ -397,10 +311,10 @@ describe('copying glyphs in color', () => {
     expect(look(mono)).toEqual(['1100', '0110', '0010'])
 
     const color = makeFont(['0000', '0000', '0000'])
-    color.paintColor.value = 3
+    color.paint.left.value = 3
     execPasteGlyph(color, 0, glyphToText(mono, 0))
     expect(look(color)).toEqual(['3300', '0330', '0030'])
-    color.paintColor.value = 0
+    color.paint.left.value = 0
     execPasteGlyph(color, 0, glyphToText(mono, 0))
     expect(look(color)).toEqual(['1100', '0110', '0010'])
   })

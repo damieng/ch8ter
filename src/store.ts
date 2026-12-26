@@ -774,7 +774,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
 // These are pure functions of a FontInstance; they live in their own module
 // and are re-exported here so the many existing `from './store'` imports hold.
 export {
-  calcMissingMetrics, recalcMetrics, glyphCount, getPixel, pixelColor, paintIndex, newInkIndex,
+  calcMissingMetrics, recalcMetrics, glyphCount, getPixel, pixelColor, buttonPaint, newInkIndex,
   glyphAdvance, setGlyphAdvance, setPixel, isDirty, markDirty, markPropertiesDirty, saveFont,
   resizeFont, fontToConversionData,
 } from './fontOps'

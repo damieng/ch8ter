@@ -3,7 +3,8 @@
 import { batch } from '@preact/signals'
 import { bpr, setBit } from './bitUtils'
 import { type FontColor, TRANSPARENT, cssColor } from './fontColor'
-import { type FontInstance, glyphCount, markDirty, openFont } from './store'
+import { openRecolored } from './createVariants'
+import { type FontInstance, glyphCount } from './store'
 
 export interface UsedColor {
   /** Palette entry in the font. */
@@ -42,7 +43,6 @@ export function splitFont(font: FontInstance, indices: number[]): FontInstance[]
   const color = font.color.value
   if (!color) return []
   const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
   const stride = bpr(w)
   return batch(() => indices.map(index => {
     const ink = new Uint8Array(font.fontData.value.length)
@@ -55,25 +55,6 @@ export function splitFont(font: FontInstance, indices: number[]): FontInstance[]
     const { rgba, text } = color.palette[index]
     const solid = (rgba & 255) === 255
     const suffix = text ? 'text' + (solid ? '' : cssColor(rgba).slice(7)) : cssColor(rgba).slice(1, solid ? 7 : 9)
-    const split = openFont(ink, font.fileName.value.replace(/(\.\w+)?$/, `-${suffix}$1`), font.startChar.value, w, h, {
-      color: { pixels, palette: [TRANSPARENT, color.palette[index]] },
-      meta: structuredClone(font.meta.value) ?? undefined,
-      encodings: font.encodings.value?.slice(),
-      glyphMeta: structuredClone(font.glyphMeta.value) ?? undefined,
-      spacing: font.spacing.value,
-      tracking: font.tracking.value,
-      charset: font.charset.value,
-      populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
-      hideEmpty: font.hideEmpty.value,
-    })
-    // One color is only part of each letter, so its shapes say nothing about the metrics
-    for (const metric of ['baseline', 'ascender', 'capHeight', 'xHeight', 'numericHeight', 'descender'] as const) {
-      split[metric].value = font[metric].value
-    }
-    // No file holds this yet, so ask before closing it
-    split.savedSnapshot.value = new Uint8Array(ink.length)
-    split.savedColor.value = null
-    markDirty(split)
-    return split
+    return openRecolored(font, suffix, { pixels, palette: [TRANSPARENT, color.palette[index]] }, ink)
   }))
 }

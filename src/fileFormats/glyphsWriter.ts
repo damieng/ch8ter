@@ -1,4 +1,4 @@
-import { type FontColor, isFullText, paletteSets } from '../fontColor'
+import { type FontColor, isFullText } from '../fontColor'
 import type { FontConversionData } from '../fontLoad'
 import { buildEditableOutlines, type EditableGlyph } from './editableOutlines'
 
@@ -75,9 +75,8 @@ export function writeGlyphs(font: FontConversionData): string {
   }
   const { color } = font
   if (color && glyphs.some(g => g.layers.length)) {
-    const palettes = paletteSets(color).map(({ colors }) => `(${colors.slice(1)
-      .map(({ rgba }) => `(${[24, 16, 8, 0].map(shift => rgba >>> shift & 255).join(',')})`).join(', ')})`)
-    lines.push(`customParameters = ({ name = "Color Palettes"; value = (${palettes.join(',\n')}); });`)
+    const colors = color.palette.slice(1).map(({ rgba }) => `(${[24, 16, 8, 0].map(shift => rgba >>> shift & 255).join(',')})`)
+    lines.push(`customParameters = ({ name = "Color Palettes"; value = ((${colors.join(', ')})); });`)
   }
   lines.push('glyphs = (', glyphs.map((glyph, id) => glyphSource(glyph, id, color)).join(',\n'), ');', '}', '')
   return lines.join('\n')

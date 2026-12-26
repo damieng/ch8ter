@@ -1,10 +1,10 @@
 # Color font support: research and plan
 
-Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, Game Boy and NES tiles, color in Glyphs and UFO files, and multiple palettes are built. Nothing in the plan is left.
+Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, Game Boy and NES tiles, and color in Glyphs and UFO files are built. Multiple palettes and a palette editor were built and then removed to keep the app simple.
 
 ## Summary
 
-- **Indexed color, not RGB.** Up to 255 colors plus transparent, stored as one index per pixel. A font can hold several palettes for the same pixels.
+- **Indexed color, not RGB.** Up to 255 colors plus transparent, stored as one index per pixel.
 - **Alpha belongs to palette entries.** Each entry is RGBA. There is no separate per-pixel alpha channel.
 - **Color TrueType is real and we can export it.** Use COLR version 0 with CPAL, and version 1 only for translucent text color. All current major browsers support it, and it is an indexed format, so it matches our model exactly.
 - **Keep today's 1-bit `fontData` and add color beside it.** Every existing writer, metric and mono feature keeps working, and sees the glyph's silhouette.
@@ -96,9 +96,8 @@ interface PaletteColor {
 
 interface FontColor {
   pixels: Uint8Array    // one byte per pixel, 0 = transparent
-  palette: PaletteColor[]   // the one in use; entry 0 is always transparent
-  sets?: PaletteSet[]       // every palette, when there are several
-  at?: number               // which of them is in use
+  palette: PaletteColor[]   // entry 0 is always transparent
+  swatches?: Swatches       // name and colors of the palette chosen to draw from
 }
 
 // FontInstance:       color: Signal<FontColor | null>
@@ -145,21 +144,21 @@ Following the text color is worth having from the start. COLR, Amiga (`ctf_FgCol
 - Align on the baseline and grow the cell to fit everything.
 - Take advance widths from the base font, or use the widest.
 
+**Create Color Font** and **Create Monochrome Font** (built) open a copy of the other kind, with identical metrics. A font never changes kind itself.
+
 **Split Font…** (built) opens one font per chosen color, all with identical metrics, and leaves the original open. Each stays a color font with a single palette entry, holding only that color's pixels. Mono formats save its shape.
 
 A later option could give each font the seam-free stacked layers instead, for overlaying text boxes in InDesign and similar apps.
 
 ### Painting and palette (built)
 
-- Add a palette strip to the glyph editor. Every existing tool draws with the current color.
-- Keep the current pencil rule: starting on a pixel that already has the current color erases.
+- Give the left and right mouse buttons a color each, shown as swatches on the glyph editor's toolbar. Every tool draws with the color of the button pressed. A new color joins the palette when it is first drawn with.
+- Keep the current pencil rule: starting on a pixel that already has the button's color erases. Ctrl+Shift always erases.
 - Add an eyedropper. Fill works on connected pixels of the same color.
-- Palette editor: add, remove, reorder, merge, set RGBA and mark the text color.
-- Choose single colors from `COLOR_SYSTEMS`, add a whole palette, or snap the font to the nearest colors in one.
+- Draw from a machine's palette or one loaded from a file, chosen in the font window. Colors the font has already change to the nearest in it. The font remembers it, but only gains the colors that are drawn with. The Atari 8-bit has 256, more than a font can hold.
 - Show a checkerboard behind color fonts in the grid and editor, because white pixels disappear on the pale gray used for mono fonts.
 - Copy and paste keeps color between glyphs. The clipboard text lists the colors below the shape, so it works between browser tabs. Pasting into another font matches the nearest palette entries.
-- Removing a color gives its pixels the nearest one left, so a glyph never loses its shape.
-- Invert, Fill Special and pasted mono glyphs use the current color.
+- Invert, Fill Special and pasted mono glyphs use the left button's color.
 
 ### Preview
 
@@ -210,9 +209,9 @@ Each phase can ship on its own.
 |---|---|---|
 | **1. Foundation** | Data model, undo, transforms, persistence, drawing, preview, Combine Fonts | Large |
 | **2. Export** | COLR in TTF, OTF and WOFF, color PNG and BMFont, Save As labels | Medium |
-| **3. Painting** | Palette strip and editor, eyedropper, color copy and paste | Medium |
+| **3. Painting** | A color for each mouse button, palettes, eyedropper, color copy and paste | Medium |
 | **4. Import** | Color PNG, Amiga (read and write), BMFont including `chnl` | Medium |
-| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Game Boy and NES tiles (built), Glyphs and UFO color (built), multiple palettes (built) | Pick by demand |
+| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Game Boy and NES tiles (built), Glyphs and UFO color (built) | Pick by demand |
 
 Checks for each phase:
 
@@ -226,6 +225,7 @@ Checks for each phase:
 - **RGB or per-pixel alpha.** Only sbix and CBDT could carry it, and Firefox supports neither.
 - **COLR v1's gradients, transforms and blending.** Safari lacks them. Ch8ter uses version 1 only for the text color at an opacity, which version 0 can't describe, and keeps version 0 records beside it.
 - **Importing COLR or SVG outlines.** ch8ter does not import outlines at all.
+- **Several palettes in one font, and editing a palette entry in place.** Both were built, then removed as more than the app needs. Commit `d2833c3` has the several palettes.
 - **Hardware attribute limits**, such as two colors per ZX Spectrum cell. A checker could come later.
 
 ## Status
@@ -249,8 +249,6 @@ Fonts with translucent text color drew with every pixel correct in Edge 158 and 
 Game Boy and NES tiles follow Pan Docs and the NESdev wiki, and read the worked example from each correctly. They have not been tried with a commercial ROM or a file from another tile editor. Both consoles use 2 bits per pixel. The 4-bit tiles of the SNES, Mega Drive and Game Boy Advance are not supported.
 
 Color UFO and Glyphs files were checked by painting their layers back into pixels, with none wrong in 12 generated fonts. The UFO files were read by fontTools' validating reader, which also built COLR tables from their color keys. The Glyphs files were read by a parser written from the published grammar. Neither has been opened in Glyphs or another font editor, or built with fontmake.
-
-Fonts with three palettes, one marked for light backgrounds and one for dark, drew with every pixel correct in Edge and Firefox as TTF, both kinds of OTF and WOFF. That covered `font-palette` set to `normal`, `light`, `dark` and a palette chosen by number. fontTools read the same palettes back from each font, and from a UFO.
 
 Limits that show up in the app:
 

@@ -350,15 +350,16 @@ export function beginPaintStroke(font: FontInstance, glyphIndex: number) {
   }
 }
 
-export function commitPaintStroke(font: FontInstance) {
-  if (!pendingStroke || pendingStroke.font !== font) { pendingStroke = null; return }
+/** False when the stroke changed nothing, which leaves no undo step. */
+export function commitPaintStroke(font: FontInstance): boolean {
+  if (!pendingStroke || pendingStroke.font !== font) { pendingStroke = null; return false }
   const { index, before, prevLive } = pendingStroke
   const after = snapshotGlyph(font, index)
   pendingStroke = null
   // Don't push if nothing changed
   const changed = before.ink.some((b, i) => b !== after.ink[i]) ||
     before.indices?.some((b, i) => b !== after.indices?.[i])
-  if (!changed) return
+  if (!changed) return false
   // Assign new references so the pixel signals fire for all subscribers
   // (tiles, preview, localStorage persistence).  During the stroke itself,
   // setPixel mutated in place and only bumped paintVersion.
@@ -379,6 +380,7 @@ export function commitPaintStroke(font: FontInstance) {
     },
   }
   font.undoHistory.push(cmd)
+  return true
 }
 
 // --- Undo/Redo entry points ---

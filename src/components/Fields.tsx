@@ -155,19 +155,24 @@ export function RadioGroup<T extends string>({ label, options, value, onChange }
   )
 }
 
-export function RangeField({ label, value, min, max, formatted, onChange, onPointerUp }: {
+export function RangeField({ label, showLabel, value, min, max, formatted, track, onChange, onPointerUp }: {
   label: string
+  showLabel?: boolean
   value: number
   min: number
   max: number
   formatted: string
+  /** CSS image to draw as the slider's track. */
+  track?: string
   onChange: (value: number) => void
   onPointerUp?: () => void
 }) {
   const id = useId()
   return (
     <div class="field-range">
+      {showLabel && <label for={id}>{label}</label>}
       <input id={id} type="range" aria-label={label} aria-valuetext={formatted}
+        data-track={track ? '' : undefined} style={track ? { '--track': track } : undefined}
         min={min} max={max} value={value} onInput={e => onChange(e.currentTarget.valueAsNumber)}
         onPointerUp={onPointerUp} />
       <output for={id}>{formatted}</output>

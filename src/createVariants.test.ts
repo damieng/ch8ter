@@ -3,10 +3,11 @@ import { createFont } from './fontModel'
 import { getPixel, setPixel, glyphCount, glyphAdvance } from './fontOps'
 import { glyphToText } from './glyphText'
 import type { FontColor } from './fontColor'
+import { starterPalette } from './palette'
 import { removeAllFonts, fonts } from './store'
 import {
   createBoldVariant, createOutlineVariant, createObliqueVariant,
-  createProportionalVariant, createMonospaceVariant,
+  createProportionalVariant, createMonospaceVariant, createColorVariant, createMonochromeVariant,
 } from './createVariants'
 
 function makeFont(w = 8, h = 8, count = 96, start = 32) {
@@ -28,6 +29,8 @@ describe('variants: general contract', () => {
       (f: ReturnType<typeof makeFont>) => createObliqueVariant(f, 15),
       (f: ReturnType<typeof makeFont>) => createProportionalVariant(f),
       (f: ReturnType<typeof makeFont>) => createMonospaceVariant(f, 8, 'left'),
+      (f: ReturnType<typeof makeFont>) => createColorVariant(f),
+      (f: ReturnType<typeof makeFont>) => createMonochromeVariant(f),
     ]) {
       removeAllFonts()
       const source = makeFont()
@@ -116,6 +119,30 @@ describe('variants of a color font', () => {
   it('keeps colors through a slant', () => {
     createObliqueVariant(colorFont(...rows), 0)
     expect(glyphA()).toEqual(rows)
+  })
+
+  it('makes a mono copy with the same shapes, and a color copy of that in the text color', () => {
+    const source = colorFont(...rows)
+    source.capHeight.value = 1
+    createMonochromeVariant(source)
+    const mono = lastFont()
+    expect(mono.fileName.value).toBe('color-mono.ch8')
+    expect(mono.color.value).toBeNull()
+    expect(mono.fontData.value).toEqual(source.fontData.value)
+    expect(mono.fontData.value).not.toBe(source.fontData.value)
+    expect([mono.baseline.value, mono.capHeight.value, mono.charset.value, mono.dirty.value]).toEqual([2, 1, 'iso8859_1', true])
+    createColorVariant(mono)
+    expect(mono.color.value).toBeNull()
+    expect(lastFont().color.value!.palette).toEqual(starterPalette())
+    expect(lastFont().dirty.value).toBe(true)
+    expect(glyphA()).toEqual(['00110', '00100', '00010'])
+  })
+
+  it('keeps advances when only the color changes', () => {
+    createProportionalVariant(colorFont(...rows))
+    createMonochromeVariant(lastFont())
+    expect(lastFont().spacing.value).toBe('proportional')
+    expect(glyphAdvance(lastFont(), 65 - 32)).toBe(3)
   })
 
   it('keeps the palette, text color and baseline without sharing them', () => {

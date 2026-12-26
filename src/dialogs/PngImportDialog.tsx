@@ -460,8 +460,8 @@ export function PngImportDialog({ file, onClose }: Props) {
             <div class="relative w-max">
               <canvas
                 ref={canvasRef}
-                class="block"
-                style={{ imageRendering: 'pixelated', cursor: picking ? 'crosshair' : undefined }}
+                class={`block ${picking ? 'cursor-eyedropper' : ''}`}
+                style={{ imageRendering: 'pixelated' }}
                 onPointerDown={e => {
                   if (!picking || e.button !== 0) return
                   e.preventDefault()

@@ -7,8 +7,6 @@ export interface UndoCommand {
   name: string
   execute(): void
   undo(): void
-  /** Commands in a row that share this undo as one step. */
-  merge?: object
 }
 
 export interface UndoHistoryEntry {
@@ -26,14 +24,21 @@ export class UndoHistory {
   private redoStack: UndoCommand[] = []
 
   push(cmd: UndoCommand) {
-    const top = this.undoStack[this.undoStack.length - 1]
-    if (cmd.merge && top?.merge === cmd.merge) {
-      this.undoStack.pop()
-      cmd = { ...cmd, undo: top.undo }
-    }
     this.undoStack.push(cmd)
     if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift()
     this.redoStack.length = 0
+  }
+
+  /** Make the last two commands one step, named after the second. */
+  join() {
+    const second = this.undoStack.pop()
+    const first = this.undoStack.pop()
+    if (!first || !second) throw new Error('Nothing to join')
+    this.undoStack.push({
+      name: second.name,
+      execute() { first.execute(); second.execute() },
+      undo() { second.undo(); first.undo() },
+    })
   }
 
   undo(): boolean {

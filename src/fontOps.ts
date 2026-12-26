@@ -12,7 +12,9 @@ import {
   calcAllMetrics, calcAscender, calcCapHeight, calcXHeight, calcNumericHeight, calcDescender,
   buildGlyphLookup,
 } from './charMetrics'
-import { type FontColor, DEFAULT_INK, cloneColor, inkIndex, sameColor } from './fontColor'
+import {
+  type FontColor, type Paint, type PaintButton, DEFAULT_INK, cloneColor, inkIndex, nearestEntry, sameColor,
+} from './fontColor'
 import { baseName } from './fontLoad'
 import type { FontConversionData } from './fontLoad'
 import { type FontInstance, bytesPerRow, bytesPerGlyph } from './fontModel'
@@ -79,16 +81,22 @@ export function pixelColor(font: FontInstance, glyphIndex: number, x: number, y:
     : DEFAULT_INK
 }
 
-/** The palette index the drawing tools use. */
-export function paintIndex(font: FontInstance): number {
-  const color = font.color.value
-  const index = font.paintColor.value
-  return color && index >= 0 && index < color.palette.length ? index : DEFAULT_INK
+/** What a mouse button draws with. A color that the palette has comes back as its number. */
+export function buttonPaint(font: FontInstance, button: PaintButton): Paint {
+  const standard = button === 'left' ? DEFAULT_INK : 0
+  const palette = font.color.value?.palette
+  const paint = font.paint[button].value
+  if (!palette) return standard
+  if (typeof paint === 'number') return paint >= 0 && paint < palette.length ? paint : standard
+  const known = palette.findIndex((c, i) => i > 0 && c.rgba === paint.rgba && !c.text === !paint.text)
+  return known > 0 ? known : paint
 }
 
-/** The palette index for ink that a command adds: the current color, unless that is set to erase. */
+/** The palette index for ink that a command adds: the left button's color, unless that is set to erase. */
 export function newInkIndex(font: FontInstance): number {
-  return paintIndex(font) || DEFAULT_INK
+  const paint = buttonPaint(font, 'left')
+  if (typeof paint === 'number') return paint || DEFAULT_INK
+  return nearestEntry(font.color.value!.palette, paint)
 }
 
 // Return the advance width (in pixels) for a glyph.

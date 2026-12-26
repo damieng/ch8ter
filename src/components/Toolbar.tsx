@@ -11,20 +11,12 @@ import { Dropdown } from './Dropdown'
 import { saveContainerFile, type ContainerFormat } from '../containerSave'
 import { C64_ROM, screenOutputBase } from '../fileFormats/screenFontParser'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
+import { download } from '../download'
 import { baseName } from '../fontLoad'
 import { keepsColor, saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
 import { inkLevels } from '../fileFormats/inkLevels'
 import { encodePng } from '../pngEncode'
 import { packBmFontAtlas, renderAtlas, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
-
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 async function exportBmFont(font: FontInstance, base: string) {
   const conv = fontToConversionData(font)
@@ -106,8 +98,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
   return (
     <>
       <Dropdown icon={<Download />} label="Save As" iconOnly>
-        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} gray={!!inkLevels(font.color.value)}
-          palettes={!!font.color.value?.sets} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
+        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} gray={!!inkLevels(font.color.value)} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
       </Dropdown>
       {dialog === 'source' && <SourceExportDialog font={font} onClose={() => setDialog(null)} />}
       {dialog === 'png' && <PngExportDialog font={font} onClose={() => setDialog(null)} />}

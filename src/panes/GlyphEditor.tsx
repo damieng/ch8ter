@@ -1,19 +1,19 @@
 import { TransformButtons } from '../components/TransformButtons'
 import { Button, Choice, ControlDivider, ControlGroup } from '../components/Controls'
-import { PaletteStrip } from '../components/PaletteStrip'
+import { PaintColors, pickPaint, picking } from '../components/PaintColors'
 import { useId, useRef, useEffect, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
-import { Pencil, Slash, Square, Circle, PaintBucket, Info, Palette, Pipette } from 'lucide-preact'
-import { type FontInstance, paintIndex, pixelColor, setPixel, glyphAdvance, setGlyphAdvance, completeGlyphDoubleClick } from '../store'
+import { Pencil, Slash, Square, Circle, PaintBucket, Info } from 'lucide-preact'
+import { type FontInstance, buttonPaint, pixelColor, setPixel, glyphAdvance, setGlyphAdvance, completeGlyphDoubleClick } from '../store'
 import { beginPaintStroke, commitPaintStroke, execTransformGlyph } from '../undoHistory'
 import { getCharMetrics, Metric } from '../charMetrics'
 import { CHECKER_CSS } from '../checkerboard'
 import { entryStyle } from '../fontColor'
-import { execAddColor } from '../palette'
+import { execUsePaint, noteColorUse } from '../palette'
 import { linePixels, rectPixels, ellipsePixels, floodFill } from '../glyphShapes'
 import { GlyphPropertiesDialog } from '../dialogs/GlyphPropertiesDialog'
 
-type Tool = 'pencil' | 'line' | 'rect' | 'ellipse' | 'fill' | 'pick'
+type Tool = 'pencil' | 'line' | 'rect' | 'ellipse' | 'fill'
 
 const TOOLS: { id: Tool; icon: typeof Pencil; label: string }[] = [
   { id: 'pencil', icon: Pencil, label: 'Pencil' },
@@ -22,7 +22,8 @@ const TOOLS: { id: Tool; icon: typeof Pencil; label: string }[] = [
   { id: 'ellipse', icon: Circle, label: 'Ellipse (Shift = filled)' },
   { id: 'fill', icon: PaintBucket, label: 'Fill' },
 ]
-const PICK_TOOL = { id: 'pick', icon: Pipette, label: 'Pick color (or Alt+click with any tool)' } as const
+/** The mouse buttons that draw, by their number in mouse events. */
+const PAINT_BUTTONS = { 0: 'left', 2: 'right' } as const
 
 function shapePixels(tool: Tool, x0: number, y0: number, x1: number, y1: number, filled: boolean): Set<string> {
   if (tool === 'line') return linePixels(x0, y0, x1, y1)
@@ -35,18 +36,19 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
   const toolGroup = useId()
   // Palette index being painted, 0 to erase, while the button is down
   const painting = useRef<number | null>(null)
+  // The mouse button of the stroke, and whether its color was new to the palette
+  const stroke = useRef({ button: 0, added: false })
+  // Dragging off the grid with the right button would open the browser's menu there
+  const blockMenu = useRef(false)
   const draggingGuide = useRef(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const [containerSize, setContainerSize] = useState({ w: 256, h: 256 })
 
   const color = font.color.value
-  const [chosenTool, setTool] = useState<Tool>('pencil')
-  // Losing its colors, by undo say, takes the font's color picker away too
-  const tool = chosenTool === 'pick' && !color ? 'pencil' : chosenTool
+  const [tool, setTool] = useState<Tool>('pencil')
   const toolRef = useRef(tool)
   toolRef.current = tool
-  const drawingTool = useRef<Tool>('pencil')
   const [infoOpen, setInfoOpen] = useState(false)
   // Shape drag state: start cell, current end cell, and the pixels being
   // previewed (applied to the font only on mouseup, as one undo step)
@@ -84,24 +86,37 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     setPreview({ pixels: previewPixels.current, ink: painting.current ?? 0 })
   }
 
-  /** Starting on the current color erases it. */
-  function strokeColor(x: number, y: number): number {
-    const ink = paintIndex(font)
-    return pixelColor(font, idx, x, y) === ink ? 0 : ink
+  /** Starting on the button's own color erases it, as does Ctrl+Shift anywhere. */
+  function strokeColor(x: number, y: number, e: MouseEvent): number {
+    const button = PAINT_BUTTONS[e.button as 0 | 2]
+    stroke.current = { button: e.button, added: false }
+    if (e.ctrlKey && e.shiftKey || buttonPaint(font, button) === pixelColor(font, idx, x, y)) return 0
+    const { ink, added } = execUsePaint(font, button)
+    stroke.current.added = added
+    return ink
   }
 
-  function pickColor(x: number, y: number) {
-    font.paintColor.value = pixelColor(font, idx, x, y)
-    // Picking is a step on the way to drawing
-    if (tool === 'pick') setTool(drawingTool.current)
+  function pressCell(x: number, y: number, e: MouseEvent) {
+    e.preventDefault()
+    // Second press of a double-click on a glyph tile that this editor now covers:
+    // open the extra editor rather than painting
+    if (completeGlyphDoubleClick(font, e.clientX, e.clientY)) return
+    if (!(e.button in PAINT_BUTTONS) || painting.current !== null) return
+    blockMenu.current = e.button === 2
+    const target = picking.value
+    if (target) {
+      pickPaint(target.font, target.button, font, pixelColor(font, idx, x, y))
+      picking.value = null
+    } else if (color && e.altKey) {
+      pickPaint(font, PAINT_BUTTONS[e.button as 0 | 2], font, pixelColor(font, idx, x, y))
+    } else handleCell(x, y, e)
   }
 
   function handleCell(x: number, y: number, e: MouseEvent) {
-    e.preventDefault()
     const t = toolRef.current
     if (t === 'pencil') {
       if (painting.current === null) {
-        painting.current = strokeColor(x, y)
+        painting.current = strokeColor(x, y, e)
         beginPaintStroke(font, idx)
       }
       setPixel(font, idx, x, y, painting.current > 0, painting.current)
@@ -109,7 +124,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     }
     if (t === 'fill') {
       if (painting.current === null) {
-        painting.current = strokeColor(x, y)
+        painting.current = strokeColor(x, y, e)
         beginPaintStroke(font, idx)
         floodFill(font, idx, x, y, painting.current)
       }
@@ -119,7 +134,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     if (shapeStart.current === null) {
       shapeStart.current = { x, y }
       shapeEnd.current = { x, y }
-      painting.current = strokeColor(x, y)
+      painting.current = strokeColor(x, y, e)
       previewPixels.current = new Set([`${x},${y}`])
       setPreview({ pixels: previewPixels.current, ink: painting.current })
     } else {
@@ -143,6 +158,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     function onMouseUp(e: MouseEvent) {
       draggingGuide.current = false
       if (painting.current !== null) {
+        if (e.button !== stroke.current.button) return
         // Shape drag: apply the previewed pixels now, between the
         // begin/commit pair, so the whole shape is one undo step
         const start = shapeStart.current
@@ -159,7 +175,10 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
             setPixel(fontRef.current, editorState.current.idx, px, py, ink > 0, ink)
           }
         }
-        commitPaintStroke(fontRef.current)
+        const changed = commitPaintStroke(fontRef.current)
+        if (changed) noteColorUse(fontRef.current, painting.current)
+        // Undoing the stroke takes its new color away too
+        if (changed && stroke.current.added) fontRef.current.undoHistory.join()
       }
       painting.current = null
       shapeStart.current = null
@@ -168,9 +187,20 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
       setPreview(null)
     }
 
+    // Any later press is free to open the menu again
+    function onMouseDown() { blockMenu.current = false }
+    function onContextMenu(e: MouseEvent) {
+      if (blockMenu.current) e.preventDefault()
+      blockMenu.current = false
+    }
+
     document.addEventListener('mousemove', onMouseMove)
     document.addEventListener('mouseup', onMouseUp)
+    document.addEventListener('mousedown', onMouseDown, { capture: true })
+    document.addEventListener('contextmenu', onContextMenu)
     return () => {
+      document.removeEventListener('mousedown', onMouseDown, { capture: true })
+      document.removeEventListener('contextmenu', onContextMenu)
       document.removeEventListener('mousemove', onMouseMove)
       document.removeEventListener('mouseup', onMouseUp)
     }
@@ -207,15 +237,8 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
       cells.push(
         <div
           key={`${x}-${y}`}
-          class="cursor-crosshair"
           style={{ background: ink ? inkBackground(ink) : previewPixel ? '#f87171' : empty }}
-          onMouseDown={(e: MouseEvent) => {
-            // Second press of a double-click on a glyph tile that this editor now covers:
-            // open the extra editor rather than painting
-            if (completeGlyphDoubleClick(font, e.clientX, e.clientY)) { e.preventDefault(); return }
-            if (color && (tool === 'pick' || e.altKey)) { e.preventDefault(); pickColor(x, y); return }
-            handleCell(x, y, e)
-          }}
+          onMouseDown={(e: MouseEvent) => pressCell(x, y, e)}
           onMouseEnter={(e: MouseEvent) => {
             if (painting.current !== null || shapeStart.current !== null) handleCell(x, y, e)
           }}
@@ -270,30 +293,27 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     <div class="w-full h-full flex flex-col p-2 gap-2">
       <div class="shrink-0">
         <ControlGroup surface="glyph-tools" label="Drawing tools">
-          {[...TOOLS, ...color ? [PICK_TOOL] : []].map(t => (
-            <Choice key={t.id} name={toolGroup} checked={tool === t.id} label={t.label}
-              onChange={() => {
-                if (t.id !== 'pick') drawingTool.current = t.id
-                setTool(t.id)
-              }}>
+          {TOOLS.map(t => (
+            <Choice key={t.id} name={toolGroup} checked={tool === t.id} label={t.label} onChange={() => setTool(t.id)}>
               <t.icon aria-hidden="true" />
             </Choice>
           ))}
-          <ControlDivider />
-          <Button label="Glyph properties" icon={<Info />} onClick={() => setInfoOpen(true)} />
-          {!color && <Button label="Add color" icon={<Palette />} onClick={() => execAddColor(font)} />}
+          <ControlGroup label="Colors and properties" end>
+            {color && <PaintColors font={font} />}
+            <ControlDivider />
+            <Button label="Glyph properties" icon={<Info />} onClick={() => setInfoOpen(true)} />
+          </ControlGroup>
         </ControlGroup>
       </div>
-      {color && <PaletteStrip font={font} color={color} />}
       {infoOpen && createPortal(
         <GlyphPropertiesDialog font={font} glyphIdx={idx} onClose={() => setInfoOpen(false)} />,
         document.body,
       )}
-      <div ref={containerRef} class="flex-1 w-full flex items-center justify-center"
+      <div ref={containerRef} class="flex-1 w-full flex items-center justify-center" onContextMenu={e => e.preventDefault()}
         style={{ minHeight: Math.max(64, h * (gap + 1) + gap), minWidth: w * (gap + 1) + gap }}>
         <div
           ref={gridRef}
-          class="relative grid select-none"
+          class={`relative grid select-none ${picking.value ? 'cursor-eyedropper' : 'cursor-crosshair'}`}
           style={{
             width: `${gridW}px`,
             height: `${gridH}px`,

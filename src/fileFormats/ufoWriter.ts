@@ -1,5 +1,5 @@
 import { writeStoredZip } from '../containers/zipWriter'
-import { type FontColor, paletteSets } from '../fontColor'
+import type { FontColor } from '../fontColor'
 import type { FontConversionData } from '../fontLoad'
 import { TEXT_COLOR, isShade } from './colorLayers'
 import { buildEditableOutlines, type EditableGlyph } from './editableOutlines'
@@ -91,7 +91,7 @@ function colorSource(glyphs: EditableGlyph[], color: FontColor) {
   }
   const lib: Record<string, Value> = Object.keys(stacks).length ? {
     'com.github.googlei18n.ufo2ft.colorPalettes':
-      paletteSets(color).map(({ colors }) => colors.slice(1).map(({ rgba }) => [24, 16, 8, 0].map(shift => fraction(rgba >>> shift & 255)))),
+      [color.palette.slice(1).map(({ rgba }) => [24, 16, 8, 0].map(shift => fraction(rgba >>> shift & 255)))],
     'com.github.googlei18n.ufo2ft.colorLayers': stacks,
   } : {}
   return { added, lib }

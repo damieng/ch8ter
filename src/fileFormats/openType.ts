@@ -5,7 +5,6 @@ import { BinaryWriter, buildCmap, buildName, buildPost, assembleTtf } from './tt
 import { trueTypeTables } from './ttfExport'
 import { buildFvar, buildStat } from './ttfVarExport'
 import { cffTables } from './cffExport'
-import { showPalette } from '../fontColor'
 import { isGlyphEmpty } from './glyphUtils'
 import { type ColorGlyph, buildColr, buildCpal, buildSvg, colorLayers } from './colorLayers'
 
@@ -186,9 +185,8 @@ export function traceColorLayers(font: FontConversionData, base: OutlineGlyph, s
  * original glyphs stay as they are, for apps that don't draw color.
  */
 function addColorLayers(font: FontConversionData, glyphs: OutlineGlyph[], scale: number, ascent: number, svg: boolean) {
-  if (!font.color) return []
-  // SVG drawings hold a single palette, which should be the one that COLR starts with
-  const color = showPalette(font.color, 0)
+  const { color } = font
+  if (!color) return []
   const colored: ColorGlyph[] = []
   glyphs.slice().forEach((base, glyphId) => {
     const layers = traceColorLayers(font, base, scale, ascent).map(layer => {

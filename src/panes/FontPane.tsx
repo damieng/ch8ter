@@ -13,6 +13,7 @@ import { SaveBar } from '../components/Toolbar'
 import { ToolsDropdown } from '../components/ToolsDropdown'
 import { SelectDropdown } from '../components/SelectDropdown'
 import { FilterDropdown } from '../components/FilterDropdown'
+import { PaletteDropdown } from '../components/PaletteDropdown'
 import { ZoomControl } from '../components/ZoomControl'
 import { MetricsDialog } from '../dialogs/MetricsDialog'
 
@@ -342,6 +343,7 @@ export function FontPane({ font }: Props) {
             <SizeButton font={font} />
             <PreviewButton font={font} />
             <FilterDropdown font={font} visibleCount={visibleCount} />
+            {font.color.value && <PaletteDropdown font={font} color={font.color.value} />}
           </ControlGroup>
           <div class="ml-auto">
             <ZoomDropdown font={font} />

@@ -4,7 +4,9 @@ import { getBit, bpr as calcBpr } from './bitUtils'
 import { type PixelMap, mapFrom, mapIndices, mapInk, shearMap } from './glyphTransforms'
 import { isFixedWidth } from './unicodeRanges'
 import { cpToUnicode } from './charsets'
-import { type FontInstance, openFont, glyphCount, bytesPerGlyph } from './store'
+import { type FontColor, matchInk } from './fontColor'
+import { starterPalette } from './palette'
+import { type FontInstance, openFont, glyphCount, bytesPerGlyph, markDirty } from './store'
 import type { OpenFontSpec } from './store'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 
@@ -59,6 +61,43 @@ function openVariant(
     useCalcMissing: true,
     ...spec,
   })
+}
+
+/**
+ * Open a copy of a font in other colors, which can also have other ink. It
+ * keeps the cell, metrics and glyph slots, and asks before closing unsaved.
+ */
+export function openRecolored(font: FontInstance, suffix: string, color: FontColor | null, ink = font.fontData.value.slice()): FontInstance {
+  const copy = openFont(ink, font.fileName.value.replace(/(\.\w+)?$/, `-${suffix}$1`), font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, {
+    color,
+    meta: structuredClone(font.meta.value) ?? undefined,
+    encodings: font.encodings.value?.slice(),
+    glyphMeta: structuredClone(font.glyphMeta.value) ?? undefined,
+    spacing: font.spacing.value,
+    tracking: font.tracking.value,
+    charset: font.charset.value,
+    populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
+    hideEmpty: font.hideEmpty.value,
+  })
+  // Detection could find others, above all in ink that is only part of each letter
+  for (const metric of ['baseline', 'ascender', 'capHeight', 'xHeight', 'numericHeight', 'descender'] as const) {
+    copy[metric].value = font[metric].value
+  }
+  copy.savedSnapshot.value = new Uint8Array(ink.length)
+  copy.savedColor.value = null
+  markDirty(copy)
+  return copy
+}
+
+/** Color variant of a mono font. Its ink stays in the text color until it is painted. */
+export function createColorVariant(font: FontInstance) {
+  openRecolored(font, 'color', matchInk({ palette: starterPalette(), pixels: new Uint8Array(0) }, font.fontData.value,
+    font.glyphWidth.value, font.glyphHeight.value, glyphCount(font)))
+}
+
+/** Mono variant of a color font, with ink wherever that has any color. */
+export function createMonochromeVariant(font: FontInstance) {
+  openRecolored(font, 'mono', null)
 }
 
 // Create bold variant — each pixel also fills its right neighbour

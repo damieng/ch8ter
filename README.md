@@ -80,7 +80,7 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 **Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. Color fonts keep their colors in TrueType, both PostScript formats and WOFF (OpenType COLR), and apps without color font support show the plain shapes. **OpenType SVG for Adobe**, offered for color fonts, writes a larger PostScript CFF `.otf` that also holds the colors as SVG drawings, for apps such as Photoshop and InDesign. UFO and Glyphs files keep the colors as editable layers.
 
-A font with several palettes keeps them all in these formats. Apps start with the first, marked **default** in the **Palettes** menu. Web pages can choose another by number with [`@font-palette-values`](https://developer.mozilla.org/en-US/docs/Web/CSS/@font-palette-values), or ask for `font-palette: dark` if you marked one **For Dark Backgrounds**. The marks aren't saved in UFO or Glyphs files, and the SVG drawings only have the default palette. Every other color format saves the palette in use. Variable fonts are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
+Variable fonts are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
 
@@ -89,9 +89,11 @@ A font with several palettes keeps them all in these formats. Apps start with th
 
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
-- Paint in color: choose **Color** when creating a font, or **Add color** in the pixel editor to give an existing one a palette. Then pick a color and use any drawing tool. Starting on a pixel that already has the current color erases it, and the checkered swatch always erases. Fill replaces one connected color. The eyedropper, or Alt+click with any tool, picks a color from the glyph
-- Edit the palette beside the drawing tools: drag swatches to reorder them, and open **Edit color** to change a color or its opacity, choose from a machine's colors, let any color follow the text color at its own opacity, or merge and remove colors. **Add All** adds a machine's whole palette. **Match Font** changes every color to that machine's nearest. **Remove All Color** makes the font mono again with the same shapes. A palette holds up to 255 colors, and every change can be undone
-- Give a color font several palettes from **Palettes** beside the swatches, for example one for light backgrounds and one for dark. **New Palette** copies the one in use, so you can recolor it without touching the pixels. The font window, editor and preview all show the palette you pick. Adding, moving, merging or removing a color does the same in every palette, and a color that follows the text color does so in all of them
+- Paint in color: choose **Color** when creating a font, or **Tools → Create Color Font** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Tools → Create Monochrome Font** opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
+- Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Alt+click picks one for that mouse button
+- Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. A font holds up to 255 colors
+- **Load Palette...** in the same menu opens GIMP (`.gpl`), JASC and Windows (`.pal`), Photoshop (`.act`), Lospec (`.hex`) and Paint.NET (`.txt`) palettes, and the bare `.pal` files that console emulators use. **Save Palette** writes `.gpl`, `.pal` or `.hex`. These files don't keep opacity
+- Starting on a pixel that already has the button's color erases it. The checkered swatch erases, and so does holding Ctrl+Shift with either button and any tool. Fill replaces one connected color
 - Adjustable zoom on both the pixel editor and the character grid
 - Per-glyph transforms: flip horizontal/vertical, rotate CW/CCW, invert, shift in all directions, center horizontally
 - Multi-select glyphs with click, Shift+click range, Ctrl+click toggle
@@ -166,7 +168,8 @@ Choose **Color → All Colors** to import a color font. This is selected for you
 | Ctrl+Arrow | Navigate between glyphs in the grid |
 | Arrow keys | Shift active glyph pixels in that direction |
 | Delete | Clear active glyph |
-| Alt+Click | Pick a color from a color font in the pixel editor |
+| Alt+Click | Pick a color for that mouse button from a color font in the pixel editor |
+| Ctrl+Shift+Drag | Erase in the pixel editor |
 | Any character | Jump to that glyph in the grid |
 
 ## CLI

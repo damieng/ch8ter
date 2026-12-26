@@ -4,7 +4,9 @@ import { Wrench } from 'lucide-preact'
 import { TransformButtons } from './TransformButtons'
 import { MenuItem, MenuSeparator } from './Controls'
 import { type FontInstance } from '../store'
-import { createBoldVariant, createOutlineVariant, createProportionalVariant } from '../createVariants'
+import {
+  createBoldVariant, createColorVariant, createMonochromeVariant, createOutlineVariant, createProportionalVariant,
+} from '../createVariants'
 import { execTransformSelection, execCopyRange, execClearSelection, execDeleteSelection } from '../undoHistory'
 import { ObliqueDialog } from '../dialogs/ObliqueDialog'
 import { MonospaceDialog } from '../dialogs/MonospaceDialog'
@@ -89,6 +91,9 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           {menuItem('Create Oblique...', () => setObliqueOpen(true), close)}
           {font.spacing.value === 'monospace' && menuItem('Create Proportional', () => createProportionalVariant(font), close)}
           {font.spacing.value === 'proportional' && menuItem('Create Monospace...', () => setMonospaceOpen(true), close)}
+          {font.color.value
+            ? menuItem('Create Monochrome Font', () => createMonochromeVariant(font), close)
+            : menuItem('Create Color Font', () => createColorVariant(font), close)}
           {font.spacing.value === 'proportional' && menuItem('Set Advances...', () => setAdvanceOpen(true), close)}
           <MenuSeparator />
           {menuItem('Undo History...', () => setHistoryOpen(true), close)}

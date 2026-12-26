@@ -1,4 +1,5 @@
 import { pickFile } from "../components/Fields"
+import { download } from "../download"
 import { useEffect, useRef, useState, useId } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
@@ -123,7 +124,8 @@ const HOTKEYS: { key: string; desc: string }[] = [
   { key: 'Delete', desc: 'Delete selected glyphs' },
   { key: '↑ ↓ ← →', desc: '↑ ↓ ← →' },
   { key: 'Ctrl+↑ ↓ ← →', desc: 'Navigate glyph grid' },
-  { key: 'Alt+Click', desc: 'Pick a color in the pixel editor' },
+  { key: 'Alt+Click', desc: 'Pick a color for that mouse button in the pixel editor' },
+  { key: 'Ctrl+Shift+Drag', desc: 'Erase in the pixel editor' },
   { key: 'A-Z, 0-9', desc: 'Jump to that glyph' },
 ]
 
@@ -607,15 +609,6 @@ export function AppPane() {
         window.location.reload()
       },
     })
-  }
-
-  function download(blob: Blob, filename: string) {
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   function handleExportWorkspace() {
