@@ -4,13 +4,14 @@ import { Dropdown } from '../components/Dropdown'
 import { Pipette } from 'lucide-preact'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'preact/hooks'
 import {
-  TRANSPARENT_BACKGROUND, autoDetect, calcGridSize, extractColors, extractGlyphs, hasPngColor, hasSeveralColors,
+  TRANSPARENT_BACKGROUND, arrangeColors, autoDetect, calcGridSize, extractColors, extractGlyphs, hasPngColor, hasSeveralColors,
   imageToData, isSmoothedInk, pngCellSize, pngColorAt, pngPalette, type PngImportSettings,
 } from '../fileFormats/pngImport'
+import { readAseprite } from '../fileFormats/aseprite'
 import { bpr } from '../bitUtils'
 import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
-import { MAX_COLORS } from '../fontColor'
+import { MAX_COLORS, type PaletteColor } from '../fontColor'
 import { cellAt, cellTarget } from '../fileFormats/pngCellInfo'
 import { openFont } from '../store'
 import { ZoomControl } from '../components/ZoomControl'
@@ -24,6 +25,39 @@ import { type Charset } from '../store'
 interface Props {
   file: File
   onClose: () => void
+}
+
+/** Files this dialog reads. */
+export const SHEET_FILE = /\.(png|ase|aseprite)$/i
+
+interface Sheet {
+  image: CanvasImageSource
+  data: ImageData
+  /** What an Aseprite sprite says about itself. */
+  sprite?: { palette: PaletteColor[]; frames: number; grid: { width: number; height: number } | null }
+}
+
+async function loadSheet(file: File): Promise<Sheet> {
+  if (!/\.png$/i.test(file.name)) {
+    const { data, width, height, ...sprite } = await readAseprite(new Uint8Array(await file.arrayBuffer()))
+    const image = document.createElement('canvas')
+    image.width = width
+    image.height = height
+    const pixels = new ImageData(data, width, height)
+    image.getContext('2d')!.putImageData(pixels, 0, 0)
+    return { image, data: pixels, sprite }
+  }
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    return { image, data: imageToData(image) }
+  } catch {
+    throw new Error(`Could not read image: ${file.name}`)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
 const CHECKER_SIZE = 8 // canvas px per square, independent of zoom
@@ -100,8 +134,10 @@ function PngBackgroundMenu({ used, ...items }: ColorItemsProps & { used: number 
 export function PngImportDialog({ file, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const [img, setImg] = useState<HTMLImageElement | null>(null)
-  const [imgData, setImgData] = useState<ImageData | null>(null)
+  const [source, setSource] = useState<Sheet | null>(null)
+  const img = source?.image
+  const imgData = source?.data
+  const sprite = source?.sprite
   const [settings, setSettings] = useState<PngImportSettings>({
     scale: 1, glyphWidth: 8, glyphHeight: 8, gapX: 0, gapY: 0, borderX: 0, borderY: 0,
   })
@@ -121,26 +157,25 @@ export function PngImportDialog({ file, onClose }: Props) {
 
   // Load image
   useEffect(() => {
-    const url = URL.createObjectURL(file)
-    const image = new Image()
-    image.onload = () => {
-      setImg(image)
-      const data = imageToData(image)
-      setImgData(data)
+    let closed = false
+    loadSheet(file).then(loaded => {
+      if (closed) return
+      setSource(loaded)
+      const { data, sprite } = loaded
       selectInk(null)
       setBackground(null)
-      const auto = autoDetect(data)
+      const auto = sprite?.grid && sprite.grid.width <= 64 && sprite.grid.height <= 64
+        ? { scale: 1, glyphWidth: sprite.grid.width, glyphHeight: sprite.grid.height, gapX: 0, gapY: 0, borderX: 0, borderY: 0 }
+        : autoDetect(data)
       // Smoothed edges are shades of one ink, not a color font
       setKeepColors(hasSeveralColors(data) && !isSmoothedInk(extractColors(data, auto)))
       setSettings(auto)
       setDetected(true)
       setZoom(4)
-    }
-    image.onerror = () => {
-      setLoadError(`Could not read image: ${file.name}`)
-    }
-    image.src = url
-    return () => URL.revokeObjectURL(url)
+    }).catch(e => {
+      if (!closed) setLoadError((e as Error).message)
+    })
+    return () => { closed = true }
   }, [file])
 
   const update = useCallback((patch: Partial<PngImportSettings>) => {
@@ -148,10 +183,13 @@ export function PngImportDialog({ file, onClose }: Props) {
     setDetected(false)
   }, [])
 
-  const grid = useMemo(() => img ? calcGridSize(img.naturalWidth, img.naturalHeight, settings)
-    : { cols: 0, rows: 0, total: 0 }, [img, settings])
-  const sheetColors = useMemo(() => imgData && keepColors ? extractColors(imgData, settings, background) : undefined,
-    [imgData, settings, keepColors, background])
+  const grid = useMemo(() => imgData ? calcGridSize(imgData.width, imgData.height, settings)
+    : { cols: 0, rows: 0, total: 0 }, [imgData, settings])
+  const sheetColors = useMemo(() => {
+    if (!imgData || !keepColors) return undefined
+    const found = extractColors(imgData, settings, background)
+    return sprite ? arrangeColors(found, sprite.palette) : found
+  }, [imgData, sprite, settings, keepColors, background])
   const sheet = useMemo(() => imgData ? extractGlyphs(imgData, settings, undefined, inkColor, sheetColors) : null,
     [imgData, settings, inkColor, sheetColors])
 
@@ -180,10 +218,10 @@ export function PngImportDialog({ file, onClose }: Props) {
   // Draw image + grid overlay
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !img) return
+    if (!canvas || !img || !imgData) return
 
-    const cw = Math.ceil(img.naturalWidth * zoom)
-    const ch = Math.ceil(img.naturalHeight * zoom)
+    const cw = Math.ceil(imgData.width * zoom)
+    const ch = Math.ceil(imgData.height * zoom)
     canvas.width = cw
     canvas.height = ch
 
@@ -277,7 +315,7 @@ export function PngImportDialog({ file, onClose }: Props) {
         grid.cols * cellW - gapX * zoom,
         grid.rows * cellH - gapY * zoom)
     }
-  }, [img, settings, grid, zoom, picking, inkColor, keepColors, sheet])
+  }, [img, imgData, settings, grid, zoom, picking, inkColor, keepColors, sheet])
 
   function sampleColor(e: MouseEvent) {
     if (!imgData) return null
@@ -351,13 +389,13 @@ export function PngImportDialog({ file, onClose }: Props) {
     const mapping = mappingText.trim()
     const result = mapping ? extractGlyphs(imgData, settings, mapping, inkColor, sheetColors) : sheet
     openFont(
-      result.fontData, file.name.replace(/\.png$/i, '.ch8'), result.startChar, result.glyphWidth, result.glyphHeight,
+      result.fontData, file.name.replace(SHEET_FILE, '.ch8'), result.startChar, result.glyphWidth, result.glyphHeight,
       { charset: mapping ? 'iso8859_1' : codepage, populated: result.populated, color: result.color },
     )
     onClose()
   }
 
-  const title = `Import PNG - ${file.name}`
+  const title = `Import ${/\.png$/i.test(file.name) ? 'PNG' : 'Aseprite'} - ${file.name}`
   return (
     <DialogOverlay onClose={onClose} label={title}>
       <form noValidate onSubmit={submitFields(handleImport)} class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-2 max-w-[95vw] max-h-[90vh]" style={{ width: 1040 }}
@@ -371,7 +409,7 @@ export function PngImportDialog({ file, onClose }: Props) {
         <DialogHeader title={title} onClose={onClose} />
         <div class="px-4 flex flex-col gap-2 flex-1 min-h-0">
         {/* Settings bar */}
-        <ControlGroup surface="row" layout="settings" label="PNG import settings">
+        <ControlGroup surface="row" layout="settings" label="Import settings">
           <NumberField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
           <SizeField label="Glyph" w={settings.glyphWidth} h={settings.glyphHeight} onW={v => update({ glyphWidth: v })} onH={v => update({ glyphHeight: v })} min={1} max={64} />
           <SizeField label="Gap" w={settings.gapX} h={settings.gapY} onW={v => update({ gapX: v })} onH={v => update({ gapY: v })} />
@@ -455,7 +493,8 @@ export function PngImportDialog({ file, onClose }: Props) {
               {sample !== null && <>{swatch(sample)} {hex(sample)}</>}
             </span>
           ) : <>
-            {img && <span class="text-xs text-gray-500">{grid.cols}&times;{grid.rows} grid, {img.naturalWidth}&times;{img.naturalHeight}px input, {grid.total} glyphs</span>}
+            {imgData && <span class="text-xs text-gray-500">{grid.cols}&times;{grid.rows} grid, {imgData.width}&times;{imgData.height}px input, {grid.total} glyphs</span>}
+            {sprite && sprite.frames > 1 && <span class="text-xs text-gray-500">First of {sprite.frames} frames</span>}
             {sheetColors && <span class="text-xs text-gray-500">{sheetColors.found > MAX_COLORS
               ? `${sheetColors.found.toLocaleString()} colors reduced to ${MAX_COLORS}`
               : `${sheetColors.found} ${sheetColors.found === 1 ? 'color' : 'colors'}`}</span>}
@@ -465,7 +504,7 @@ export function PngImportDialog({ file, onClose }: Props) {
           {picking && <Button onClick={stopPicking}>Cancel Pick</Button>}
           <Button intent="primary" type="submit"
             disabled={!imgData || grid.total === 0 || !!picking}
-          >Import PNG</Button>
+          >Import</Button>
         </DialogActions>
       </form>
     </DialogOverlay>

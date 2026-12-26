@@ -1,7 +1,7 @@
 // PNG bitmap font import — detection and glyph extraction
 
 import { bpr, setBit } from '../bitUtils'
-import { type FontColor, MAX_COLORS, TRANSPARENT } from '../fontColor'
+import { type FontColor, type PaletteColor, MAX_COLORS, TRANSPARENT } from '../fontColor'
 
 export interface PngImportSettings {
   scale: number
@@ -663,6 +663,21 @@ export function extractColors(data: ImageData, settings: PngImportSettings, back
   if (background !== TRANSPARENT_BACKGROUND) counts.delete(((background << 8) | 255) >>> 0)
 
   return { ...indexColors(source, counts), background, found: counts.size }
+}
+
+/** Put colors in the order of a palette they came from, and take its names. Others follow. */
+export function arrangeColors(colors: PngColors, order: PaletteColor[]): PngColors {
+  const place = new Map<number, number>()
+  order.forEach((c, i) => { if (!place.has(c.rgba)) place.set(c.rgba, i) })
+  const rank = (i: number) => place.get(colors.palette[i].rgba) ?? order.length
+  const from = colors.palette.map((_, i) => i).slice(1).sort((a, b) => rank(a) - rank(b) || a - b)
+  const to = new Uint8Array(256)
+  from.forEach((old, i) => { to[old] = i + 1 })
+  return {
+    ...colors,
+    pixels: colors.pixels.map(index => to[index]),
+    palette: [TRANSPARENT, ...from.map(old => order[rank(old)] ?? colors.palette[old])],
+  }
 }
 
 /** Whether every color is one ink, faded into the background by smoothing. */

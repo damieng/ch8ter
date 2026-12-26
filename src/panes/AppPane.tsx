@@ -35,7 +35,7 @@ import { parseTga } from "../fileFormats/tgaParser"
 import { imageToData } from "../fileFormats/pngImport"
 import { Button, Choice, ControlDivider, ControlGroup, ExternalLink, MenuItem, MenuSeparator } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
-import { PngImportDialog } from "../dialogs/PngImportDialog"
+import { PngImportDialog, SHEET_FILE } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
 import { FormatChoiceDialog } from "../dialogs/FormatChoiceDialog"
 import { ErrorDialog } from "../dialogs/ErrorDialog"
@@ -87,6 +87,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.draw',         name: 'Acorn Draw' },
   { exts: '.bas .dsk',     name: 'Amstrad CPC' },
   { exts: '.com',          name: 'Amstrad CP/M Plus' },
+  { exts: '.ase .aseprite', name: 'Aseprite tile sheet' },
   { exts: '.fnt',          name: 'Atari 8-bit' },
   { exts: '.fnt',          name: 'Atari ST GDOS' },
   { exts: '.bbc .ssd',     name: 'BBC Micro' },
@@ -384,7 +385,7 @@ export function AppPane() {
   async function openFontFile(file: File) {
     const lower = file.name.toLowerCase()
 
-    if (lower.endsWith(".png")) {
+    if (SHEET_FILE.test(lower)) {
       setPngFile(file)
       return
     }
@@ -423,7 +424,7 @@ export function AppPane() {
       const buf = await response.arrayBuffer()
       const lower = name.toLowerCase()
 
-      if (lower.endsWith(".png")) {
+      if (SHEET_FILE.test(lower)) {
         setPngFile(new File([buf], name))
         return
       }
@@ -567,7 +568,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.ase,.aseprite,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {

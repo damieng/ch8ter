@@ -46,6 +46,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Linux PSF | `.psf`, `.psfu` | ✓ | ✓ | PSF1 and PSF2; unicode map support |
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
 | [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse 72 and 144 dpi styles. Save the complete package or a single bitmap. |
+| Aseprite tile sheet | `.ase`, `.aseprite` | ✓ | ✗ | First frame, in color, with visible layers and tilemaps flattened. Uses the PNG import window |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
 | OpenType outlines | `.ttf`, `.otf` | ✗ | ✓ | TrueType, PostScript CFF and CFF2, including variable TrueType and CFF2 |
@@ -130,6 +131,8 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 **Color palettes**: Acorn BBC Micro, Amstrad CPC, Apple II, Atari 8-bit, Commodore 64, Commodore Plus/4, Commodore VIC-20, MSX (TMS9918), Nintendo NES, SEGA Master System, SAM Coupe, Sinclair QL, ZX Spectrum, Custom
 
 ### PNG import & export
+
+Aseprite sprites open in the same window as PNG sheets. The import keeps the sprite's palette order and color names, and takes the glyph size from the sprite's grid if you changed it from 16×16 and it fits the canvas. Every layer must use the Normal blend mode.
 
 Use **Presets → Save Preset...** in either PNG dialog to name the current settings. Choose a saved name to restore it, save under the same name to replace it, or use **Delete Preset**. Presets are shared by both dialogs in this browser.
 

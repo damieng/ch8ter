@@ -1,6 +1,6 @@
 # Color font support: research and plan
 
-Status: 26 December 2026. Phases 1 to 4 and OpenType SVG export are built; the other extras are proposals.
+Status: 26 December 2026. Phases 1 to 4, OpenType SVG export and Aseprite import are built; the other extras are proposals.
 
 ## Summary
 
@@ -49,7 +49,7 @@ App support is less even than browser support:
 | Amiga ColorFont | 1 to 8 bitplanes, 12-bit RGB palette, one entry that follows the pen color | Read and written in color (phase 4) |
 | BMFont | RGBA texture pages, optionally one glyph per channel | Read and written in color, with channel-packed pages read as mono (phases 2 and 4) |
 | PNG sheets | Indexed or RGBA | The importer keeps up to 255 colors. The exporter uses one foreground color |
-| Aseprite | Indexed, grayscale or RGBA, with palette and layers | Not supported |
+| Aseprite | Indexed, grayscale or RGBA, with palette and layers | First frame read in color, layers flattened |
 | BDF and YAFF grayscale | 2, 4, 16 or 256 levels | Not supported |
 | Windows FNT v3 | Flags exist, but color fonts are very rare | Not supported |
 | Playdate `.fnt` | 1-bit black and white PNG sheet | Not supported |
@@ -171,7 +171,7 @@ A later option could give each font the seam-free stacked layers instead, for ov
 | PNG | Add **Keep Colors** beside today's ink picker. Above 255 colors, ask how many to reduce to |
 | Amiga (built) | Read the color table, pen color and plane settings instead of flattening |
 | BMFont (built) | Keep page colors. Also read `chnl`, which fixes channel-packed fonts for mono use |
-| Aseprite | Later. Indexed files map directly to our model |
+| Aseprite (built) | Flatten the first frame's visible layers and use the PNG import window, keeping the palette's order and names |
 | Grayscale BDF and YAFF | Later. Treat levels as the text color at different alphas |
 
 A canvas multiplies color by opacity, which destroys pages that keep glyphs in separate channels. BMFont pages are therefore read by a small PNG decoder (`pngDecode.ts`), and the browser only handles interlaced files. A page with one plain ink, or whose descriptor says it is smoothed and holds only shades of one ink, still opens as mono.
@@ -205,7 +205,7 @@ Each phase can ship on its own.
 | **2. Export** | COLR in TTF, OTF and WOFF, color PNG and BMFont, Save As labels | Medium |
 | **3. Painting** | Palette strip and editor, eyedropper, color copy and paste | Medium |
 | **4. Import** | Color PNG, Amiga (read and write), BMFont including `chnl` | Medium |
-| **5. Extras** | OpenType SVG (built), Glyphs and UFO color, Aseprite, grayscale formats, 2 and 4-bit tile data for Game Boy and NES, multiple palettes | Pick by demand |
+| **5. Extras** | OpenType SVG (built), Aseprite (built), Glyphs and UFO color, grayscale formats, 2 and 4-bit tile data for Game Boy and NES, multiple palettes | Pick by demand |
 
 Checks for each phase:
 
@@ -228,6 +228,8 @@ Phases 1 to 4 are built. Random color fonts in TTF, CFF, CFF2 and WOFF drew with
 Amiga color fonts were checked by relocating a saved file as the Amiga does and following its pointers the way AROS does. They have not been compared with monobit, or tried with a font from another tool or on an Amiga.
 
 OpenType SVG fonts drew with every pixel correct and no seams in Firefox 162, with and without the COLR table, and Edge 158 used their COLR table. They have not been tried in an Adobe app. Firefox prefers the SVG drawings and draws the specification's `currentColor` black, so the text color is written as `context-fill` inside a group that is `currentColor`.
+
+Aseprite import follows the published file specification and Aseprite's own compositing code, down to its rounding. It was checked with generated sprites, not yet with files saved by Aseprite. Layers with a blend mode other than Normal are refused with a message, and only the first frame is read.
 
 Things left for later phases that show up in the app:
 
