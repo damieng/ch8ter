@@ -13,6 +13,11 @@ const TEXT: PaletteColor = { rgba: 0x1e293bff, text: true }
 /** Offered in turn when a color is added. They stand apart on light and dark. */
 const STARTERS = ['#dc2626', '#f59e0b', '#15803d', '#1d4ed8', '#9333ea', '#0891b2', '#db2777', '#ffffff', '#000000']
 
+/** The palette a mono font gets with its first color. Ink it already has keeps following the text color. */
+export function starterPalette(): PaletteColor[] {
+  return [TRANSPARENT, TEXT, { rgba: rgbaFromHex(STARTERS[0]) }]
+}
+
 interface Edit {
   palette: PaletteColor[]
   /** New number of each old entry, when entries move. */

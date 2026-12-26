@@ -5,7 +5,7 @@ import { floodFill } from './glyphShapes'
 import { glyphToText } from './glyphText'
 import {
   execAddColor, execAddColors, execMatchColors, execMergeColor, execMoveColor, execRecolor, execRemoveAllColor,
-  execRemoveColor, execFollowText, missingColors, paletteRoom,
+  execRemoveColor, execFollowText, missingColors, paletteRoom, starterPalette,
 } from './palette'
 import { type FontInstance, createFont, isDirty, paintIndex, pixelColor, setPixel } from './store'
 import {
@@ -49,6 +49,12 @@ function state(font: FontInstance) {
 const ROWS = ['1200', '0230', '0030']
 
 describe('palette edits', () => {
+  it('starts a new color font with the palette that Add color gives a mono one', () => {
+    const font = makeFont(['0110'], null)
+    execAddColor(font)
+    expect(starterPalette()).toEqual(font.color.value!.palette)
+  })
+
   const edits: Record<string, (f: FontInstance) => void> = {
     add: f => execAddColor(f),
     'add several': f => execAddColors(f, [{ rgba: 0x010203ff }, { rgba: 0x040506ff }]),

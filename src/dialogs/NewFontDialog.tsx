@@ -1,9 +1,10 @@
 import { Field, NumberField, submitFields } from '../components/Fields'
-import { Button } from '../components/Controls'
+import { Button, Choice, ControlGroup } from '../components/Controls'
 import { Select } from '../components/Dropdown'
-import { useState } from 'preact/hooks'
+import { useId, useState } from 'preact/hooks'
 import { type Charset, openFont } from '../store'
 import { bpr } from '../bitUtils'
+import { starterPalette } from '../palette'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
 
@@ -56,6 +57,8 @@ export function NewFontDialog({ onClose }: Props) {
   const [width, setWidth] = useState(8)
   const [height, setHeight] = useState(8)
   const [codepage, setCodepage] = useState<Charset>('ascii')
+  const [inColor, setInColor] = useState(false)
+  const group = useId()
 
   function handleCreate() {
     const cp = CODEPAGES.find(c => c.value === codepage)!
@@ -64,7 +67,10 @@ export function NewFontDialog({ onClose }: Props) {
     const data = new Uint8Array(cp.glyphCount * bpg)
     openFont(
       data, 'untitled', cp.startChar, width, height,
-      { charset: codepage, hideEmpty: false },
+      {
+        charset: codepage, hideEmpty: false,
+        color: inColor ? { pixels: new Uint8Array(cp.glyphCount * width * height), palette: starterPalette() } : null,
+      },
     )
     onClose()
   }
@@ -80,6 +86,18 @@ export function NewFontDialog({ onClose }: Props) {
             {attrs => <Select {...attrs} label="Codepage" grow value={codepage}
               options={CODEPAGES} onChange={setCodepage} />}
           </Field>
+          <div class="field">
+            <span class="field-label">Colors</span>
+            <div class="field-body">
+              <ControlGroup label="Colors">
+                <Choice name={group} checked={!inColor} onChange={() => setInColor(false)}>Mono</Choice>
+                <Choice name={group} checked={inColor} onChange={() => setInColor(true)}>Color</Choice>
+              </ControlGroup>
+              <div class="field-hint">{inColor
+                ? 'Starts with the text color and red. Add more in the pixel editor.'
+                : 'One ink that takes the color of the text.'}</div>
+            </div>
+          </div>
         </div>
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
