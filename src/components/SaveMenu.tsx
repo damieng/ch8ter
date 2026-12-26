@@ -129,7 +129,7 @@ export function SaveMenu({ is8x8, color, current, saveAs, openDialog, close }: {
 
   return (
     <>
-      {color && <MenuHeading>Image and Outline can keep color</MenuHeading>}
+      {color && <MenuHeading>Image, Outline and Amiga can keep color</MenuHeading>}
       {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />

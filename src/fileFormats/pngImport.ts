@@ -600,6 +600,24 @@ function reduceColors(source: Map<number, number>, max: number): { palette: numb
   return { palette, boxOf: rgba => boxOf.get((rgba & mask) >>> 0) ?? -1 }
 }
 
+/** Turn ink colors into palette indices. Pixels whose color isn't in `counts` have no ink. */
+export function indexColors(source: Uint32Array, counts: Map<number, number>): FontColor {
+  let palette: number[]
+  const indices = new Map<number, number>()
+  if (counts.size > MAX_COLORS) {
+    const reduced = reduceColors(counts, MAX_COLORS)
+    palette = reduced.palette
+    for (const c of counts.keys()) indices.set(c, reduced.boxOf(c) + 1)
+  } else {
+    // Commonest first, because new ink takes the first entry
+    palette = [...counts].sort((a, b) => b[1] - a[1]).map(([c]) => c)
+    palette.forEach((c, i) => indices.set(c, i + 1))
+  }
+  const pixels = new Uint8Array(source.length)
+  for (let i = 0; i < source.length; i++) pixels[i] = indices.get(source[i]) ?? 0
+  return { pixels, palette: [TRANSPARENT, ...palette.map(rgba => ({ rgba }))], textColor: null }
+}
+
 /**
  * Read every cell in color. A pixel is background only when it is fully
  * transparent or exactly the background color, so dark ink on black survives.
@@ -644,30 +662,11 @@ export function extractColors(data: ImageData, settings: PngImportSettings, back
   counts.delete(0)
   if (background !== TRANSPARENT_BACKGROUND) counts.delete(((background << 8) | 255) >>> 0)
 
-  let palette: number[]
-  const indices = new Map<number, number>()
-  if (counts.size > MAX_COLORS) {
-    const reduced = reduceColors(counts, MAX_COLORS)
-    palette = reduced.palette
-    for (const c of counts.keys()) indices.set(c, reduced.boxOf(c) + 1)
-  } else {
-    // Commonest first, because new ink takes the first entry
-    palette = [...counts].sort((a, b) => b[1] - a[1]).map(([c]) => c)
-    palette.forEach((c, i) => indices.set(c, i + 1))
-  }
-  const pixels = new Uint8Array(source.length)
-  for (let i = 0; i < source.length; i++) pixels[i] = indices.get(source[i]) ?? 0
-  return {
-    pixels,
-    palette: [TRANSPARENT, ...palette.map(rgba => ({ rgba }))],
-    textColor: null,
-    background,
-    found: counts.size,
-  }
+  return { ...indexColors(source, counts), background, found: counts.size }
 }
 
 /** Whether every color is one ink, faded into the background by smoothing. */
-export function isSmoothedInk({ palette, background }: PngColors): boolean {
+export function isSmoothedInk({ palette, background }: Pick<PngColors, 'palette' | 'background'>): boolean {
   const inks = palette.slice(1).map(c => channels(c.rgba))
   if (inks.length < 2) return true
   if (background === TRANSPARENT_BACKGROUND) {

@@ -5,6 +5,8 @@
 // that hold the actual glyph pixels.
 
 import { setBit } from '../bitUtils'
+import type { FontColor } from '../fontColor'
+import { indexColors, isSmoothedInk, TRANSPARENT_BACKGROUND } from './pngImport'
 
 export interface BmFontChar {
   id: number       // unicode codepoint
@@ -16,7 +18,13 @@ export interface BmFontChar {
   yoffset: number
   xadvance: number
   page: number
+  /** Channels holding the glyph: 1 = blue, 2 = green, 4 = red, 8 = alpha, 15 = all. */
+  chnl: number
 }
+
+const ALL_CHANNELS = 15
+/** Where each channel bit sits in an RGBA pixel. */
+const CHANNELS = [{ bit: 1, offset: 2 }, { bit: 2, offset: 1 }, { bit: 4, offset: 0 }, { bit: 8, offset: 3 }]
 
 export interface BmFontDescriptor {
   face: string
@@ -25,8 +33,19 @@ export interface BmFontDescriptor {
   base: number
   scaleW: number
   scaleH: number
+  /** Glyph edges are smoothed, so shades of one ink don't make a color font. */
+  smooth: boolean
+  /** Each channel of a page has its own glyphs. */
+  packed: boolean
   pages: { id: number; file: string }[]
   chars: BmFontChar[]
+}
+
+function emptyDescriptor(): BmFontDescriptor {
+  return {
+    face: '', size: 0, lineHeight: 0, base: 0, scaleW: 0, scaleH: 0,
+    smooth: true, packed: false, pages: [], chars: [],
+  }
 }
 
 /** Sniff whether an .fnt buffer is a BMFont text descriptor rather than a binary Windows/GDOS FNT. */
@@ -76,10 +95,7 @@ const num = (tokens: Map<string, string | number>, key: string, fallback = 0): n
 }
 
 export function parseBmFont(text: string): BmFontDescriptor {
-  const desc: BmFontDescriptor = {
-    face: '', size: 0, lineHeight: 0, base: 0, scaleW: 0, scaleH: 0,
-    pages: [], chars: [],
-  }
+  const desc = emptyDescriptor()
 
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim()
@@ -91,11 +107,13 @@ export function parseBmFont(text: string): BmFontDescriptor {
     if (section === 'info') {
       desc.face = typeof tokens.get('face') === 'string' ? tokens.get('face') as string : ''
       desc.size = num(tokens, 'size')
+      desc.smooth = num(tokens, 'smooth', 1) !== 0 || num(tokens, 'aa', 1) > 1
     } else if (section === 'common') {
       desc.lineHeight = num(tokens, 'lineHeight')
       desc.base = num(tokens, 'base')
       desc.scaleW = num(tokens, 'scaleW')
       desc.scaleH = num(tokens, 'scaleH')
+      desc.packed = num(tokens, 'packed') !== 0
     } else if (section === 'page') {
       const file = tokens.get('file')
       desc.pages.push({ id: num(tokens, 'id'), file: typeof file === 'string' ? file : '' })
@@ -110,6 +128,7 @@ export function parseBmFont(text: string): BmFontDescriptor {
         yoffset: num(tokens, 'yoffset'),
         xadvance: num(tokens, 'xadvance'),
         page: num(tokens, 'page'),
+        chnl: num(tokens, 'chnl', ALL_CHANNELS),
       })
     }
     // other sections (chars count, kerning(s), distance fields) are ignored
@@ -141,10 +160,7 @@ export function parseBmFontBinary(buf: ArrayBuffer): BmFontDescriptor {
   const version = view.getUint8(3)
   const wideIds = version >= 3
   const fontNameOffset = version >= 2 ? 14 : 13 // version 2 added the outline field
-  const desc: BmFontDescriptor = {
-    face: '', size: 0, lineHeight: 0, base: 0, scaleW: 0, scaleH: 0,
-    pages: [], chars: [],
-  }
+  const desc = emptyDescriptor()
 
   let pos = 4
   while (pos + 5 <= buf.byteLength) {
@@ -155,12 +171,14 @@ export function parseBmFontBinary(buf: ArrayBuffer): BmFontDescriptor {
 
     if (type === 1 && end - start >= fontNameOffset) {
       desc.size = view.getInt16(start, true)
+      desc.smooth = (view.getUint8(start + 2) & 0x80) !== 0 || view.getUint8(start + 6) > 1
       desc.face = names(start + fontNameOffset, end)[0] ?? ''
     } else if (type === 2 && end - start >= 10) {
       desc.lineHeight = view.getUint16(start, true)
       desc.base = view.getUint16(start + 2, true)
       desc.scaleW = view.getUint16(start + 4, true)
       desc.scaleH = view.getUint16(start + 6, true)
+      if (end - start >= 11) desc.packed = (view.getUint8(start + 10) & 1) !== 0
     } else if (type === 3) {
       desc.pages = names(start, end).map((file, id) => ({ id, file }))
     } else if (type === 4) {
@@ -177,6 +195,7 @@ export function parseBmFontBinary(buf: ArrayBuffer): BmFontDescriptor {
           yoffset: view.getInt16(rest + 10, true),
           xadvance: view.getInt16(rest + 12, true),
           page: view.getUint8(rest + 14),
+          chnl: view.getUint8(rest + 15),
         })
       }
     }
@@ -193,17 +212,59 @@ export interface PixelSource {
   data: Uint8ClampedArray
 }
 
+/** Whether glyphs share space on the page by using different channels. */
+function hasChannelGlyphs(desc: BmFontDescriptor, chars: BmFontChar[]): boolean {
+  // Some tools write 0, or one channel for every glyph, on an ordinary page
+  const used = new Set(chars.filter(c => c.width > 0 && c.height > 0 && c.chnl !== 0).map(c => c.chnl))
+  return used.size > 1 || (desc.packed && !used.has(ALL_CHANNELS))
+}
+
+/** The colors of a page, one palette index per page pixel, or null when it has a single ink. */
+function pageColors(
+  desc: BmFontDescriptor, chars: BmFontChar[], image: PixelSource, background: number,
+  isOn: (x: number, y: number) => boolean,
+): FontColor | null {
+  const source = new Uint32Array(image.width * image.height)
+  const counts = new Map<number, number>()
+  const view = new DataView(image.data.buffer, image.data.byteOffset, image.data.byteLength)
+  for (const c of chars) {
+    for (let y = Math.max(0, c.y); y < Math.min(c.y + c.height, image.height); y++) {
+      for (let x = Math.max(0, c.x); x < Math.min(c.x + c.width, image.width); x++) {
+        if (!isOn(x, y)) continue
+        const i = y * image.width + x
+        source[i] = view.getUint32(i * 4)
+        counts.set(source[i], (counts.get(source[i]) ?? 0) + 1)
+      }
+    }
+  }
+  if (counts.size === 0) return null
+  const color = indexColors(source, counts)
+  if (desc.smooth) return isSmoothedInk({ palette: color.palette, background }) ? null : color
+  // Games tint white glyphs, and black on white is just as plain
+  const [ink] = counts.keys()
+  const plain = counts.size === 1 && ink >>> 24 === ((ink >>> 16) & 255) && ink >>> 24 === ((ink >>> 8) & 255)
+  return plain ? null : color
+}
+
+/** Some tools leave an unused alpha channel at zero, which would make the whole page transparent. */
+function withUsableAlpha(image: PixelSource): PixelSource {
+  for (let i = 3; i < image.data.length; i += 4) if (image.data[i] !== 0) return image
+  return { ...image, data: image.data.map((v, i) => i % 4 === 3 ? 255 : v) }
+}
+
 /**
  * Build an editable font from one descriptor page.
- * Glyphs are cut at their declared rects; a pixel is "on" when it differs
- * from the page's background (sampled from the top-left corner).
+ * Glyphs are cut at their declared rects. A pixel is "on" when it differs from
+ * the page's background, or when a glyph has channels of its own, when any of
+ * them is set. A page with more than one ink gives a color font.
  */
 export function buildFontFromPage(
   desc: BmFontDescriptor,
   pageIdx: number,
-  image: PixelSource,
+  pageImage: PixelSource,
 ): {
   fontData: Uint8Array
+  color?: FontColor
   startChar: number
   glyphWidth: number
   glyphHeight: number
@@ -217,24 +278,32 @@ export function buildFontFromPage(
   if (chars.length === 0) {
     throw new Error(`BMFont page ${pageIdx} has no chars`)
   }
+  const byChannel = hasChannelGlyphs(desc, chars)
+  const image = byChannel ? pageImage : withUsableAlpha(pageImage)
 
-  // Background = most frequent pixel color (dominates real atlas pages and
-  // is robust to glyphs touching the corners, unlike a corner sample).
+  // Background = transparency when the page has any, else the most frequent
+  // pixel color (dominates real atlas pages and is robust to glyphs touching
+  // the corners, unlike a corner sample).
   const counts = new Map<number, number>()
+  const pagePixels = new DataView(image.data.buffer, image.data.byteOffset, image.data.byteLength)
   for (let i = 0; i < image.data.length; i += 4) {
-    const key = (image.data[i] << 24) | (image.data[i + 1] << 16) | (image.data[i + 2] << 8) | image.data[i + 3]
+    const key = pagePixels.getUint32(i)
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
   let bgKey = 0, best = -1
+  let transparent = false
   for (const [key, n] of counts) {
+    if ((key & 255) === 0) transparent = true
     if (n > best) { best = n; bgKey = key }
   }
-  const bg = [(bgKey >>> 24) & 0xFF, (bgKey >>> 16) & 0xFF, (bgKey >>> 8) & 0xFF, bgKey & 0xFF]
   const isOn = (x: number, y: number): boolean => {
-    const o = (y * image.width + x) * 4
-    return image.data[o] !== bg[0] || image.data[o + 1] !== bg[1]
-      || image.data[o + 2] !== bg[2] || image.data[o + 3] !== bg[3]
+    const key = pagePixels.getUint32((y * image.width + x) * 4)
+    return transparent ? (key & 255) !== 0 : key !== bgKey
   }
+  const inChannel = (x: number, y: number, chnl: number): boolean =>
+    CHANNELS.some(({ bit, offset }) => (chnl & bit) !== 0 && image.data[(y * image.width + x) * 4 + offset] !== 0)
+  const page = byChannel ? null
+    : pageColors(desc, chars, image, transparent ? TRANSPARENT_BACKGROUND : bgKey >>> 8, isOn)
 
   const maxId = Math.max(...chars.map(c => c.id))
   const minId = Math.min(...chars.map(c => c.id))
@@ -252,19 +321,22 @@ export function buildFontFromPage(
   const bpr = Math.ceil(cellW / 8)
   const bpg = cellH * bpr
   const fontData = new Uint8Array(span * bpg)
+  const pixels = page && new Uint8Array(span * cellW * cellH)
   const populated = new Set<number>()
   const glyphMeta: ({ dwidth: [number, number] } | null)[] = new Array(span).fill(null)
 
   for (const c of chars) {
     const idx = c.id - minId
+    const ownChannels = byChannel && c.chnl !== 0 && c.chnl !== ALL_CHANNELS
     if (c.xadvance > 0) glyphMeta[idx] = { dwidth: [c.xadvance, 0] }
     for (let y = 0; y < c.height; y++) {
       for (let x = 0; x < c.width; x++) {
         const sx = c.x + x
         const sy = c.y + y
         if (sx < 0 || sx >= image.width || sy < 0 || sy >= image.height) continue
-        if (!isOn(sx, sy)) continue
+        if (!(ownChannels ? inChannel(sx, sy, c.chnl) : isOn(sx, sy))) continue
         setBit(fontData, idx * bpg + (top(c) + y) * bpr, left(c) + x)
+        if (pixels) pixels[(idx * cellH + top(c) + y) * cellW + left(c) + x] = page.pixels[sy * image.width + sx]
       }
     }
     populated.add(idx)
@@ -273,6 +345,7 @@ export function buildFontFromPage(
   const allFixed = chars.every(c => c.xadvance === cellW)
   return {
     fontData,
+    color: pixels ? { ...page, pixels } : undefined,
     startChar: minId,
     glyphWidth: cellW,
     glyphHeight: cellH,

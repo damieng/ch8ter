@@ -1,4 +1,5 @@
 import { batch, signal } from '@preact/signals'
+import type { FontColor } from './fontColor'
 import { bpr as calcBpr } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
@@ -346,6 +347,7 @@ export interface ContainerFont {
   height: number
   numChars: number
   fontData: Uint8Array
+  color?: FontColor | null
   baseline?: number
   meta?: FontMeta | null
   glyphMeta?: (GlyphMeta | null)[] | null

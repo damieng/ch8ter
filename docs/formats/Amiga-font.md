@@ -181,19 +181,37 @@ When `tf_Style` has FSF_COLORFONT set, the TextFont is the start of a longer Col
 
 | Offset | Size | Field | Notes |
 |--------|------|-------|-------|
-| 52 | 2 | ctf_Flags | 1 = colour map, 2 = greyscale |
-| 54 | 1 | ctf_Depth | Number of bitplanes |
-| 55 | 1 | ctf_FgColor | |
-| 56 | 1 | ctf_Low | First colour used |
-| 57 | 1 | ctf_High | Last colour used |
-| 58 | 1 | ctf_PlanePick | |
-| 59 | 1 | ctf_PlaneOnOff | |
-| 60 | 4 | ctf_ColorFontColors | Offset to the palette |
+| 52 | 2 | ctf_Flags | Low 4 bits: 1 = colour map, 2 = greyscale, 4 = antialiased |
+| 54 | 1 | ctf_Depth | Number of bits in a colour number |
+| 55 | 1 | ctf_FgColor | Colour drawn in the current text pen, if it lies within ctf_Low to ctf_High. 0xFF for none |
+| 56 | 1 | ctf_Low | Lowest colour used |
+| 57 | 1 | ctf_High | Highest colour used |
+| 58 | 1 | ctf_PlanePick | Which bits of a colour number have a stored plane |
+| 59 | 1 | ctf_PlaneOnOff | Value of the bits that don't |
+| 60 | 4 | ctf_ColorFontColors | Offset to the ColorFontColors |
 | 64 | 32 | ctf_CharData | Offsets to up to 8 bitplanes |
 
-Each plane has the same layout as `tf_CharData` and gives one bit of every pixel's colour number. `tf_CharData` repeats the first plane, so reading it alone gives broken glyphs.
+ColorFontColors points on to the colour table:
 
-Ch8ter has one bit per pixel and counts every colour except 0, the background, as ink. That suits fonts drawn with shading or gradients. Fonts whose letters are only visible through colour contrast, such as 3D lettering with an outline and shadow, become silhouettes.
+| Offset | Size | Field | Notes |
+|--------|------|-------|-------|
+| 0 | 2 | cfc_Reserved | 0 |
+| 2 | 2 | cfc_Count | Number of colours |
+| 4 | 4 | cfc_ColorTable | Offset to one 0x0RGB word per colour, with 4 bits per channel. The first is colour 0 |
+
+Each plane has the same layout as `tf_CharData` and gives one bit of every pixel's colour number, lowest bit first. Planes are stored without gaps: when `ctf_PlanePick` leaves out a bit, the next stored plane belongs to the next bit that it picks. `tf_CharData` repeats the first plane, so reading it alone gives broken glyphs.
+
+Every offset, including `cfc_ColorTable`, needs an entry in HUNK_RELOC32.
+
+### In Ch8ter
+
+- Colour 0 is the background. Any other colour is ink and keeps its number as its palette entry.
+- `ctf_FgColor` becomes the colour that follows the text.
+- Colours missing from the table become an even ramp of greys, or of opacity for an antialiased font.
+- Saving writes 4 bits per channel, so colours move to the nearest of 4,096, and opacity is dropped.
+- Saving uses as many planes as the palette needs, and sets FSF_COLORFONT in both `tf_Style` and the `.font` file's `fc_Style`.
+
+The table's order and the plane rules follow [AROS](https://github.com/aros-development-team/AROS), which loads these fonts in `diskfont_io.c` and draws them in `fontsupport.c` and `text.c`.
 
 Files are named by size and number of colours, such as `60.16C`. A 64-colour font is therefore `60.64C`, which clashes with the C64 `.64c` extension. The hunk header tells them apart.
 

@@ -30,7 +30,7 @@ function FontPreview({ cf }: { cf: ContainerFont }) {
     for (let i = 0; i < text.length; i++) {
       const gi = text.charCodeAt(i) - startChar
       if (gi < 0 || gi >= gc) continue
-      drawGlyphToCtx(ctx, fontData, gi * bpg, gw, gh, rowBytes, i * gw, 0, 1, 1)
+      drawGlyphToCtx(ctx, fontData, gi * bpg, gw, gh, rowBytes, i * gw, 0, 1, 1, cf.color)
     }
   }, [cf])
   return <canvas ref={canvasRef} style={{ imageRendering: 'pixelated' }} />
@@ -82,6 +82,7 @@ export function openContainerFont(container: FontContainer, cf: ContainerFont) {
     cf.width, cf.height,
     {
       meta,
+      color: cf.color,
       baseline: cf.baseline,
       // Palm stores the ascent in 72 dpi units. Inferring it from ink can lose that alignment.
       useCalcMissing: isPalm,

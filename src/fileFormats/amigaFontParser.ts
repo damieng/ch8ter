@@ -34,16 +34,29 @@
 //   [+48..+51]: tf_CharKern (offset to kerning table, or 0)
 //
 // Colour fonts (FSF_COLORFONT in tf_Style) extend this to a ColorTextFont:
-//   [+52..+53]: ctf_Flags
+//   [+52..+53]: ctf_Flags (1 = colour table, 2 = greyscale, 4 = antialiased)
 //   [+54]:      ctf_Depth (number of bitplanes)
-//   [+55..+63]: colour range, plane selection and ctf_ColorFontColors
+//   [+55]:      ctf_FgColor (colour replaced by the text pen, 0xFF for none)
+//   [+56]:      ctf_Low (lowest colour used)
+//   [+57]:      ctf_High (highest colour used)
+//   [+58]:      ctf_PlanePick (which bits of a colour have a plane)
+//   [+59]:      ctf_PlaneOnOff (value of the bits that don't)
+//   [+60..+63]: ctf_ColorFontColors (offset to the colour table's header)
 //   [+64..+95]: ctf_CharData (offsets to 8 bitplanes, each laid out like tf_CharData)
+//
+// ColorFontColors:
+//   [+0..+1]:   cfc_Reserved
+//   [+2..+3]:   cfc_Count
+//   [+4..+7]:   cfc_ColorTable (offset to cfc_Count 0x0RGB words, from colour 0)
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
 import { bpr, getBit, setBit } from '../bitUtils'
+import { type FontColor, type PaletteColor, TRANSPARENT } from '../fontColor'
 
 export interface AmigaFontParseResult {
   fontData: Uint8Array
+  /** Only for a colour font. */
+  color?: FontColor
   startChar: number
   glyphWidth: number
   glyphHeight: number
@@ -55,6 +68,7 @@ export interface AmigaFontParseResult {
 
 const HUNK_HEADER = 0x000003F3
 const FSF_COLORFONT = 0x40
+const CT_ANTIALIAS = 4
 const MAX_PLANES = 8
 
 function extractHunkData(buf: ArrayBuffer): Uint8Array {
@@ -90,20 +104,63 @@ function extractHunkData(buf: ArrayBuffer): Uint8Array {
   return bytes.slice(pos, pos + dataSize * 4)
 }
 
+interface Planes {
+  /** Where each bitmap starts and the bit of a pixel's colour it holds. */
+  bitmaps: { offset: number; bit: number }[]
+  /** Colour bits that every inked pixel has. */
+  always: number
+}
+
 /**
- * Offsets of the bitmaps that make up the glyphs. A plain font has one. In a
- * colour font each plane is one bit of a pixel's colour, and tf_CharData only
- * repeats the first, so on its own it holds an arbitrary part of each glyph.
+ * The bitmaps that make up the glyphs. A plain font has one. In a colour font
+ * each plane is one bit of a pixel's colour, and tf_CharData only repeats the
+ * first, so on its own it holds an arbitrary part of each glyph.
  */
-function planeOffsets(view: DataView, tf: number, charData: number): number[] {
-  if (!(view.getUint8(tf + 22) & FSF_COLORFONT) || view.byteLength < tf + 96) return [charData]
-  const planes: number[] = []
+function readPlanes(view: DataView, tf: number, charData: number, isColor: boolean): Planes {
+  const plain = { bitmaps: [{ offset: charData, bit: 1 }], always: 0 }
+  if (!isColor) return plain
   const depth = Math.min(view.getUint8(tf + 54), MAX_PLANES)
-  for (let i = 0; i < depth; i++) {
-    const offset = view.getUint32(tf + 64 + i * 4, false)
-    if (offset) planes.push(offset)
+  const all = (1 << depth) - 1
+  // The stored planes fill the picked bits in order. Picking none makes no sense.
+  const pick = (view.getUint8(tf + 58) & all) || all
+  const bitmaps: Planes['bitmaps'] = []
+  let next = tf + 64
+  for (let bit = 1; bit <= all; bit <<= 1) {
+    if (!(pick & bit)) continue
+    const offset = view.getUint32(next, false)
+    if (offset) bitmaps.push({ offset, bit })
+    next += 4
   }
-  return planes.length > 0 ? planes : [charData]
+  return bitmaps.length > 0 ? { bitmaps, always: view.getUint8(tf + 59) & all & ~pick } : plain
+}
+
+/** The palette of a colour font whose glyphs use colours up to `highest`. */
+function readColors(view: DataView, tf: number, highest: number): Pick<FontColor, 'palette' | 'textColor'> {
+  const colours = 1 << Math.min(view.getUint8(tf + 54), MAX_PLANES)
+  const header = view.getUint32(tf + 60, false)
+  let table = 0
+  let count = 0
+  if (header && header + 8 <= view.byteLength) {
+    table = view.getUint32(header + 4, false)
+    count = Math.max(0, Math.min(view.getUint16(header + 2, false), colours, (view.byteLength - table) >> 1))
+  }
+  const size = Math.max(2, count, highest + 1)
+  const palette: PaletteColor[] = [TRANSPARENT]
+  const antialiased = (view.getUint16(tf + 52, false) & 0xF) === CT_ANTIALIAS
+  for (let i = 1; i < size; i++) {
+    if (i < count) {
+      const rgb = view.getUint16(table + i * 2, false)
+      const channel = (shift: number) => ((rgb >> shift) & 0xF) * 17
+      palette.push({ rgba: (channel(8) * 0x1000000 + (channel(4) << 16 | channel(0) << 8 | 255)) >>> 0 })
+    } else {
+      // Without a table the shades run evenly from the first colour to the last
+      const level = Math.round(i * 255 / Math.max(highest, colours - 1))
+      palette.push({ rgba: antialiased ? level : (level * 0x1010100 + 255) >>> 0 })
+    }
+  }
+  const text = view.getUint8(tf + 55)
+  const replaced = text > 0 && text < size && text >= view.getUint8(tf + 56) && text <= view.getUint8(tf + 57)
+  return { palette, textColor: replaced ? text : null }
 }
 
 export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
@@ -147,8 +204,9 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
   // Validate offsets
   if (charLocOff + numEntries * 4 > d.length)
     throw new Error('CharLoc table out of bounds')
-  const planes = planeOffsets(view, tf, charDataOff)
-  if (planes.some(offset => offset + modulo * ySize > d.length))
+  const isColor = !!(style & FSF_COLORFONT) && d.length >= tf + 96
+  const { bitmaps, always } = readPlanes(view, tf, charDataOff, isColor)
+  if (bitmaps.some(({ offset }) => offset + modulo * ySize > d.length))
     throw new Error('CharData bitmap out of bounds')
 
   // Find max glyph width
@@ -167,6 +225,8 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
   const rowBytes = bpr(maxWidth)
   const bpg = ySize * rowBytes
   const fontData = new Uint8Array(numChars * bpg)
+  const pixels = isColor ? new Uint8Array(numChars * ySize * maxWidth) : null
+  let highest = 0
   const populated = new Set<number>()
   const glyphMeta: (GlyphMeta | null)[] = new Array(numChars).fill(null)
 
@@ -197,10 +257,18 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
       const dstRow = glyphBase + row * rowBytes
       for (let px = 0; px < bitWidth; px++) {
         const srcBit = bitOffset + px
+        let colour = 0
+        for (const { offset, bit } of bitmaps) {
+          if (offset + srcRow + (srcBit >> 3) < d.length && getBit(d, offset + srcRow, srcBit)) colour |= bit
+        }
         // Any colour but the background (pen 0) counts as ink
-        if (planes.some(p => p + srcRow + (srcBit >> 3) < d.length && getBit(d, p + srcRow, srcBit))) {
-          setBit(fontData, dstRow, px)
-          hasPixels = true
+        if (colour === 0) continue
+        setBit(fontData, dstRow, px)
+        hasPixels = true
+        if (pixels) {
+          colour |= always
+          pixels[(i * ySize + row) * maxWidth + px] = colour
+          if (colour > highest) highest = colour
         }
       }
     }
@@ -215,6 +283,7 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
 
   return {
     fontData,
+    color: pixels ? { pixels, ...readColors(view, tf, highest) } : undefined,
     startChar: loChar,
     glyphWidth: maxWidth,
     glyphHeight: ySize,

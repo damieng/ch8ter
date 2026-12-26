@@ -46,8 +46,8 @@ App support is less even than browser support:
 
 | Format | Color model | In ch8ter today |
 |---|---|---|
-| Amiga ColorFont | 1 to 8 bitplanes, 12-bit RGB palette, one entry that follows the pen color | `dev` reads every plane but flattens them to 1-bit |
-| BMFont | RGBA texture pages, optionally one glyph per channel | Read and written as 1-bit. The channel (`chnl`) field is ignored |
+| Amiga ColorFont | 1 to 8 bitplanes, 12-bit RGB palette, one entry that follows the pen color | Read and written in color (phase 4) |
+| BMFont | RGBA texture pages, optionally one glyph per channel | Read and written in color, with channel-packed pages read as mono (phases 2 and 4) |
 | PNG sheets | Indexed or RGBA | The importer keeps up to 255 colors. The exporter uses one foreground color |
 | Aseprite | Indexed, grayscale or RGBA, with palette and layers | Not supported |
 | BDF and YAFF grayscale | 2, 4, 16 or 256 levels | Not supported |
@@ -169,10 +169,12 @@ A later option could give each font the seam-free stacked layers instead, for ov
 | Source | Behavior |
 |---|---|
 | PNG | Add **Keep Colors** beside today's ink picker. Above 255 colors, ask how many to reduce to |
-| Amiga | Read the color table, pen color and plane settings instead of flattening |
-| BMFont | Keep page colors. Also read `chnl`, which fixes channel-packed fonts for mono use |
+| Amiga (built) | Read the color table, pen color and plane settings instead of flattening |
+| BMFont (built) | Keep page colors. Also read `chnl`, which fixes channel-packed fonts for mono use |
 | Aseprite | Later. Indexed files map directly to our model |
 | Grayscale BDF and YAFF | Later. Treat levels as the text color at different alphas |
+
+A canvas multiplies color by opacity, which destroys pages that keep glyphs in separate channels. BMFont pages are therefore read by a small PNG decoder (`pngDecode.ts`), and the browser only handles interlaced files. A page with one plain ink, or whose descriptor says it is smoothed and holds only shades of one ink, still opens as mono.
 
 Color PNG import (built) has its own background test. The one-color test treats colors close to the background as background, which would drop subtle shades.
 
@@ -183,7 +185,7 @@ Color PNG import (built) has its own background test. The one-color test treats 
 | TrueType, OTF, WOFF (built) | COLR v0 and CPAL, with the silhouette as the base glyph |
 | PNG sheet (built) | Real colors, as an indexed PNG so the palette order survives |
 | BMFont (built) | RGBA page. This is the best lossless single-font format |
-| Amiga | ColorFont with 12-bit color and no alpha |
+| Amiga (built) | ColorFont with 12-bit color and no alpha |
 | Glyphs, UFO | Later. Both have documented color layers and palettes |
 | OpenType SVG | Later, as a separate choice for Adobe apps |
 | Everything else | Silhouette only, labelled that way in the Save As menu |
@@ -221,14 +223,14 @@ Checks for each phase:
 
 ## Status
 
-Phases 1 to 3 are built. Random color fonts in TTF, CFF, CFF2 and WOFF drew with every pixel correct and no seams in Edge 158 and Firefox 162, and fontTools reads them. Safari, Illustrator and InDesign are still to be tried.
+Phases 1 to 4 are built. Random color fonts in TTF, CFF, CFF2 and WOFF drew with every pixel correct and no seams in Edge 158 and Firefox 162, and fontTools reads them. Safari, Illustrator and InDesign are still to be tried.
+
+Amiga color fonts were checked by relocating a saved file as the Amiga does and following its pointers the way AROS does. They have not been compared with monobit, or tried with a font from another tool or on an Amiga.
 
 Things left for later phases that show up in the app:
 
 - Copying takes one glyph at a time, as it does for mono fonts.
-- Reopening a color BMFont gives its shapes without color (phase 4).
-- PNG sheets import in color, ahead of the rest of phase 4.
-- Container fonts have no color field yet, because nothing imports one (phase 4).
+- BMFont has no way to mark the text color. It is saved as white and reopens as plain white.
 
 ## Sources
 

@@ -33,8 +33,8 @@ describe('binary BMFont descriptors', () => {
     expect(desc).toMatchObject({ face: 'Verdana', size: 26, lineHeight: 8, base: 7, scaleW: 32, scaleH: 16 })
     expect(desc.pages).toEqual([{ id: 0, file: 'test_00.tga' }])
     expect(desc.chars).toEqual([
-      { id: 65, x: 0, y: 0, width: 3, height: 5, xoffset: 1, yoffset: 2, xadvance: 6, page: 0 },
-      { id: 66, x: 16, y: 0, width: 4, height: 5, xoffset: -1, yoffset: 2, xadvance: 6, page: 0 },
+      { id: 65, x: 0, y: 0, width: 3, height: 5, xoffset: 1, yoffset: 2, xadvance: 6, page: 0, chnl: 15 },
+      { id: 66, x: 16, y: 0, width: 4, height: 5, xoffset: -1, yoffset: 2, xadvance: 6, page: 0, chnl: 15 },
     ])
   })
 

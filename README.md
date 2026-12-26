@@ -23,9 +23,9 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Format | Extension | Load | Save | Notes |
 |--------|-----------|:----:|:----:|-------|
 | Acorn Draw | `.draw` | ✓ | ✓ | |
-| Amiga hunk | _(any)_ → `.lha` | ✓ | ✓ | Save = LHA archive with `.font` index + hunk font |
+| Amiga hunk | _(any)_ → `.lha` | ✓ | ✓ | Save = LHA archive with `.font` index + hunk font. Color fonts keep up to 255 colors, saved with 4 bits per channel and no transparency |
 | Amstrad CPC | `.bas`, `.dsk` | ✓ | ✓ | Locomotive BASIC SYMBOL definitions, standalone or on a CPC DATA disk |
-| AngelCode BMFont | `.fnt` + `.png` / `.tga` | ✓ | ✓ | Loads text and binary descriptors; saves text + PNG. Drop descriptor and pages together |
+| AngelCode BMFont | `.fnt` + `.png` / `.tga` | ✓ | ✓ | Loads text and binary descriptors; saves text + PNG. Drop descriptor and pages together. Color pages open as color fonts, and pages with glyphs in separate channels are read too |
 | Atari 8-bit | `.fnt` | ✓ | ✓ | |
 | Atari ST GDOS | `.fnt` | ✓ | ✓ | Source auto-detected |
 | Atari ST screen font | `.fnt` | ✓ | ✗ | 8×16 DEGAS fonts and system font replacements |

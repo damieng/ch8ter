@@ -40,7 +40,7 @@ describe('bmFontParser', () => {
     expect(desc.scaleW).toBe(32)
     expect(desc.pages).toEqual([{ id: 0, file: 'test_0.png' }])
     expect(desc.chars.length).toBe(2)
-    expect(desc.chars[0]).toEqual({ id: 65, x: 0, y: 0, width: 3, height: 5, xoffset: 1, yoffset: 2, xadvance: 6, page: 0 })
+    expect(desc.chars[0]).toEqual({ id: 65, x: 0, y: 0, width: 3, height: 5, xoffset: 1, yoffset: 2, xadvance: 6, page: 0, chnl: 15 })
   })
 
   it('builds a font from page pixels, honouring offsets and advances', () => {

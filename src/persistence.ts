@@ -505,6 +505,7 @@ export interface StoredContainerFont {
   height: number
   numChars: number
   fontData: string // base64
+  color?: StoredColor
   baseline?: number
   meta?: FontMeta | null
   glyphMeta?: (GlyphMeta | null)[] | null
@@ -531,23 +532,27 @@ export function containerFromStored(sc: StoredContainer): FontContainer {
     format: sc.format,
     originalPrc: sc.originalPrc ? fromBase64(sc.originalPrc) : undefined,
     meta: sc.meta ?? null,
-    fonts: sc.fonts.map(sf => ({
-      label: sf.label,
-      codepage: sf.codepage,
-      deviceName: sf.deviceName,
-      deviceType: sf.deviceType ?? 1,
-      startChar: sf.startChar ?? 0,
-      width: sf.width,
-      height: sf.height,
-      numChars: sf.numChars,
-      fontData: fromBase64(sf.fontData),
-      baseline: sf.baseline,
-      meta: sf.meta,
-      glyphMeta: sf.glyphMeta,
-      populated: sf.populated ? new Set(sf.populated) : null,
-      spacingMode: sf.spacingMode,
-      charsetKey: sf.charsetKey,
-    })),
+    fonts: sc.fonts.map(sf => {
+      const fontData = fromBase64(sf.fontData)
+      return {
+        label: sf.label,
+        codepage: sf.codepage,
+        deviceName: sf.deviceName,
+        deviceType: sf.deviceType ?? 1,
+        startChar: sf.startChar ?? 0,
+        width: sf.width,
+        height: sf.height,
+        numChars: sf.numChars,
+        fontData,
+        color: fromStoredColor(sf.color, fontData.length, sf.width, sf.height),
+        baseline: sf.baseline,
+        meta: sf.meta,
+        glyphMeta: sf.glyphMeta,
+        populated: sf.populated ? new Set(sf.populated) : null,
+        spacingMode: sf.spacingMode,
+        charsetKey: sf.charsetKey,
+      }
+    }),
   }
 }
 
@@ -582,6 +587,7 @@ export function toStoredContainers(containerList: FontContainer[]): StoredContai
       height: f.height,
       numChars: f.numChars,
       fontData: toBase64(f.fontData),
+      color: toStoredColor(f.color ?? null),
       baseline: f.baseline,
       meta: f.meta,
       glyphMeta: f.glyphMeta,

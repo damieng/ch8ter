@@ -45,6 +45,7 @@ import { Dropdown } from "../components/Dropdown"
 import { SubMenu } from "../components/SubMenu"
 import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
+import { decodePng } from "../pngDecode"
 
 const APP_VERSION = __APP_VERSION__
 
@@ -200,6 +201,7 @@ export function AppPane() {
       {
         meta: result.meta ?? undefined,
         encodings: result.encodings ?? undefined,
+        color: result.color,
         baseline: result.baseline,
         glyphMeta: result.glyphMeta ?? undefined,
         spacing: result.spacingMode,
@@ -278,9 +280,12 @@ export function AppPane() {
     }
   }
 
-  /** Load the pixels of a texture page. The browser decodes everything but TGA. */
+  /** Load the pixels of a texture page. The browser only decodes what we can't. */
   async function loadPageImage(file: File): Promise<PixelSource> {
-    if (file.name.toLowerCase().endsWith('.tga')) return parseTga(new Uint8Array(await file.arrayBuffer()))
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (file.name.toLowerCase().endsWith('.tga')) return parseTga(bytes)
+    const exact = await decodePng(bytes).catch(() => null)
+    if (exact) return exact
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file)
       const image = new Image()
@@ -326,6 +331,7 @@ export function AppPane() {
         const bpg = built.glyphHeight * Math.ceil(built.glyphWidth / 8)
         applyLoadResult(name, {
           fontData: built.fontData,
+          color: built.color,
           glyphWidth: built.glyphWidth,
           glyphHeight: built.glyphHeight,
           startChar: built.startChar,
@@ -353,6 +359,7 @@ export function AppPane() {
             height: built.glyphHeight,
             numChars: built.populated.size,
             fontData: built.fontData,
+            color: built.color,
             baseline: built.baseline,
             meta: { properties: {}, family: built.fontName || undefined },
             glyphMeta: built.glyphMeta,
