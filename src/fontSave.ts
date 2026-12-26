@@ -56,6 +56,9 @@ import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 /** Formats whose output is text (useful for setting Blob MIME type). */
 export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
 
+/** Writers that keep a font's colors. The rest write its shape alone. */
+export const COLOR_FORMATS = new Set(['bmfont', 'ttf', 'otf', 'cff', 'cff2', 'woff'])
+
 // WOFF compression is asynchronous in the browser and Node.
 export async function saveFontFileAsync(ext: string, data: FontConversionData): Promise<Uint8Array | string> {
   const key = ext.toLowerCase().replace(/^\./, '')

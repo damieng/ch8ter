@@ -2,8 +2,9 @@ import { NumberField, CheckboxField, ColorField, submitFields } from '../compone
 import { Button, ControlGroup, MenuSeparator } from '../components/Controls'
 import { useState, useRef, useEffect, useCallback } from 'preact/hooks'
 import { Download } from 'lucide-preact'
-import { type FontInstance, bytesPerRow, glyphCount } from '../store'
-import { drawGlyphToCtx } from '../drawGlyph'
+import { type FontInstance, fontToConversionData, glyphCount } from '../store'
+import { encodePng, imageRgba } from '../pngEncode'
+import { renderSheet } from '../pngSheet'
 import { ZoomControl } from '../components/ZoomControl'
 import { PngPresets } from '../components/PngPresets'
 import { applyExportPreset, exportPreset } from '../pngPresets'
@@ -12,10 +13,8 @@ import { DialogHeader, DialogActions } from '../components/DialogHeader'
 import { SizeField } from '../components/SizeField'
 import { Dropdown } from '../components/Dropdown'
 import { ColorIcon } from '../components/ColorSwatch'
-import {
-  exportLayout, exportGlyphPosition, loadExportSettings, saveExportSettings,
-  type ExportSettings,
-} from '../pngExportLayout'
+import { ErrorDialog } from './ErrorDialog'
+import { exportLayout, loadExportSettings, saveExportSettings, type ExportSettings } from '../pngExportLayout'
 
 interface Props {
   font: FontInstance
@@ -31,17 +30,19 @@ function checkerPattern(size: number): string {
   return `url(${c.toDataURL()})`
 }
 
-function FgBgControl({ fg, bg, bgTransparent, divisionColor, borderColor, onFg, onBg, onTransparent, onDivision, onBorder }: {
+function FgBgControl({ inkLabel, fg, bg, bgTransparent, divisionColor, borderColor, onFg, onBg, onTransparent, onDivision, onBorder }: {
+  /** What the foreground color applies to, or null when nothing uses it. */
+  inkLabel: string | null
   fg: string; bg: string; bgTransparent: boolean; divisionColor: string; borderColor: string
   onFg: (v: string) => void; onBg: (v: string) => void; onTransparent: (v: boolean) => void
   onDivision: (v: string) => void; onBorder: (v: string) => void
 }) {
   return (
-    <Dropdown label="Colors" title="Foreground / Background colors"
-      icon={<ColorIcon fg={fg} bg={bgTransparent ? checkerPattern(3) : bg} />}>
+    <Dropdown label="Colors" title={inkLabel ? inkLabel + ' / Background colors' : 'Background colors'}
+      icon={<ColorIcon fg={inkLabel ? fg : 'transparent'} bg={bgTransparent ? checkerPattern(3) : bg} />}>
       {() => (
         <div class="px-1 flex flex-col gap-1">
-          <ColorField label="Foreground" value={fg} onChange={onFg} />
+          {inkLabel && <ColorField label={inkLabel} value={fg} onChange={onFg} />}
           <ColorField label="Background" value={bg} disabled={bgTransparent} onChange={onBg} />
           <CheckboxField label="Transparent background" checked={bgTransparent} onChange={onTransparent} />
           <MenuSeparator />
@@ -53,83 +54,20 @@ function FgBgControl({ fg, bg, bgTransparent, divisionColor, borderColor, onFg, 
   )
 }
 
-function renderExport(
-  font: FontInstance,
-  settings: ExportSettings,
-): { canvas: HTMLCanvasElement; cols: number; rows: number } {
-  const data = font.fontData.value
-  const gw = font.glyphWidth.value
-  const gh = font.glyphHeight.value
-  const bpr = bytesPerRow(font)
-  const count = glyphCount(font)
-  const { scale, gapX, gapY, borderX, borderY, fg, bg, bgTransparent, divisionColor, borderColor } = settings
-
-  const { cols, rows, cellW, cellH, imgW, imgH } = exportLayout(count, gw, gh, settings)
-
-  const canvas = document.createElement('canvas')
-  canvas.width = imgW
-  canvas.height = imgH
-  const ctx = canvas.getContext('2d')!
-
-  // Background
-  if (!bgTransparent) {
-    ctx.fillStyle = bg
-    ctx.fillRect(0, 0, imgW, imgH)
-  }
-
-  // Border fill (if border > 0 and border color differs from bg)
-  if ((borderX > 0 || borderY > 0) && borderColor !== bg) {
-    ctx.fillStyle = borderColor
-    if (borderY > 0) {
-      ctx.fillRect(0, 0, imgW, borderY)
-      ctx.fillRect(0, imgH - borderY, imgW, borderY)
-    }
-    if (borderX > 0) {
-      ctx.fillRect(0, 0, borderX, imgH)
-      ctx.fillRect(imgW - borderX, 0, borderX, imgH)
-    }
-  }
-
-  // Gap/division fills
-  if ((gapX > 0 || gapY > 0) && divisionColor !== bg) {
-    ctx.fillStyle = divisionColor
-    if (gapX > 0) {
-      for (let col = 0; col < cols - 1; col++) {
-        const x = borderX + (col + 1) * (gw * scale) + col * gapX
-        ctx.fillRect(x, borderY, gapX, rows * cellH - gapY)
-      }
-    }
-    if (gapY > 0) {
-      for (let row = 0; row < rows - 1; row++) {
-        const y = borderY + (row + 1) * (gh * scale) + row * gapY
-        ctx.fillRect(borderX, y, cols * cellW - gapX, gapY)
-      }
-    }
-  }
-
-  // Draw glyphs
-  ctx.fillStyle = fg
-  const bpg = gh * bpr
-  for (let g = 0; g < count; g++) {
-    const { x: ox, y: oy } = exportGlyphPosition({ cols, rows, cellW, cellH, imgW, imgH }, g, settings)
-    drawGlyphToCtx(ctx, data, g * bpg, gw, gh, bpr, ox, oy, scale, scale)
-  }
-
-  return { canvas, cols, rows }
-}
-
 export function PngExportDialog({ font, onClose }: Props) {
   const previewRef = useRef<HTMLCanvasElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(2)
-  const [settings, setSettings] = useState<ExportSettings>(() => loadExportSettings(32))
+  const color = font.color.value
+  // A color font can hold any color, so a solid background could hide some of its ink.
+  const [settings, setSettings] = useState<ExportSettings>(() =>
+    ({ ...loadExportSettings(32), ...(color && { bgTransparent: true }) }))
+  const [error, setError] = useState<string | null>(null)
 
   const update = useCallback((patch: Partial<ExportSettings>) => {
-    setSettings(s => {
-      const next = { ...s, ...patch }
-      saveExportSettings(next)
-      return next
-    })
+    setSettings(s => ({ ...s, ...patch }))
+    // Remember only what was changed, not the transparency chosen above.
+    saveExportSettings({ ...loadExportSettings(32), ...patch })
   }, [])
 
   const count = glyphCount(font)
@@ -141,7 +79,12 @@ export function PngExportDialog({ font, onClose }: Props) {
     const preview = previewRef.current
     if (!preview) return
 
-    const { canvas, cols, rows } = renderExport(font, settings)
+    const { cols, rows } = exportLayout(count, gw, gh, settings)
+    const image = renderSheet(fontToConversionData(font), settings)
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    canvas.getContext('2d')!.putImageData(new ImageData(imageRgba(image), image.width, image.height), 0, 0)
     const cw = canvas.width * zoom
     const ch = canvas.height * zoom
     preview.width = cw
@@ -182,19 +125,20 @@ export function PngExportDialog({ font, onClose }: Props) {
         }
       }
     }
-  }, [font, font.fontData.value, settings, zoom])
+  }, [font, font.fontData.value, color, settings, zoom])
 
-  function handleDownload() {
-    const { canvas } = renderExport(font, settings)
-    canvas.toBlob((blob) => {
-      if (!blob) return
-      const url = URL.createObjectURL(blob)
+  async function handleDownload() {
+    try {
+      const png = await encodePng(renderSheet(fontToConversionData(font), settings))
+      const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
       const a = document.createElement('a')
       a.href = url
       a.download = font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '') + '.png'
       a.click()
       URL.revokeObjectURL(url)
-    })
+    } catch (e) {
+      setError((e as Error).message)
+    }
   }
 
   const effectiveCols = Math.min(settings.cols, count)
@@ -212,6 +156,7 @@ export function PngExportDialog({ font, onClose }: Props) {
         <ControlGroup surface="row" layout="settings" label="PNG export settings">
           <NumberField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
           <FgBgControl
+            inkLabel={!color ? 'Foreground' : color.textColor !== null ? 'Text color' : null}
             fg={settings.fg} bg={settings.bg} bgTransparent={settings.bgTransparent}
             divisionColor={settings.divisionColor} borderColor={settings.borderColor}
             onFg={v => update({ fg: v })} onBg={v => update({ bg: v })}
@@ -247,6 +192,7 @@ export function PngExportDialog({ font, onClose }: Props) {
           <Button intent="primary" icon={<Download />} type="submit">Download PNG</Button>
         </DialogActions>
       </form>
+      {error !== null && <ErrorDialog title="Failed to export PNG" message={error} onClose={() => setError(null)} />}
     </DialogOverlay>
   )
 }

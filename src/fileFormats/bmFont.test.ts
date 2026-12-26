@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { isBmFontText, parseBmFont, buildFontFromPage, type PixelSource } from './bmFontParser'
-import { packBmFontAtlas, bmFontDescriptorText, renderAtlasRgba } from './bmFontWriter'
+import { packBmFontAtlas, bmFontDescriptorText, renderAtlas } from './bmFontWriter'
+import { imageRgba } from '../pngEncode'
 import type { FontWriteData } from '../fontSave'
 
 const DESCRIPTOR = `info face="Test" size=8 bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=1,1 outline=0
@@ -138,7 +139,7 @@ describe('bmFontWriter', () => {
   it('renders atlas pixels at the placed positions', () => {
     const data = makeWriteData()
     const atlas = packBmFontAtlas(data)
-    const rgba = renderAtlasRgba(data, atlas)
+    const rgba = imageRgba(renderAtlas(data, atlas))
     const p0 = atlas.placements[0]
     const o0 = (p0.y * atlas.scaleW + p0.x) * 4
     expect(rgba[o0 + 3]).toBe(255)   // glyph pixel opaque

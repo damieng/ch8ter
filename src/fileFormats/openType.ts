@@ -6,6 +6,7 @@ import { trueTypeTables } from './ttfExport'
 import { buildFvar, buildStat } from './ttfVarExport'
 import { cffTables } from './cffExport'
 import { isGlyphEmpty } from './glyphUtils'
+import { type ColorGlyph, buildColr, buildCpal, colorLayers } from './colorLayers'
 
 // --- Pixel contour tracing ---
 
@@ -152,6 +153,54 @@ function emptyGlyph(advanceWidth: number): OutlineGlyph {
   return { pixels: [], contours: [], xMin: 0, yMin: 0, xMax: 0, yMax: 0, advanceWidth, lsb: 0 }
 }
 
+/** Outline of one glyph of packed pixels, in font coordinates. */
+function traceGlyph(data: Uint8Array, gi: number, w: number, h: number, scale: number, ascent: number) {
+  return traceGlyphContours(data, gi, w, h, bpr(w), bpr(w) * h)
+    .map(c => c.map(p => ({ x: p.x * scale, y: ascent - p.y * scale })))
+}
+
+function setBounds(g: OutlineGlyph, points: Pt[], radius = 0) {
+  if (!points.length) return
+  g.xMin = g.yMin = 32767
+  g.xMax = g.yMax = -32768
+  for (const p of points) {
+    g.xMin = Math.min(g.xMin, p.x - radius)
+    g.xMax = Math.max(g.xMax, p.x + radius)
+    g.yMin = Math.min(g.yMin, p.y - radius)
+    g.yMax = Math.max(g.yMax, p.y + radius)
+  }
+  g.lsb = g.xMin
+}
+
+/**
+ * Add a glyph for each color layer and return the tables that stack them. The
+ * original glyphs stay as they are, for apps that don't draw color.
+ */
+function addColorLayers(font: FontConversionData, glyphs: OutlineGlyph[], scale: number, ascent: number) {
+  const { color, glyphWidth: w, glyphHeight: h } = font
+  if (!color) return []
+  const colored: ColorGlyph[] = []
+  glyphs.slice().forEach((base, glyphId) => {
+    if (base.sourceIndex === undefined) return
+    const layers = colorLayers(font, color, base.sourceIndex).map(layer => {
+      if (layer.whole) return { glyphId, index: layer.index }
+      // Layers must have the advance of the glyph they belong to.
+      const g = emptyGlyph(base.advanceWidth)
+      g.contours = traceGlyph(layer.ink, 0, w, h, scale, ascent)
+      setBounds(g, g.contours.flat())
+      glyphs.push(g)
+      return { glyphId: glyphs.length - 1, index: layer.index }
+    })
+    if (layers.length) colored.push({ glyphId, layers })
+  })
+  if (glyphs.length > 65535) throw new Error('Too many color layers for outline export')
+  if (!colored.length) return []
+  return [
+    { tag: 'COLR', data: buildColr(colored, color) },
+    { tag: 'CPAL', data: buildCpal(color) },
+  ]
+}
+
 /** Trace in font coordinates for compiled fonts and editable sources. */
 export function buildOutlines(font: FontConversionData, mode: 'static' | 'variableTtf' | 'variableCff2' = 'static') {
   const { glyphWidth: w, glyphHeight: h, glyphCount: count, fontData: data } = font
@@ -199,22 +248,9 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
         }
       }
     } else {
-      g.contours = traceGlyphContours(data, i, w, h, rowBytes, glyphBytes)
-        .map(c => c.map(p => ({ x: p.x * scale, y: ascent - p.y * scale })))
+      g.contours = traceGlyph(data, i, w, h, scale, ascent)
     }
-    const points = variable ? g.pixels : g.contours.flat()
-    if (points.length) {
-      const radius = variable ? half : 0
-      g.xMin = g.yMin = 32767
-      g.xMax = g.yMax = -32768
-      for (const p of points) {
-        g.xMin = Math.min(g.xMin, p.x - radius)
-        g.xMax = Math.max(g.xMax, p.x + radius)
-        g.yMin = Math.min(g.yMin, p.y - radius)
-        g.yMax = Math.max(g.yMax, p.y + radius)
-      }
-      g.lsb = g.xMin
-    }
+    setBounds(g, variable ? g.pixels : g.contours.flat(), variable ? half : 0)
     glyphs.push(g)
   }
   return { glyphs, mapping, family, scale, unitsPerEm, ascent, descent, fixed }
@@ -239,6 +275,9 @@ export function writeOpenType(font: FontConversionData, format: OutlineFormat): 
   const maxAdvance = Math.max(...glyphs.map(g => g.advanceWidth))
   const widths = glyphs.slice(format === 'variableTtf' ? 2 : 1).map(g => g.advanceWidth).filter(Boolean)
   const averageAdvance = Math.round(widths.reduce((a, b) => a + b, 0) / (widths.length || 1))
+  // The pixels of a variable font shrink and would uncover the layers beneath,
+  // so those stay in one color.
+  const colorTables = variable ? [] : addColorLayers(font, glyphs, scale, ascent)
 
   // Build hmtx table
   const hmtxWriter = new BinaryWriter(glyphs.length * 4)
@@ -346,6 +385,7 @@ export function writeOpenType(font: FontConversionData, format: OutlineFormat): 
   )
   return assembleTtf([
     ...tables,
+    ...colorTables,
     { tag: 'cmap', data: buildCmap(unicodeMap) },
     { tag: 'name', data: buildName(family, 'Regular', extraNames) },
     { tag: 'post', data: buildPost(fixed) },

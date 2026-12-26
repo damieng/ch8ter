@@ -8,15 +8,15 @@ const saveAs = vi.fn()
 const openDialog = vi.fn()
 const close = vi.fn()
 
-function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>) {
-  const rows: { name: string; group: string; select: () => void }[] = []
+function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, color = false) {
+  const rows: { name: string; group: string; shortcut?: string; select: () => void }[] = []
   function collect(children: ComponentChildren, group: string) {
     for (const child of toChildArray(children)) {
       if (!isValidElement(child)) continue
-      expect(child.type).not.toBe(MenuHeading)
+      if (!color) expect(child.type).not.toBe(MenuHeading)
       if (child.type === MenuItem) {
-        const { children, onSelect } = child.props as ComponentProps<typeof MenuItem>
-        rows.push({ name: String(children), group, select: onSelect })
+        const { children, onSelect, shortcut } = child.props as ComponentProps<typeof MenuItem>
+        rows.push({ name: String(children), group, shortcut, select: onSelect })
       } else if (child.type === SubMenu) {
         const { children, label } = child.props as ComponentProps<typeof SubMenu>
         collect(children, label)
@@ -25,7 +25,7 @@ function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>) {
       }
     }
   }
-  collect(SaveMenu({ is8x8, current, saveAs, openDialog, close }), '')
+  collect(SaveMenu({ is8x8, color, current, saveAs, openDialog, close }), '')
   return rows
 }
 
@@ -50,6 +50,13 @@ describe('Save As menu', () => {
     for (const key of ['c64mixed', 'c64upper']) expect(saveAs).toHaveBeenCalledWith(key, '.64c')
     for (const key of ['psf', 'psf1']) expect(saveAs).toHaveBeenCalledWith(key, '.psf')
     expect(close).toHaveBeenCalledTimes(rows.length)
+  })
+
+  it('marks the formats that keep the colors of a color font', () => {
+    const marked = menu(true, 'bmfont', true).filter(row => row.shortcut?.startsWith('color '))
+    expect(marked.map(row => row.name)).toEqual(
+      ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'WOFF'])
+    expect(menu().some(row => row.shortcut?.includes('color'))).toBe(false)
   })
 
   it('opens PNG settings and saves BMFont directly from Image', async () => {

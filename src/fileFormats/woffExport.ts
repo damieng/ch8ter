@@ -1,6 +1,8 @@
 // Convert a TrueType font binary (ArrayBuffer) to WOFF 1.0 format.
 // Uses CompressionStream for deflate compression in the browser and CLI.
 
+import { deflate } from '../deflate'
+
 export async function ttfToWoff(ttf: ArrayBuffer): Promise<ArrayBuffer> {
   const src = new Uint8Array(ttf)
   const view = new DataView(ttf)
@@ -106,23 +108,4 @@ export async function ttfToWoff(ttf: ArrayBuffer): Promise<ArrayBuffer> {
   }
 
   return out.buffer
-}
-
-async function deflate(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
-  const cs = new CompressionStream('deflate')
-  const writer = cs.writable.getWriter()
-  writer.write(data)
-  writer.close()
-  const reader = cs.readable.getReader()
-  const chunks: Uint8Array[] = []
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-  }
-  const total = chunks.reduce((s, c) => s + c.length, 0)
-  const out = new Uint8Array(total)
-  let off = 0
-  for (const c of chunks) { out.set(c, off); off += c.length }
-  return out
 }

@@ -178,15 +178,16 @@ Color PNG import (built) has its own background test. The one-color test treats 
 
 | Target | Color result |
 |---|---|
-| TrueType, OTF, WOFF | COLR v0 and CPAL, with the silhouette as the base glyph |
-| PNG sheet | Real colors, as an indexed PNG so the palette order survives |
-| BMFont | RGBA page. This is the best lossless single-font format |
+| TrueType, OTF, WOFF (built) | COLR v0 and CPAL, with the silhouette as the base glyph |
+| PNG sheet (built) | Real colors, as an indexed PNG so the palette order survives |
+| BMFont (built) | RGBA page. This is the best lossless single-font format |
 | Amiga | ColorFont with 12-bit color and no alpha |
 | Glyphs, UFO | Later. Both have documented color layers and palettes |
 | OpenType SVG | Later, as a separate choice for Adobe apps |
 | Everything else | Silhouette only, labelled that way in the Save As menu |
 
-- `canvas.toBlob` only writes RGBA, so indexed PNG needs a small encoder. `CompressionStream` is already used for WOFF.
+- `canvas.toBlob` only writes RGBA, so indexed PNG has its own small encoder. A sheet with more than 256 colors, counting its background, border and divisions, is written as RGBA.
+- An opaque layer extends only beneath the later layers it touches. A separate shape, such as a dot, gets no fringe of another color around it.
 - **Saving a color font to a mono format must leave it marked unsaved.** Otherwise the app would treat lost color as saved.
 - **Variable fonts stay mono at first.** The Pixel Size axis shrinks pixels, which would expose the stacked colors underneath. They need cut-out layers instead.
 
@@ -218,13 +219,14 @@ Checks for each phase:
 
 ## Status
 
-Phase 1 is built. Things left for later phases that show up in it:
+Phases 1 and 2 are built. Random color fonts in TTF, CFF, CFF2 and WOFF drew with every pixel correct and no seams in Edge 158 and Firefox 162, and fontTools reads them. Safari, Illustrator and InDesign are still to be tried.
+
+Things left for later phases that show up in the app:
 
 - Drawing in a color font adds ink in palette entry 1. Existing ink keeps its color (phase 3).
 - Bold, outline, oblique, proportional and monospace variants keep color, ahead of the rest of phase 3. Pixels added by bold and outline take the color beside them.
 - Glyph copy and paste is text, so it drops color (phase 3).
-- No file format stores color, so a color font stays marked unsaved after Save As (phase 2).
-- Split Font is built, ahead of the rest of phase 2.
+- Reopening a color BMFont gives its shapes without color (phase 4).
 - PNG sheets import in color, ahead of the rest of phase 4.
 - Container fonts have no color field yet, because nothing imports one (phase 4).
 

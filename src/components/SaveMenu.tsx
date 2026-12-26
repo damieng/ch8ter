@@ -1,5 +1,6 @@
 import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
+import { COLOR_FORMATS } from '../fontSave'
 import { MenuHeading, MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
 import { C64_ROM, MSX_BSAVE, MSX_FONT } from '../fileFormats/screenFontParser'
@@ -115,25 +116,27 @@ export function SaveMenu({ is8x8, color, current, saveAs, openDialog, close }: {
   openDialog: (dialog: 'source' | 'png') => void
   close: () => void
 }) {
+  const colorLabel = (keepsColor: boolean) => color && keepsColor ? 'color ' : ''
+
   function item(key: Format) {
     const [name, extension] = formats[key]
     function select() {
       close()
       saveAs(key, extension)
     }
-    return <MenuItem key={key} shortcut={extension} onSelect={select}>{name}</MenuItem>
+    return <MenuItem key={key} shortcut={colorLabel(COLOR_FORMATS.has(key)) + extension} onSelect={select}>{name}</MenuItem>
   }
 
   return (
     <>
-      {color && <MenuHeading>Saved without color</MenuHeading>}
+      {color && <MenuHeading>Image and Outline can keep color</MenuHeading>}
       {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />
       </>}
       <SubMenu label="Image">
         {item('bin')}
-        <MenuItem shortcut=".png" onSelect={() => { close(); openDialog('png') }}>PNG...</MenuItem>
+        <MenuItem shortcut={colorLabel(true) + '.png'} onSelect={() => { close(); openDialog('png') }}>PNG...</MenuItem>
         {item('bmfont')}
       </SubMenu>
       <SubMenu label="Text">

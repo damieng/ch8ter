@@ -73,7 +73,7 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 
 **Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
 
-**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
+**Save As → Outline** traces the bitmap edges for static TrueType and PostScript fonts. Choose **PostScript (CFF)** or **PostScript (CFF2)** for an `.otf` file. Variable TrueType, Variable PostScript and Variable WOFF let you adjust **Roundness** and **Pixel Size** in applications that support variable fonts. Color fonts keep their colors in TrueType, both PostScript formats and WOFF (OpenType COLR version 0), and apps without color font support show the plain shapes. Variable fonts, UFO and Glyphs files are saved without color. All options use the font's character mapping, baseline and spacing mode. Keep a bitmap copy for further editing in Ch8ter.
 
 ### Glyph editing
 
@@ -91,7 +91,7 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 - Undo/redo with up to 100 steps per font (Ctrl+Z / Ctrl+Y) plus a browsable undo history
 - Metric guidelines in the editor: baseline, ascender, cap height, x-height, numeric height, descender
 - Compare any two open fonts glyph-by-glyph with difference highlighting
-- **Tools → Combine Fonts...** stacks open fonts, or offset copies of one font, into a new color font. Give each font a color or let it use the preview's text color. Color is kept in the browser and in workspace files; font files, PNG sheets and BMFont are still saved without it.
+- **Tools → Combine Fonts...** stacks open fonts, or offset copies of one font, into a new color font. Give each font a color or let it use the preview's text color. **Save As** marks the formats that keep color. The rest save the glyph shapes alone, and leave the font marked as unsaved.
 - **Tools → Split Font...** opens each color you choose from a color font as its own one-color font, with the same metrics. The original stays open. Saving one of them to a font file writes just that color's shape, for apps that stack mono fonts in layers.
 
 ### Font-wide transforms
@@ -139,7 +139,7 @@ For multicolor sheets, use **Color** to isolate one exact RGB color as ink. The 
 
 Choose **Color → All Colors** to import a color font. This is selected for you when the sheet has more than one ink color, unless the extra colors are only smoothed edges. Every pixel that is not the background keeps its exact color and transparency. **Background** shows the color treated as empty and lets you correct it. A font holds up to 255 colors, and busier sheets are reduced to fit. Presets remember these choices, and fall back to Auto when the new sheet lacks the chosen color.
 
-**Export**: configurable scale, column count, gap/border sizes, foreground/background colors, transparent background, division and border colors
+**Export**: configurable scale, column count, gap/border sizes, foreground/background colors, transparent background, division and border colors. Color fonts keep their colors, in palette order, and start with a transparent background
 
 ### Keyboard shortcuts
 
