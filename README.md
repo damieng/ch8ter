@@ -59,7 +59,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
 | X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset. Reads and writes grayscale at 2, 4 and 8 bits per pixel |
 | X11 PCF | `.pcf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
-| Yaff | `.yaff` | ✓ | ✓ | Reads and writes grayscale at 4, 16 and 256 levels |
+| Yaff | `.yaff` | ✓ | ✓ | Keeps advance widths and the baseline. Reads and writes grayscale at 4, 16 and 256 levels |
 | ZX Spectrum FZX | `.fzx` | ✓ | ✓ | Proportional spacing |
 | ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |

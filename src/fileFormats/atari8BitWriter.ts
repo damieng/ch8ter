@@ -3,11 +3,14 @@
 // Input font data is in ATASCII order; we remap back to internal codes.
 
 import type { FontWriteData } from '../fontSave'
+import { requireCharsInRange } from './glyphUtils'
 
-export function writeAtari8Bit({ fontData, glyphWidth, glyphHeight, startChar }: FontWriteData): Uint8Array {
+export function writeAtari8Bit(font: FontWriteData): Uint8Array {
+  const { fontData, glyphWidth, glyphHeight, startChar } = font
   if (glyphWidth !== 8 || glyphHeight !== 8) {
     throw new Error('Atari 8-bit export requires 8x8 fonts')
   }
+  requireCharsInRange(font, 0, 127, 'Atari 8-bit')
 
   const out = new Uint8Array(1024)
 

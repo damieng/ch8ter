@@ -12,18 +12,18 @@ function decodeHeader(): Uint8Array {
 }
 
 import type { FontWriteData } from '../fontSave'
+import { glyphsByCode, requireCharsInRange } from './glyphUtils'
 
-export function exportCpm({ glyphHeight, glyphWidth, fontData }: FontWriteData): Uint8Array {
+export function exportCpm(font: FontWriteData): Uint8Array {
+  const { glyphHeight, glyphWidth } = font
   if (glyphWidth > 8) throw new Error('CP/M export requires fonts 8 pixels or narrower')
   if (glyphHeight <= 0 || glyphHeight > 64) throw new Error('CP/M export requires glyph heights from 1 to 64 pixels')
-  const bpg = glyphHeight
-  const glyphs = 256
+  requireCharsInRange(font, 0, 255, 'CP/M')
   const header = decodeHeader()
   header[0x2F] = glyphHeight
 
-  const out = new Uint8Array(512 + glyphs * bpg)
+  const out = new Uint8Array(512 + 256 * glyphHeight)
   out.set(header, 0)
-  // Copy up to 256 glyphs; pad with zeros if fewer are available
-  out.set(fontData.subarray(0, Math.min(fontData.length, glyphs * bpg)), 512)
+  out.set(glyphsByCode(font), 512)
   return out
 }

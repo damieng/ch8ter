@@ -236,6 +236,7 @@ export function loadFontFile(
     const result = parseYaff(new TextDecoder().decode(buf))
     return makeResult({
       ...result, fontName: result.name || name,
+      spacingMode: result.glyphMeta ? 'proportional' : 'monospace',
     })
   }
 

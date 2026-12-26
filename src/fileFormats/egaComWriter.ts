@@ -17,14 +17,17 @@ function decodeStub(): Uint8Array {
 }
 
 import type { FontWriteData } from '../fontSave'
+import { glyphsByCode, requireCharsInRange } from './glyphUtils'
 
-export function writeEgaCom({ fontData, glyphWidth, glyphHeight }: FontWriteData): Uint8Array {
+export function writeEgaCom(font: FontWriteData): Uint8Array {
+  const { glyphWidth, glyphHeight } = font
   if (glyphWidth !== 8) {
     throw new Error('EGA/VGA export requires fonts exactly 8 pixels wide')
   }
   if (glyphHeight !== 8 && glyphHeight !== 14 && glyphHeight !== 16) {
     throw new Error('EGA/VGA export requires glyph heights of 8, 14, or 16 pixels')
   }
+  requireCharsInRange(font, 0, 255, 'EGA/VGA')
 
   const stub = decodeStub()
   const fontSize = 256 * glyphHeight
@@ -45,7 +48,7 @@ export function writeEgaCom({ fontData, glyphWidth, glyphHeight }: FontWriteData
   // Assemble: stub + font data
   const out = new Uint8Array(stub.length + fontSize)
   out.set(stub, 0)
-  out.set(fontData.subarray(0, Math.min(fontData.length, fontSize)), stub.length)
+  out.set(glyphsByCode(font), stub.length)
 
   return out
 }

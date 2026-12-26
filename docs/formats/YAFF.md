@@ -26,9 +26,15 @@ Non-indented lines with a colon and **no value** start a glyph block. Several la
 
 | Format | Example | Meaning |
 |--------|---------|---------|
-| `0xNN:` | `0x41:` | Hex codepoint (65 = 'A') |
-| `u+NNNN:` | `u+0041:` | Unicode codepoint |
-| `name:` | `default:` | Named glyph (no codepoint) |
+| `0xNN:` | `0x41:` | Position in the font's codepage, in hex |
+| `NN:` or `0oNN:` | `65:` | The same in decimal or octal |
+| `u+NNNN:` | `u+0041:` | Unicode character |
+| `'c':` | `'A':` | Unicode character |
+| `name:` or `"name":` | `default:` | Named glyph (no codepoint) |
+
+Labels stacked over one bitmap all name the same glyph. A label for a sequence of several characters is ignored. A Unicode label takes precedence over another glyph's codepage position.
+
+Ch8ter writes `0xNN` up to 255 and `u+NNNN` above.
 
 ### Bitmap Rows
 
@@ -38,9 +44,23 @@ Lines starting with whitespace (spaces or tabs) following a glyph label are bitm
 - `.` = pixel unset (0)
 - Leading whitespace is stripped before parsing
 
-The cell is as large as the widest and tallest glyph, or `cell-size` if that is larger.
+- A single `-` is a glyph with no pixels
 
-Indented lines with a colon, such as `right-bearing: 1`, are properties of the glyph. They are ignored.
+### Metrics
+
+Indented lines with a colon are properties of the glyph. The same properties without an indent apply to the whole font, and the two are added together.
+
+| Property | Meaning |
+|----------|---------|
+| `left-bearing` | Pixels from the origin to the left edge of the bitmap |
+| `right-bearing` | Pixels from the right edge of the bitmap to the next glyph's origin |
+| `shift-up` | Pixels from the baseline up to the bottom edge of the bitmap, negative for a descender |
+
+The advance width is `left-bearing` + bitmap width + `right-bearing`. Missing properties are 0, so glyphs of different heights stand on the baseline. The older `offset` (`left-bearing` and `shift-up`) and `tracking` (`right-bearing`) are read too.
+
+The cell holds every glyph where its bearings place it, or `cell-size` if that is larger. When a glyph starts left of the origin, all of them move right by the same amount.
+
+Ch8ter writes each bitmap as the whole cell. `shift-up` gives the baseline, and `right-bearing` the difference between the advance and the cell width.
 
 ### Grayscale
 
@@ -57,8 +77,8 @@ Lines starting with `#` are comments and ignored. Blank lines are also ignored.
 1. Skip blank lines and `#` comments
 2. Non-indented `key: value` (with non-empty value) → metadata
 3. Non-indented `label:` (with empty value, no spaces in label) → start new glyph
-4. Parse label as `0xNN`, `u+NNNN`, or named glyph
-5. Indented lines without a colon → bitmap rows for current glyph (trim whitespace, read `@`/`.`, or levels)
+4. Parse label as a codepage position, a Unicode character, or a name
+5. Indented lines with a colon → properties of the current glyph. Others → its bitmap rows (trim whitespace, read `@`/`.`, or levels)
 6. Character range spans lowest to highest codepoint found
 7. Named glyphs (no codepoint) are parsed but not mapped to the font grid
 
@@ -111,9 +131,7 @@ default:
 
 ## Limitations
 
-- Fixed-width, fixed-height glyphs only
-- No proportional width support (no per-glyph advance width)
-- No baseline, ascent, or descent metrics
+- Ch8ter ignores kerning, vertical metrics and the `encoding` property
 - Named glyphs have no standard codepoint assignment
 
 ## References

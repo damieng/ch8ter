@@ -74,6 +74,43 @@ describe('saveFontFile: dispatch', () => {
   })
 })
 
+describe('saveFontFile: formats with fixed character codes', () => {
+  /** One solid 8x8 glyph for the character code, in a font starting at another. */
+  const solid = (code: number, startChar: number): FontWriteData => {
+    const fontData = new Uint8Array(96 * 8)
+    fontData.fill(0xFF, (code - startChar) * 8, (code - startChar + 1) * 8)
+    return { ...sampleFont(), fontData, startChar, detectedCharset: 'iso8859_1' }
+  }
+
+  it.each([['ega', 'a.com'], ['com', 'a.com'], ['tap', 'a.tap'], ['psf1', 'a.psf'], ['bbc', 'a.bbc'], ['atari8', 'a.fnt']])(
+    'puts each character at its own code in %s when the font does not start at 0', (format, file) => {
+      const back = loadFontFile(file, toBuffer(saveFontFile(format, solid(65, 32) as never)))
+      const inked = Array.from({ length: back.glyphCount }, (_, i) => i).filter(i => back.fontData[i * 8] === 0xFF)
+      expect(inked.map(i => i + back.startChar)).toEqual([65])
+    })
+
+  it.each(['ega', 'com', 'tap', 'mgt', 'dsk', 'psf1', 'bbc', 'ssd', 'bas', 'cpcdsk', 'atari8', 'fzx', 'geos'])(
+    'refuses to write a blank %s file for a font whose characters it cannot hold', format => {
+      expect(() => saveFontFile(format, solid(0x410, 0x400) as never)).toThrow(/^No .+ characters in range \d+-\d+$/)
+    })
+
+  it.each(['64c', 'c64rom', 'msx', 'msxbsave'])('refuses a font with no characters %s has', format => {
+    expect(() => saveFontFile(format, solid(0x410, 0x400) as never)).toThrow('This font has no characters in the')
+  })
+
+  it('refuses a font whose only characters in range are blank', () => {
+    expect(() => saveFontFile('atari8', solid(200, 110) as never)).toThrow('No Atari 8-bit characters in range 0-127')
+    expect(() => saveFontFile('atari8', { ...solid(65, 32), fontData: new Uint8Array(96 * 8) } as never)).not.toThrow()
+  })
+
+  it('writes a C64 ROM for a font with characters in only one bank', () => {
+    const lowercase = { ...solid(0x61, 0x61), glyphCount: 26, fontData: new Uint8Array(26 * 8).fill(0xFF) }
+    const rom = saveFontFile('c64rom', lowercase as never) as Uint8Array
+    expect(rom.subarray(0, 1024).some(Boolean)).toBe(false)
+    expect(rom.subarray(2048, 3072).some(Boolean)).toBe(true)
+  })
+})
+
 describe('saveFontFile: round-trips through the loader', () => {
   // Formats loadFontFile handles as a single font. .cpi/.fon are containers and
   // go through describeOpenedFile instead, covered further down.

@@ -1,4 +1,5 @@
 import type { FontWriteData } from '../fontSave'
+import { requireCharsInRange } from './glyphUtils'
 
 /** An ASCII Locomotive BASIC listing, also loadable from an AMSDOS data disk. */
 export function writeCpcBasic(font: FontWriteData): string {
@@ -7,7 +8,7 @@ export function writeCpcBasic(font: FontWriteData): string {
   }
   const first = Math.max(0, font.startChar)
   const end = Math.min(256, font.startChar + font.glyphCount)
-  if (first >= end) throw new Error('No Amstrad CPC characters in range 0-255')
+  requireCharsInRange(font, 0, 255, 'Amstrad CPC')
 
   const lines = ['10 SYMBOL AFTER ' + first]
   for (let code = first; code < end; code++) {

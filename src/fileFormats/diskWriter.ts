@@ -36,7 +36,6 @@ export function writeSsd(input: FontWriteData | FontWriteData[]): Uint8Array {
   let start = 2
   for (let i = files.length - 1; i >= 0; i--) {
     const bytes = files[i]
-    if (!bytes.length) throw new Error('No BBC Micro characters in range 32-255')
     const p = 8 + 8 * i
     disk.set(names[i], p)
     disk[p + 7] = 0x24 // root directory ($), unlocked

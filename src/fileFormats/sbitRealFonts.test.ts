@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { bpr, getBit } from '../bitUtils'
 import { parseSbit, isSbitFont } from './sbitParser'
 
 const DIR = resolve(__dirname, '../testFixtures/ttf')
@@ -124,6 +125,71 @@ describe('real embedded-bitmap fonts: Apple layout', () => {
     expect([...apple.populated].sort((a, b) => a - b))
       .toEqual([...opentype.populated].sort((a, b) => a - b))
     expect([...apple.fontData]).toEqual([...opentype.fontData])
+  })
+})
+
+describe('strikes whose ink does not fit their nominal size', () => {
+  /** The OpenType font with bytes of its one strike's size record changed. */
+  function patched(change: { ascender?: number; widthMax?: number; ppemY?: number }, bearingX?: number) {
+    const buf = load('bitmap-opentype.ttf').slice(0)
+    const view = new DataView(buf)
+    const table = (tag: string) => view.getUint32(12 + tableTags(buf).indexOf(tag) * 16 + 8)
+    const size = table('EBLC') + 8
+    if (change.ascender !== undefined) view.setInt8(size + 16, change.ascender)
+    if (change.widthMax !== undefined) view.setUint8(size + 18, change.widthMax)
+    if (change.ppemY !== undefined) view.setUint8(size + 45, change.ppemY)
+    if (bearingX !== undefined) {
+      // This index format gives all glyphs one set of metrics: height, width, left bearing...
+      const list = table('EBLC') + view.getUint32(size)
+      const sub = list + view.getUint32(list + 4)
+      expect([view.getUint16(list), view.getUint16(sub)]).toEqual([0, 2])
+      view.setInt8(sub + 14, bearingX)
+    }
+    return parseSbit(buf).strikes[0]
+  }
+
+  /** The inked pixels of a character, as x and y from the origin on the baseline. */
+  function ink(strike: ReturnType<typeof patched>, char: string, originX = 0) {
+    const rowBytes = bpr(strike.glyphWidth)
+    const base = (char.charCodeAt(0) - strike.startChar) * strike.glyphHeight * rowBytes
+    const pixels: string[] = []
+    for (let y = 0; y < strike.glyphHeight; y++) {
+      for (let x = 0; x < strike.glyphWidth; x++) {
+        if (getBit(strike.fontData, base + y * rowBytes, x)) pixels.push(`${x - originX},${strike.baseline - y}`)
+      }
+    }
+    return pixels
+  }
+
+  const normal = patched({})
+
+  it.each([
+    ['a declared height shorter than its glyphs', { ppemY: 6 }],
+    ['a declared width narrower than its glyphs', { widthMax: 3 }],
+    ['an ascender lower than its glyphs', { ascender: 5 }],
+    ['no ascender', { ascender: 0 }],
+  ])('keeps every pixel of a font with %s', (_, change) => {
+    const strike = patched(change)
+    for (const char of 'AB') {
+      expect(ink(normal, char).length).toBeGreaterThan(0)
+      expect(ink(strike, char)).toEqual(ink(normal, char))
+    }
+  })
+
+  it('does not double the height of a font with no ascender', () => {
+    expect(patched({ ascender: 0 }).glyphHeight).toBe(16)
+  })
+
+  it('widens the cell to the left for ink before the origin', () => {
+    const atOrigin = patched({}, 0), before = patched({}, -5)
+    const added = before.glyphWidth - atOrigin.glyphWidth
+    expect(added).toBeGreaterThan(0)
+    // With the added columns as the new left edge, both glyphs moved by the bearing alone
+    for (const char of 'AB') {
+      const moved = ink(atOrigin, char, 5)
+      expect(moved.some(pixel => pixel.startsWith('-'))).toBe(true)
+      expect(ink(before, char, added)).toEqual(moved)
+    }
   })
 })
 

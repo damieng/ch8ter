@@ -1,9 +1,20 @@
 import { buildUnicodeReverse, cpToUnicode, isCharset } from '../charsets'
 import type { FontWriteData } from '../fontSave'
+import { isGlyphEmpty } from './glyphUtils'
 import { BSAVE_HEADER, type C64Charset } from './screenFontParser'
 
 /** Fill only represented characters. No platform template or ROM is needed. */
 export function screenBitmap(font: FontWriteData, target: C64Charset | 'msx'): Uint8Array {
+  const { bitmap, blank } = fillScreen(font, target)
+  if (blank) throw new Error(noCharacters(target))
+  return bitmap
+}
+
+const noCharacters = (target: C64Charset | 'msx') =>
+  `This font has no characters in the ${target === 'msx' ? 'MSX' : 'C64'} character set`
+
+/** `blank` is set when none of the font's ink has a place in the target. */
+function fillScreen(font: FontWriteData, target: C64Charset | 'msx') {
   const { fontData, glyphWidth, glyphHeight, startChar, glyphCount, detectedCharset, encodings } = font
   if (glyphWidth !== 8 || glyphHeight !== 8)
     throw new Error((target === 'msx' ? 'MSX' : 'C64') + ' export requires 8x8 fonts')
@@ -11,8 +22,11 @@ export function screenBitmap(font: FontWriteData, target: C64Charset | 'msx'): U
   const native = !detectedCharset || detectedCharset === target
   const destinations = buildUnicodeReverse(target)
   const present = new Set<number>()
+  let ink = false, placedInk = false
   for (let i = 0; i < glyphCount; i++) {
     const code = startChar + i
+    const inked = !isGlyphEmpty(fontData, i * 8, 8)
+    ink ||= inked
     let dst: number | undefined = code
     if (!native) {
       // The second half of a C64 bank contains inverse glyphs, not Latin-1.
@@ -25,6 +39,7 @@ export function screenBitmap(font: FontWriteData, target: C64Charset | 'msx'): U
     if (dst === undefined || dst < 0 || dst > 255 || present.has(dst)) continue
     out.set(fontData.subarray(i * 8, i * 8 + 8), dst * 8)
     present.add(dst)
+    placedInk ||= inked
   }
   if (target !== 'msx') {
     // Keep native reverse-video slots, including custom graphics. Synthesize
@@ -34,7 +49,7 @@ export function screenBitmap(font: FontWriteData, target: C64Charset | 'msx'): U
       for (let row = i * 8; row < i * 8 + 8; row++) out[row + 1024] = 255 - out[row]
     }
   }
-  return out
+  return { bitmap: out, blank: !present.size || (ink && !placedInk) }
 }
 
 /** Where Graphos III loads its fonts, for fonts that never had a header. */
@@ -78,7 +93,10 @@ export function writeC64Rom(font: FontWriteData): Uint8Array {
     return rom
   }
   const rom = new Uint8Array(4096)
-  rom.set(screenBitmap(font, 'c64upper'))
-  rom.set(screenBitmap(font, 'c64'), 2048)
+  // A font of lowercase letters has none for the uppercase bank
+  const upper = fillScreen(font, 'c64upper'), mixed = fillScreen(font, 'c64')
+  if (upper.blank && mixed.blank) throw new Error(noCharacters('c64'))
+  rom.set(upper.bitmap)
+  rom.set(mixed.bitmap, 2048)
   return rom
 }

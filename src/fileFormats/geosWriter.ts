@@ -13,6 +13,7 @@
 
 import type { FontWriteData } from '../fontSave'
 import { bpr, getBit } from '../bitUtils'
+import { requireCharsInRange } from './glyphUtils'
 
 const BLOCK_SIZE = 254
 const FIRST_CHAR = 0x20
@@ -39,6 +40,7 @@ function writeRecord(data: FontWriteData) {
   if (glyphCount < 1) throw new Error('GEOS export requires at least one glyph')
   if (glyphHeight < 1 || glyphHeight > 255) throw new Error('GEOS height must be 1..255')
   if (baseline < 0 || baseline > 255) throw new Error('GEOS baseline must be 0..255')
+  requireCharsInRange(data, FIRST_CHAR, FIRST_CHAR + NUM_CHARS - 1, 'GEOS')
 
   // Per-character advances; only chars $20-$7F can be stored
   const widths: number[] = []

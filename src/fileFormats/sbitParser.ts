@@ -3,7 +3,7 @@
 // bitmap strikes from the EBLC index and EBDT data tables.
 
 import type { FontMeta, GlyphMeta } from './bdfParser'
-import { bpr, setBit } from '../bitUtils'
+import { bpr, getBit, setBit } from '../bitUtils'
 
 export interface SbitStrike {
   fontData: Uint8Array
@@ -470,6 +470,22 @@ function parseStrike(
   return { glyphs, ascender, descender, ppemX, ppemY, widthMax }
 }
 
+/** Where a glyph has ink: columns from its origin, and rows up from the baseline. */
+function inkBounds(glyph: GlyphBitmap) {
+  const rowBytes = bpr(glyph.width)
+  let left = Infinity, right = -Infinity, top = -Infinity, bottom = Infinity
+  for (let y = 0; y < glyph.height; y++) {
+    for (let x = 0; x < glyph.width; x++) {
+      if (!getBit(glyph.imageData, y * rowBytes, x)) continue
+      left = Math.min(left, glyph.bearingX + x)
+      right = Math.max(right, glyph.bearingX + x + 1)
+      top = Math.max(top, glyph.bearingY - y)
+      bottom = Math.min(bottom, glyph.bearingY - y - 1)
+    }
+  }
+  return { left, right, top, bottom }
+}
+
 /** Layout parsed glyphs into a cell grid mapped by Unicode codepoints. */
 function layoutStrike(
   glyphs: GlyphBitmap[],
@@ -480,14 +496,7 @@ function layoutStrike(
 ): SbitStrike | null {
   if (glyphs.length === 0) return null
 
-  // Determine cell dimensions — ppemY is the authoritative cell height
-  const cellH = ppemY
-  if (cellH <= 0) return null
-  let cellW = widthMax
-  if (cellW <= 0) {
-    for (const g of glyphs) { if (g.width > cellW) cellW = g.width }
-  }
-  if (cellW <= 0) return null
+  if (ppemY <= 0) return null
 
   // Map glyphs to Unicode codepoints, find range
   const mapped: { cp: number; glyph: GlyphBitmap }[] = []
@@ -515,6 +524,22 @@ function layoutStrike(
     if (cp > maxCp) maxCp = cp
   }
 
+  // The strike's own size is only nominal. Fonts have ink left of the origin, wider than
+  // the widest advance and below the declared height, so the cell grows to hold it all.
+  let left = 0
+  let right = widthMax > 0 ? widthMax : Math.max(...glyphs.map(g => g.width))
+  // Some fonts, such as Calibri, leave the ascender out. Their height comes from the ink.
+  let top = Math.max(ascender, 0), bottom = ascender > 0 ? ascender - ppemY : 0
+  for (const { glyph } of mapped) {
+    const ink = inkBounds(glyph)
+    left = Math.min(left, ink.left)
+    right = Math.max(right, ink.right)
+    top = Math.max(top, ink.top)
+    bottom = Math.min(bottom, ink.bottom)
+  }
+  const cellW = right - left, cellH = Math.max(top - bottom, ppemY)
+  if (cellW <= 0) return null
+
   const startChar = minCp
   const totalSlots = maxCp - minCp + 1
   const outBpr = bpr(cellW)
@@ -525,28 +550,20 @@ function layoutStrike(
   const glyphMeta: (GlyphMeta | null)[] = new Array(totalSlots).fill(null)
   const populated = new Set<number>()
 
-  const baseline = ascender > 0 ? ascender - 1 : 0
+  const baseline = Math.max(0, top - 1)
 
   for (const { cp, glyph } of mapped) {
     const idx = cp - startChar
     const dstBase = idx * outBpg
 
-    // Position glyph within cell using bearingX/bearingY
-    const xOff = Math.max(0, glyph.bearingX)
-    const yOff = Math.max(0, ascender - glyph.bearingY)
-
-    const srcRowBytes = Math.ceil(glyph.width / 8)
+    // Every glyph moves by the same amount, so their spacing is unchanged
+    const xOff = glyph.bearingX - left
+    const yOff = top - glyph.bearingY
+    const srcRowBytes = bpr(glyph.width)
     for (let y = 0; y < glyph.height; y++) {
-      const dstY = yOff + y
-      if (dstY >= cellH) break
       for (let x = 0; x < glyph.width; x++) {
-        const dstX = xOff + x
-        if (dstX >= cellW) break
-        // Read source pixel (MSBit-first, byte-aligned rows)
-        const srcByte = y * srcRowBytes + (x >> 3)
-        const srcBit = 7 - (x & 7)
-        if (glyph.imageData[srcByte] & (1 << srcBit)) {
-          setBit(fontData, dstBase + dstY * outBpr, dstX)
+        if (getBit(glyph.imageData, y * srcRowBytes, x)) {
+          setBit(fontData, dstBase + (yOff + y) * outBpr, xOff + x)
         }
       }
     }

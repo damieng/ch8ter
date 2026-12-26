@@ -67,12 +67,17 @@ describe('writeGeosCvt / parseGeosCvt', () => {
     }
   })
 
-  it('ignores glyphs outside the $20-$7F GEOS range', () => {
+  it('leaves out glyphs outside the $20-$7F GEOS range', () => {
     const font = makeFont()
-    font.startChar = 0x10  // codes $10-$13, all outside $20-$7F
-    // With no glyphs in range the record has no content, so no set is emitted
-    const sets = parseGeosCvt(writeGeosCvt(font))
-    expect(sets.length).toBe(0)
+    font.startChar = 0x1E  // codes $1E-$21
+    const [set] = parseGeosCvt(writeGeosCvt(font))
+    expect([...set.populated].map(i => i + 0x20)).toEqual([0x20, 0x21])
+  })
+
+  it('refuses a font with no glyphs in that range, which would be blank', () => {
+    const font = makeFont()
+    font.startChar = 0x10
+    expect(() => writeGeosCvt(font)).toThrow('No GEOS characters in range 32-127')
   })
 
   it('rejects non-CVT input', () => {

@@ -4,11 +4,14 @@
 // Each definition is 10 bytes: 0x17, charCode, 8 bitmap rows.
 
 import type { FontWriteData } from '../fontSave'
+import { requireCharsInRange } from './glyphUtils'
 
-export function writeBbc({ fontData, glyphWidth, glyphHeight, startChar, glyphCount }: FontWriteData): Uint8Array {
+export function writeBbc(font: FontWriteData): Uint8Array {
+  const { fontData, glyphWidth, glyphHeight, startChar, glyphCount } = font
   if (glyphWidth !== 8 || glyphHeight !== 8) {
     throw new Error('BBC Micro export requires 8x8 fonts')
   }
+  requireCharsInRange(font, 32, 255, 'BBC Micro')
 
   // Count non-empty glyphs to size the output
   const entries: { code: number; offset: number }[] = []
