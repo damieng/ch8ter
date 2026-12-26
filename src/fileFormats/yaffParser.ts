@@ -1,8 +1,11 @@
 // Parse .yaff (Yet Another Font Format) bitmap font files.
 // Format: key:value metadata, then glyph labels (0xNN: or u+NNNN: or named)
-// followed by indented rows of '@' (set) and '.' (unset) pixels.
+// followed by indented rows of '@' (set) and '.' (unset) pixels. Grayscale fonts
+// give a number of levels and put hex digits between the two.
 
 import { bpr, setBit } from '../bitUtils'
+import type { FontColor } from '../fontColor'
+import { levelsToColor } from './inkLevels'
 
 export interface YaffParseResult {
   fontData: Uint8Array
@@ -11,6 +14,7 @@ export interface YaffParseResult {
   glyphHeight: number
   populated: Set<number>
   name: string | null
+  color?: FontColor // grayscale fonts only
 }
 
 export function parseYaff(text: string): YaffParseResult {
@@ -27,7 +31,8 @@ export function parseYaff(text: string): YaffParseResult {
 
     // Indented line = bitmap row for current glyph
     if (/^\s+/.test(line) && currentGlyph) {
-      currentGlyph.rows.push(line.trim())
+      // Properties of a glyph, such as its bearings, follow its pixels
+      if (!line.includes(':')) currentGlyph.rows.push(line.trim())
       continue
     }
 
@@ -69,6 +74,11 @@ export function parseYaff(text: string): YaffParseResult {
 
   if (coded.length === 0) throw new Error('No glyphs found in YAFF file')
 
+  const levelCount = meta['levels'] ?? '2'
+  if (!/^(2|4|16|256)$/.test(levelCount)) throw new Error(`Unsupported number of YAFF levels: ${levelCount}`)
+  const max = parseInt(levelCount) - 1
+  const pixelChars = max === 255 ? 2 : 1
+
   // The cell must hold the widest and tallest glyph (the first may be a narrow space), and
   // at least the declared cell-size
   const declared = /^(\d+)x(\d+)$/i.exec(meta['cell-size'] ?? '')
@@ -76,7 +86,7 @@ export function parseYaff(text: string): YaffParseResult {
   let glyphWidth = declared ? parseInt(declared[1]) : 0
   for (const g of coded) {
     glyphHeight = Math.max(glyphHeight, g.rows.length)
-    for (const row of g.rows) glyphWidth = Math.max(glyphWidth, row.length)
+    for (const row of g.rows) glyphWidth = Math.max(glyphWidth, Math.floor(row.length / pixelChars))
   }
   if (glyphWidth === 0 || glyphHeight === 0) throw new Error('YAFF glyphs have no pixels')
 
@@ -93,6 +103,7 @@ export function parseYaff(text: string): YaffParseResult {
   const bpg = glyphHeight * rowBytes
   const fontData = new Uint8Array(totalSlots * bpg)
   const populated = new Set<number>()
+  const levels = max > 1 ? new Uint8Array(totalSlots * glyphWidth * glyphHeight) : null
 
   for (const g of coded) {
     const idx = g.codepoint - minCp
@@ -101,10 +112,12 @@ export function parseYaff(text: string): YaffParseResult {
 
     for (let y = 0; y < glyphHeight && y < g.rows.length; y++) {
       const row = g.rows[y]
-      for (let x = 0; x < glyphWidth && x < row.length; x++) {
-        if (row[x] === '@') {
-          setBit(fontData, offset + y * rowBytes, x)
-        }
+      for (let x = 0; (x + 1) * pixelChars <= row.length; x++) {
+        const pixel = row.substring(x * pixelChars, (x + 1) * pixelChars)
+        const level = pixel[0] === '@' ? max : levels && /^[0-9a-f]+$/i.test(pixel) ? Math.min(max, parseInt(pixel, 16)) : 0
+        if (!level) continue
+        setBit(fontData, offset + y * rowBytes, x)
+        if (levels) levels[(idx * glyphHeight + y) * glyphWidth + x] = level
       }
     }
   }
@@ -116,5 +129,6 @@ export function parseYaff(text: string): YaffParseResult {
     glyphHeight,
     populated,
     name: meta['name'] || null,
+    ...(levels && { color: levelsToColor(levels, max) }),
   }
 }

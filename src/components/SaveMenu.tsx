@@ -1,6 +1,6 @@
 import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
-import { COLOR_FORMATS } from '../fontSave'
+import { COLOR_FORMATS, GRAY_FORMATS } from '../fontSave'
 import { MenuHeading, MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
 import { C64_ROM, MSX_BSAVE, MSX_FONT } from '../fileFormats/screenFontParser'
@@ -109,9 +109,11 @@ export function ContainerSaveMenu({ container, saveAs, close }: {
   })}</>
 }
 
-export function SaveMenu({ is8x8, color, current, saveAs, openDialog, close }: {
+/** `gray` is for a color font whose colors are shades of a single ink. */
+export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, close }: {
   is8x8: boolean
   color?: boolean
+  gray?: boolean
   current?: Format
   saveAs: (format: Format, extension: string) => void
   openDialog: (dialog: 'source' | 'png') => void
@@ -125,12 +127,13 @@ export function SaveMenu({ is8x8, color, current, saveAs, openDialog, close }: {
       close()
       saveAs(key, extension)
     }
-    return <MenuItem key={key} shortcut={colorLabel(COLOR_FORMATS.has(key)) + extension} onSelect={select}>{name}</MenuItem>
+    const label = gray && GRAY_FORMATS.has(key) ? 'gray ' : colorLabel(COLOR_FORMATS.has(key))
+    return <MenuItem key={key} shortcut={label + extension} onSelect={select}>{name}</MenuItem>
   }
 
   return (
     <>
-      {color && <MenuHeading>Image, Outline and Amiga can keep color</MenuHeading>}
+      {color && <MenuHeading>{gray ? 'Text, Image, Outline and Amiga can keep shades' : 'Image, Outline and Amiga can keep color'}</MenuHeading>}
       {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />

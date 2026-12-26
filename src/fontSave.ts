@@ -3,6 +3,8 @@
 
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import type { FontConversionData } from './fontLoad'
+import type { FontColor } from './fontColor'
+import { inkLevels } from './fileFormats/inkLevels'
 
 /** Shared parameter interface accepted by all font format writers. */
 export interface FontWriteData {
@@ -21,6 +23,7 @@ export interface FontWriteData {
   detectedCharset?: string
   encodings?: number[] | null
   c64Rom?: Uint8Array
+  color?: FontColor
 }
 
 import { writeBdf } from './fileFormats/bdfWriter'
@@ -58,6 +61,14 @@ export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
 
 /** Writers that keep a font's colors. The rest write its shape alone. */
 export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff'])
+
+/** Writers that keep the shades of a single ink, and no other color. */
+export const GRAY_FORMATS = new Set(['bdf', 'yaff'])
+
+/** Whether opening the saved file again would give these colors back. */
+export function keepsColor(format: string, color: FontColor): boolean {
+  return COLOR_FORMATS.has(format) || (GRAY_FORMATS.has(format) && !!inkLevels(color)?.exact)
+}
 
 // WOFF compression is asynchronous in the browser and Node.
 export async function saveFontFileAsync(ext: string, data: FontConversionData): Promise<Uint8Array | string> {

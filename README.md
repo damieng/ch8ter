@@ -55,9 +55,9 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Glyphs 3 | `.glyphs` | ✗ | ✓ | Editable outlines in a single file with one Regular master |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
-| X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
+| X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset. Reads and writes grayscale at 2, 4 and 8 bits per pixel |
 | X11 PCF | `.pcf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
-| Yaff | `.yaff` | ✓ | ✓ | |
+| Yaff | `.yaff` | ✓ | ✓ | Reads and writes grayscale at 4, 16 and 256 levels |
 | ZX Spectrum FZX | `.fzx` | ✓ | ✓ | Proportional spacing |
 | ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |

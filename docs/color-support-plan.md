@@ -1,6 +1,6 @@
 # Color font support: research and plan
 
-Status: 26 December 2026. Phases 1 to 4, OpenType SVG export and Aseprite import are built; the other extras are proposals.
+Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import and grayscale BDF and YAFF are built; the other extras are proposals.
 
 ## Summary
 
@@ -50,7 +50,7 @@ App support is less even than browser support:
 | BMFont | RGBA texture pages, optionally one glyph per channel | Read and written in color, with channel-packed pages read as mono (phases 2 and 4) |
 | PNG sheets | Indexed or RGBA | The importer keeps up to 255 colors. The exporter uses one foreground color |
 | Aseprite | Indexed, grayscale or RGBA, with palette and layers | First frame read in color, layers flattened |
-| BDF and YAFF grayscale | 2, 4, 16 or 256 levels | Not supported |
+| BDF and YAFF grayscale | 2, 4, 16 or 256 levels | Read and written |
 | Windows FNT v3 | Flags exist, but color fonts are very rare | Not supported |
 | Playdate `.fnt` | 1-bit black and white PNG sheet | Not supported |
 
@@ -172,7 +172,7 @@ A later option could give each font the seam-free stacked layers instead, for ov
 | Amiga (built) | Read the color table, pen color and plane settings instead of flattening |
 | BMFont (built) | Keep page colors. Also read `chnl`, which fixes channel-packed fonts for mono use |
 | Aseprite (built) | Flatten the first frame's visible layers and use the PNG import window, keeping the palette's order and names |
-| Grayscale BDF and YAFF | Later. Treat levels as the text color at different alphas |
+| Grayscale BDF and YAFF (built) | Full ink follows the text color. The levels between are black at different alphas |
 
 A canvas multiplies color by opacity, which destroys pages that keep glyphs in separate channels. BMFont pages are therefore read by a small PNG decoder (`pngDecode.ts`), and the browser only handles interlaced files. A page with one plain ink, or whose descriptor says it is smoothed and holds only shades of one ink, still opens as mono.
 
@@ -188,6 +188,7 @@ Color PNG import (built) has its own background test. The one-color test treats 
 | Amiga (built) | ColorFont with 12-bit color and no alpha |
 | Glyphs, UFO | Later. Both have documented color layers and palettes |
 | OpenType SVG (built) | A separate choice for Adobe apps: a CFF font with the same layers as SVG paths, plus COLR for browsers |
+| Grayscale BDF and YAFF (built) | Fonts whose colors are one ink at different alphas keep their shades. Others are saved as a silhouette |
 | Everything else | Silhouette only, labelled that way in the Save As menu |
 
 - `canvas.toBlob` only writes RGBA, so indexed PNG has its own small encoder. A sheet with more than 256 colors, counting its background, border and divisions, is written as RGBA.
@@ -205,7 +206,7 @@ Each phase can ship on its own.
 | **2. Export** | COLR in TTF, OTF and WOFF, color PNG and BMFont, Save As labels | Medium |
 | **3. Painting** | Palette strip and editor, eyedropper, color copy and paste | Medium |
 | **4. Import** | Color PNG, Amiga (read and write), BMFont including `chnl` | Medium |
-| **5. Extras** | OpenType SVG (built), Aseprite (built), Glyphs and UFO color, grayscale formats, 2 and 4-bit tile data for Game Boy and NES, multiple palettes | Pick by demand |
+| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Glyphs and UFO color, 2 and 4-bit tile data for Game Boy and NES, multiple palettes | Pick by demand |
 
 Checks for each phase:
 
@@ -231,8 +232,11 @@ OpenType SVG fonts drew with every pixel correct and no seams in Firefox 162, wi
 
 Aseprite import follows the published file specification and Aseprite's own compositing code, down to its rounding. It was checked with generated sprites, not yet with files saved by Aseprite. Layers with a blend mode other than Normal are refused with a message, and only the first frame is read.
 
+FreeType read every pixel of generated grayscale BDF files correctly at 2, 4 and 8 bits. Grayscale YAFF follows monobit's specification and has not been tried in monobit.
+
 Things left for later phases that show up in the app:
 
+- Only one palette entry can follow the text color. The partly inked pixels of a grayscale font stay black, so they show as dark edges around light text.
 - Copying takes one glyph at a time, as it does for mono fonts.
 - BMFont has no way to mark the text color. It is saved as white and reopens as plain white.
 

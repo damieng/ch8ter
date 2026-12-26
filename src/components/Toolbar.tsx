@@ -12,7 +12,8 @@ import { saveContainerFile, type ContainerFormat } from '../containerSave'
 import { C64_ROM, screenOutputBase } from '../fileFormats/screenFontParser'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
 import { baseName } from '../fontLoad'
-import { COLOR_FORMATS, saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
+import { keepsColor, saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
+import { inkLevels } from '../fileFormats/inkLevels'
 import { encodePng } from '../pngEncode'
 import { packBmFontAtlas, renderAtlas, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
 
@@ -81,6 +82,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
       const base = baseName(font.fileName.value)
       const pixels = font.fontData.value
       const version = font.paintVersion.value
+      const color = font.color.value
       if (formatKey === 'bmfont') {
         await exportBmFont(font, base)
       } else {
@@ -95,7 +97,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
       }
       // A color font saved without its color still has something to lose.
       // WOFF compression and PNG encoding can finish after the next edit.
-      if ((!font.color.value || COLOR_FORMATS.has(formatKey)) && pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
+      if ((!color || keepsColor(formatKey, color)) && pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -104,7 +106,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
   return (
     <>
       <Dropdown icon={<Download />} label="Save As" iconOnly>
-        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
+        {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} gray={!!inkLevels(font.color.value)} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
       </Dropdown>
       {dialog === 'source' && <SourceExportDialog font={font} onClose={() => setDialog(null)} />}
       {dialog === 'png' && <PngExportDialog font={font} onClose={() => setDialog(null)} />}

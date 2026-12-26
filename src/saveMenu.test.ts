@@ -8,7 +8,7 @@ const saveAs = vi.fn()
 const openDialog = vi.fn()
 const close = vi.fn()
 
-function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, color = false) {
+function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, color = false, gray = false) {
   const rows: { name: string; group: string; shortcut?: string; select: () => void }[] = []
   function collect(children: ComponentChildren, group: string) {
     for (const child of toChildArray(children)) {
@@ -25,7 +25,7 @@ function menu(is8x8 = true, current?: ReturnType<typeof currentSaveFormat>, colo
       }
     }
   }
-  collect(SaveMenu({ is8x8, color, current, saveAs, openDialog, close }), '')
+  collect(SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, close }), '')
   return rows
 }
 
@@ -58,6 +58,7 @@ describe('Save As menu', () => {
       ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'WOFF', 'Amiga Font'])
     expect(menu().some(row => row.name.includes('SVG'))).toBe(false)
     expect(menu().some(row => row.shortcut?.includes('color'))).toBe(false)
+    expect(menu(true, undefined, true, true).filter(row => row.shortcut?.startsWith('gray ')).map(row => row.name)).toEqual(['BDF', 'YAFF'])
   })
 
   it('opens PNG settings and saves BMFont directly from Image', async () => {

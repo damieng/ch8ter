@@ -1,7 +1,9 @@
 // Write BDF (Bitmap Distribution Format) font files from our internal format.
 
-import { bpr } from '../bitUtils'
+import { bpr, getBit } from '../bitUtils'
 import { isGlyphEmpty } from './glyphUtils'
+import { inkLevels } from './inkLevels'
+import { packIndices } from '../fontColor'
 import type { FontWriteData } from '../fontSave'
 
 // BDF properties that are defined as integers per the spec
@@ -14,7 +16,7 @@ const NUMERIC_PROPS = new Set([
   'AVG_CAPITAL_WIDTH', 'AVG_LOWERCASE_WIDTH', 'UNDERLINE_POSITION',
   'UNDERLINE_THICKNESS', 'RAW_ASCENT', 'RAW_DESCENT', 'NORM_SPACE',
   'RELATIVE_WEIGHT', 'RELATIVE_SETWIDTH', 'ITALIC_ANGLE', 'DESTINATION',
-  'MIN_SPACE', 'MAX_SPACE', 'END_SPACE',
+  'MIN_SPACE', 'MAX_SPACE', 'END_SPACE', 'BITS_PER_PIXEL',
 ])
 
 export function writeBdf(params: FontWriteData): string {
@@ -22,12 +24,14 @@ export function writeBdf(params: FontWriteData): string {
   const rowBytes = bpr(w)
   const bpg = h * rowBytes
   const lines: string[] = []
+  const levels = inkLevels(params.color)
 
   const fontName = meta?.fontName || `-misc-unknown-medium-r-normal--${h}-${h * 10}-75-75-c-${w * 10}-iso10646-1`
 
-  lines.push(`STARTFONT 2.1`)
+  // 2.3 and the fourth SIZE field are the grayscale extension
+  lines.push(`STARTFONT ${levels ? '2.3' : '2.1'}`)
   lines.push(`FONT ${fontName}`)
-  lines.push(`SIZE ${meta?.pointSize || h} ${meta?.xDpi || 75} ${meta?.yDpi || 75}`)
+  lines.push(`SIZE ${meta?.pointSize || h} ${meta?.xDpi || 75} ${meta?.yDpi || 75}${levels ? ' ' + levels.bits : ''}`)
   lines.push(`FONTBOUNDINGBOX ${w} ${h} 0 ${-(h - baseline)}`)
 
   // Properties
@@ -35,6 +39,8 @@ export function writeBdf(params: FontWriteData): string {
   if (paramFontName && !('FAMILY_NAME' in props)) props['FAMILY_NAME'] = paramFontName
   if (!('FONT_ASCENT' in props)) props['FONT_ASCENT'] = String(baseline)
   if (!('FONT_DESCENT' in props)) props['FONT_DESCENT'] = String(h - baseline)
+  if (levels) props['BITS_PER_PIXEL'] = String(levels.bits)
+  else if (props['BITS_PER_PIXEL'] !== '1') delete props['BITS_PER_PIXEL']
   const propKeys = Object.keys(props)
   if (propKeys.length > 0) {
     lines.push(`STARTPROPERTIES ${propKeys.length}`)
@@ -87,10 +93,12 @@ export function writeBdf(params: FontWriteData): string {
 
     const offset = i * bpg
     for (let y = 0; y < h; y++) {
+      const start = offset + y * rowBytes
+      const row = levels
+        ? packIndices(Uint8Array.from({ length: w }, (_, x) => getBit(fontData, start, x) ? levels.at((i * h + y) * w + x) : 0), levels.bits)
+        : fontData.subarray(start, start + rowBytes)
       let hex = ''
-      for (let b = 0; b < rowBytes; b++) {
-        hex += fontData[offset + y * rowBytes + b].toString(16).toUpperCase().padStart(2, '0')
-      }
+      for (const byte of row) hex += byte.toString(16).toUpperCase().padStart(2, '0')
       lines.push(hex)
     }
     lines.push('ENDCHAR')

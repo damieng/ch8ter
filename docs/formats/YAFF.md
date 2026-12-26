@@ -38,7 +38,15 @@ Lines starting with whitespace (spaces or tabs) following a glyph label are bitm
 - `.` = pixel unset (0)
 - Leading whitespace is stripped before parsing
 
-All glyphs should have the same dimensions (width × height), determined from the first glyph.
+The cell is as large as the widest and tallest glyph, or `cell-size` if that is larger.
+
+Indented lines with a colon, such as `right-bearing: 1`, are properties of the glyph. They are ignored.
+
+### Grayscale
+
+A `levels` property of `4`, `16` or `256` makes a grayscale font. `.` is still no ink and `@` full ink. Between them are the digits `1` and `2` at 4 levels, and `1` to `E` at 16. At 256 levels every pixel takes two characters: `..`, `01` to `FE`, and `@@`.
+
+Ch8ter opens the levels as opacities of the text color, and writes the fewest levels that hold every opacity exactly.
 
 ### Comments
 
@@ -50,7 +58,7 @@ Lines starting with `#` are comments and ignored. Blank lines are also ignored.
 2. Non-indented `key: value` (with non-empty value) → metadata
 3. Non-indented `label:` (with empty value, no spaces in label) → start new glyph
 4. Parse label as `0xNN`, `u+NNNN`, or named glyph
-5. Indented lines → bitmap rows for current glyph (trim whitespace, read `@`/`.`)
+5. Indented lines without a colon → bitmap rows for current glyph (trim whitespace, read `@`/`.`, or levels)
 6. Character range spans lowest to highest codepoint found
 7. Named glyphs (no codepoint) are parsed but not mapped to the font grid
 
