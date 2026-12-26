@@ -1,6 +1,6 @@
 import { Button } from './Controls'
 import { useRef, useEffect } from 'preact/hooks'
-import { type FontInstance, charLabel } from '../store'
+import { type FontInstance, charLabel, glyphAdvance } from '../store'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { bpr } from '../bitUtils'
 
@@ -23,6 +23,8 @@ export function GlyphTile({ font, index, size, selected, active, muted, onClick 
   const bpg = h * rowBytes
   const canvasW = Math.round(size * w / Math.max(w, h))
   const canvasH = Math.round(size * h / Math.max(w, h))
+
+  const advance = font.spacing.value === 'proportional' ? glyphAdvance(font, index) : null
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -48,7 +50,15 @@ export function GlyphTile({ font, index, size, selected, active, muted, onClick 
       ctx.fillStyle = '#ef4444'
       ctx.fillRect(0, lineY, canvasW, Math.max(1, Math.round(scaleY / 4)))
     }
-  }, [font.fontData.value, font.baseline.value, index, size, w, h])
+
+    // Advance width indicator, kept inside the tile when the advance reaches or passes the cell edge
+    if (advance != null) {
+      const lineW = Math.max(1, Math.round(scaleX / 4))
+      const lineX = Math.max(0, Math.min(Math.round(advance * scaleX), canvasW - lineW))
+      ctx.fillStyle = '#22c55e'
+      ctx.fillRect(lineX, 0, lineW, canvasH)
+    }
+  }, [font.fontData.value, font.baseline.value, advance, index, size, w, h])
 
   const charCode = font.startChar.value + index
   const label = charLabel(charCode, font.charset.value)
