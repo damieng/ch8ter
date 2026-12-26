@@ -6,7 +6,7 @@ Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import an
 
 - **Indexed color, not RGB.** One palette per font, up to 255 colors plus transparent, stored as one index per pixel.
 - **Alpha belongs to palette entries.** Each entry is RGBA. There is no separate per-pixel alpha channel.
-- **Color TrueType is real and we can export it.** Use COLR version 0 with CPAL. All current major browsers support it, and it is an indexed format, so it matches our model exactly.
+- **Color TrueType is real and we can export it.** Use COLR version 0 with CPAL, and version 1 only for translucent text color. All current major browsers support it, and it is an indexed format, so it matches our model exactly.
 - **Keep today's 1-bit `fontData` and add color beside it.** Every existing writer, metric and mono feature keeps working, and sees the glyph's silhouette.
 - **Combining two mono fonts is the first way to make a color font.** Splitting a color font back into mono fonts is the reverse, and is still needed for apps that ignore COLR.
 
@@ -17,7 +17,7 @@ Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import an
 | Format | Holds | Chrome and Edge | Firefox | Safari | Fit for pixel fonts |
 |---|---|---|---|---|---|
 | **COLR v0 + CPAL** | Stacked outlines, one palette color each | 71+ | 32+ | 11+, except 17.0 and 17.1 | Exact match |
-| COLR v1 | Adds gradients, transforms and blending | 98+ | 107+ | No | Nothing we need |
+| COLR v1 | Adds gradients, transforms and blending | 98+ | 107+ | No | Only for translucent text color |
 | SVG table | An SVG document per glyph | No | Yes | Yes | Useful for Adobe apps |
 | sbix | PNG images per size | Yes | No | Not checked | Fixed sizes only |
 | CBDT/CBLC | PNG or BGRA images per size | Yes | No | Not checked | Fixed sizes only |
@@ -90,12 +90,12 @@ Safari was not available to test. It needs a check on a real device before relea
 interface PaletteColor {
   rgba: number          // 0xRRGGBBAA
   name?: string
+  text?: boolean        // drawn in the text color, at the opacity of rgba
 }
 
 interface FontColor {
   pixels: Uint8Array    // one byte per pixel, 0 = transparent
   palette: PaletteColor[]   // entry 0 is always transparent
-  textColor: number | null  // entry that follows the text color
 }
 
 // FontInstance:       color: Signal<FontColor | null>
@@ -114,7 +114,7 @@ Alternatives considered:
 | One 1-bit layer per color | Every paint must clear the other layers, and 16 colors means 16 buffers |
 | RGBA pixels | Cannot map to COLR, Amiga or a retro palette without reducing colors first |
 
-The `textColor` entry is worth having from the start. COLR, Amiga (`ctf_FgColor`) and our own preview foreground all use the same idea.
+Following the text color is worth having from the start. COLR, Amiga (`ctf_FgColor`) and our own preview foreground all use the same idea. It was one entry per font at first. Any entry can follow it now, because smoothed fonts need the text color at several opacities.
 
 ### Code that must keep both buffers in step
 
@@ -160,7 +160,7 @@ A later option could give each font the seam-free stacked layers instead, for ov
 
 ### Preview
 
-- The preview's foreground color replaces the `textColor` entry. Other colors are drawn as they are.
+- The preview's foreground color replaces entries that follow the text color, at their own opacity. Other colors are drawn as they are.
 - Inverse text swaps the foreground and background only.
 - Glyph tiles, desktop icons and container previews use the same draw function.
 
@@ -172,7 +172,7 @@ A later option could give each font the seam-free stacked layers instead, for ov
 | Amiga (built) | Read the color table, pen color and plane settings instead of flattening |
 | BMFont (built) | Keep page colors. Also read `chnl`, which fixes channel-packed fonts for mono use |
 | Aseprite (built) | Flatten the first frame's visible layers and use the PNG import window, keeping the palette's order and names |
-| Grayscale BDF and YAFF (built) | Full ink follows the text color. The levels between are black at different alphas |
+| Grayscale BDF and YAFF (built) | Every level is the text color at a different alpha |
 
 A canvas multiplies color by opacity, which destroys pages that keep glyphs in separate channels. BMFont pages are therefore read by a small PNG decoder (`pngDecode.ts`), and the browser only handles interlaced files. A page with one plain ink, or whose descriptor says it is smoothed and holds only shades of one ink, still opens as mono.
 
@@ -182,7 +182,7 @@ Color PNG import (built) has its own background test. The one-color test treats 
 
 | Target | Color result |
 |---|---|
-| TrueType, OTF, WOFF (built) | COLR v0 and CPAL, with the silhouette as the base glyph |
+| TrueType, OTF, WOFF (built) | COLR v0 and CPAL, with the silhouette as the base glyph. Glyphs with translucent text color also get COLR v1 records |
 | PNG sheet (built) | Real colors, as an indexed PNG so the palette order survives |
 | BMFont (built) | RGBA page. This is the best lossless single-font format |
 | Amiga (built) | ColorFont with 12-bit color and no alpha |
@@ -218,7 +218,7 @@ Checks for each phase:
 ## Not planned
 
 - **RGB or per-pixel alpha.** Only sbix and CBDT could carry it, and Firefox supports neither.
-- **COLR v1.** It adds gradients, and Safari lacks it.
+- **COLR v1's gradients, transforms and blending.** Safari lacks them. Ch8ter uses version 1 only for the text color at an opacity, which version 0 can't describe, and keeps version 0 records beside it.
 - **Importing COLR or SVG outlines.** ch8ter does not import outlines at all.
 - **Hardware attribute limits**, such as two colors per ZX Spectrum cell. A checker could come later.
 
@@ -234,9 +234,16 @@ Aseprite import follows the published file specification and Aseprite's own comp
 
 FreeType read every pixel of generated grayscale BDF files correctly at 2, 4 and 8 bits. Grayscale YAFF follows monobit's specification and has not been tried in monobit.
 
+Fonts with translucent text color drew with every pixel correct in Edge 158 and Firefox 162. Three browser quirks showed up:
+
+- Firefox draws a version 1 glyph that contains itself in the wrong color, so a glyph in one shade gets a separate layer glyph.
+- Firefox ignores `fill-opacity` on `context-fill` in SVG drawings, but follows `opacity`.
+- When the page's own text color is translucent, Edge applies that opacity twice to pixels that follow the text color, in version 0 as well.
+
 Things left for later phases that show up in the app:
 
-- Only one palette entry can follow the text color. The partly inked pixels of a grayscale font stay black, so they show as dark edges around light text.
+- Browsers that only know COLR version 0, such as Safari, draw the shades of a smoothed font in black. Only full ink follows the text color there.
+- Amiga fonts have no opacity, so saving a smoothed font as one makes its shades solid.
 - Copying takes one glyph at a time, as it does for mono fonts.
 - BMFont has no way to mark the text color. It is saved as white and reopens as plain white.
 

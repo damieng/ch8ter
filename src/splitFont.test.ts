@@ -5,13 +5,13 @@ import { fontToConversionData, getPixel, glyphAdvance } from './fontOps'
 import { colorLabel, splitFont, usedColors } from './splitFont'
 import { type FontInstance, createFont, fonts, removeAllFonts } from './store'
 
-const PALETTE = [{ rgba: 0 }, { rgba: 0xff0000ff }, { rgba: 0x00000060 }, { rgba: 0x00ff00ff }, { rgba: 0x333333ff }]
+const PALETTE = [{ rgba: 0 }, { rgba: 0xff0000ff }, { rgba: 0x00000060 }, { rgba: 0x00ff00ff }, { rgba: 0x333333ff, text: true }]
 
 /** Glyphs from 'A' on, in digits that are palette indices. Green (3) is never used. */
 function colorFont(...glyphs: string[][]) {
   const pixels = Uint8Array.from(glyphs.flat().join(''), Number)
   const ink = Uint8Array.from(glyphs.flat(), row => parseInt(row.replace(/[^0]/g, '1').padEnd(8, '0'), 2))
-  const color: FontColor = { pixels, palette: PALETTE, textColor: 4 }
+  const color: FontColor = { pixels, palette: PALETTE }
   const font = createFont(ink, 'game.ch8', 65, 4, 3, {
     color, baseline: 2, charset: 'iso8859_1', spacing: 'proportional', tracking: 1,
     glyphMeta: glyphs.map((_, i) => ({ dwidth: [i + 2, 0] })),
@@ -49,14 +49,18 @@ describe('splitFont', () => {
     expect(fonts.value.map(f => f.fileName.value)).toEqual(['game.ch8', 'game-ff0000.ch8', 'game-00000060.ch8'])
     expect([rows(red, 0), rows(red, 1)]).toEqual([['1100', '1000', '0000'], B])
     expect([rows(shadow, 0), rows(shadow, 1)]).toEqual([['0001', '0010', '0000'], ['0000', '0000', '0000']])
-    expect(red.color.value).toMatchObject({ palette: [PALETTE[0], PALETTE[1]], textColor: null })
+    expect(red.color.value).toMatchObject({ palette: [PALETTE[0], PALETTE[1]] })
     expect([...font.color.value!.pixels]).toEqual(before)
   })
 
   it('keeps text color following the text', () => {
     const [text] = splitFont(colorFont(A), [4])
     expect(text.fileName.value).toBe('game-text.ch8')
-    expect(text.color.value!.textColor).toBe(1)
+    expect(text.color.value!.palette[1]).toEqual(PALETTE[4])
+    const font = colorFont(A)
+    font.color.value = { ...font.color.value!, palette: PALETTE.map((c, i) => i === 2 ? { ...c, text: true } : c) }
+    expect(colorLabel(font.color.value, 2)).toBe('Text color at 38%')
+    expect(splitFont(font, [2])[0].fileName.value).toBe('game-text60.ch8')
   })
 
   it('keeps the metrics of the whole font and asks before closing', () => {

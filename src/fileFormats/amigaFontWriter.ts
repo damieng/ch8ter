@@ -20,7 +20,7 @@
 
 import { bpr, getBit, setBit } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
-import { type FontColor, inkIndex } from '../fontColor'
+import { type FontColor, inkIndex, isFullText } from '../fontColor'
 
 type AmigaFontData = FontWriteData & { color?: FontColor }
 
@@ -189,7 +189,8 @@ export function writeAmigaFont(params: AmigaFontData): Uint8Array {
   if (color) {
     hv.setUint16(tf + 52, 1, false) // ctf_Flags: CT_COLORFONT
     hunkData[tf + 54] = depth // ctf_Depth
-    hunkData[tf + 55] = color.textColor ?? 0xFF // ctf_FgColor
+    // ctf_FgColor: the one color that changes with the pen. Without one, -1 becomes 0xFF
+    hunkData[tf + 55] = color.palette.findIndex(isFullText)
     hunkData[tf + 56] = 0 // ctf_Low
     hunkData[tf + 57] = (1 << depth) - 1 // ctf_High
     hunkData[tf + 58] = 0xFF // ctf_PlanePick: every bit has a plane

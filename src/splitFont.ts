@@ -26,12 +26,11 @@ export function usedColors(font: FontInstance): UsedColor[] {
   return glyphs.map((n, index) => ({ index, glyphs: n })).filter(c => c.glyphs > 0)
 }
 
-/** Name of a palette entry: its hex color, and its opacity unless solid. */
+/** Name of a palette entry: its hex color or that it follows the text color, and its opacity unless solid. */
 export function colorLabel(color: FontColor, index: number): string {
-  if (index === color.textColor) return 'Text color'
-  const { rgba } = color.palette[index]
+  const { rgba, text } = color.palette[index]
   const alpha = rgba & 255
-  return cssColor(rgba).slice(0, 7).toUpperCase() + (alpha < 255 ? ` at ${Math.round(alpha / 2.55)}%` : '')
+  return (text ? 'Text color' : cssColor(rgba).slice(0, 7).toUpperCase()) + (alpha < 255 ? ` at ${Math.round(alpha / 2.55)}%` : '')
 }
 
 /**
@@ -53,11 +52,11 @@ export function splitFont(font: FontInstance, indices: number[]): FontInstance[]
       pixels[i] = 1
       setBit(ink, Math.floor(i / w) * stride, i % w)
     })
-    const isText = index === color.textColor
-    const { rgba } = color.palette[index]
-    const suffix = isText ? 'text' : cssColor(rgba).slice(1, (rgba & 255) === 255 ? 7 : 9)
+    const { rgba, text } = color.palette[index]
+    const solid = (rgba & 255) === 255
+    const suffix = text ? 'text' + (solid ? '' : cssColor(rgba).slice(7)) : cssColor(rgba).slice(1, solid ? 7 : 9)
     const split = openFont(ink, font.fileName.value.replace(/(\.\w+)?$/, `-${suffix}$1`), font.startChar.value, w, h, {
-      color: { pixels, palette: [TRANSPARENT, color.palette[index]], textColor: isText ? 1 : null },
+      color: { pixels, palette: [TRANSPARENT, color.palette[index]] },
       meta: structuredClone(font.meta.value) ?? undefined,
       encodings: font.encodings.value?.slice(),
       glyphMeta: structuredClone(font.glyphMeta.value) ?? undefined,

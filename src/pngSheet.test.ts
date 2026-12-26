@@ -12,11 +12,11 @@ import { renderSheet } from './pngSheet'
 const RED = 0xff0000ff, GLASS = 0x0000ff80, WHITE = 0xffffffff
 
 /** Two 3×2 glyphs. Digits are palette entries. */
-function font(rows = ['12.', '..3', '333', '1.1'], palette = [0, RED, GLASS, WHITE], textColor: number | null = null) {
+function font(rows = ['12.', '..3', '333', '1.1'], palette = [0, RED, GLASS, WHITE], textColor?: number) {
   const pixels = Uint8Array.from(rows.join(''), c => c === '.' ? 0 : Number(c))
   const fontData = new Uint8Array(rows.length)
   pixels.forEach((index, i) => { if (index) setBit(fontData, Math.floor(i / 3), i % 3) })
-  const color: FontColor = { pixels, palette: palette.map(rgba => ({ rgba })), textColor }
+  const color: FontColor = { pixels, palette: palette.map((rgba, i) => i === textColor ? { rgba, text: true } : { rgba }) }
   return { fontData, color, glyphWidth: 3, glyphHeight: 2, glyphCount: rows.length / 2, startChar: 65,
     baseline: 1, meta: null, glyphMeta: null, fontName: 'T' }
 }
@@ -43,6 +43,7 @@ describe('renderSheet', () => {
     expect(rows(image)).toEqual(['110111', '001101'])
     expect(image.palette).toEqual([0xabcdefff, 0x123456ff])
     expect(renderSheet(font(undefined, undefined, 3), settings({ fg: '#123456' })).palette).toEqual([0, RED, GLASS, 0x123456ff])
+    expect(renderSheet(font(undefined, undefined, 2), settings({ fg: '#123456' })).palette).toEqual([0, RED, 0x12345680, WHITE])
   })
 
   it('blends translucent colors into a solid background', () => {

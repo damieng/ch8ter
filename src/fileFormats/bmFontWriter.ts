@@ -7,7 +7,7 @@
 import type { FontWriteData } from '../fontSave'
 import type { IndexedImage } from '../pngEncode'
 import { bpr, getBit } from '../bitUtils'
-import { type FontColor, inkIndex } from '../fontColor'
+import { type FontColor, entryRgba, inkIndex } from '../fontColor'
 
 export interface GlyphPlacement {
   id: number          // unicode codepoint
@@ -152,7 +152,7 @@ const WHITE = 0xffffffff
 export function renderAtlas(data: FontWriteData & { color?: FontColor }, atlas: BmFontAtlas): IndexedImage {
   const { fontData, glyphWidth, glyphHeight, startChar, color } = data
   const pixels = new Uint16Array(atlas.scaleW * atlas.scaleH)
-  const palette = color ? color.palette.map((c, i) => i === color.textColor ? WHITE : c.rgba) : [0, WHITE]
+  const palette = color ? color.palette.map(c => entryRgba(c, WHITE)) : [0, WHITE]
   const rowBytes = bpr(glyphWidth)
   const bpg = glyphHeight * rowBytes
 

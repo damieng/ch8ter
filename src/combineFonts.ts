@@ -75,33 +75,31 @@ function glyphFinder(font: FontInstance, base: FontInstance): (code: number) => 
 function mergePalettes(layers: CombineLayer[]) {
   const palette: PaletteColor[] = [TRANSPARENT]
   const byColor = new Map<number, number>()
-  let textColor: number | null = null
 
-  function add(entry: PaletteColor, followsText: boolean): number {
-    const known = followsText ? textColor : byColor.get(entry.rgba)
-    if (known != null) return known
-    const index = palette.push(entry) - 1
-    if (followsText) textColor = index
-    else byColor.set(entry.rgba, index)
+  function add(entry: PaletteColor): number {
+    // Colors that follow the text color differ only in opacity
+    const key = entry.text ? -1 - (entry.rgba & 255) : entry.rgba
+    const index = byColor.get(key) ?? palette.push(entry) - 1
+    byColor.set(key, index)
     return index
   }
 
   const pickers = layers.map(({ font, rgba, followsText }) => {
     const color = font.color.value
     if (!color) {
-      const index = add({ rgba }, followsText)
+      const index = add(followsText ? { rgba, text: true } : { rgba })
       return () => index
     }
-    const indices = color.palette.map((entry, i) => i === 0 ? 0 : add(entry, i === color.textColor))
+    const indices = color.palette.map((entry, i) => i === 0 ? 0 : add(entry))
     return (pixel: number) => indices[inkIndex(color, pixel)]
   })
   if (palette.length - 1 > MAX_COLORS) throw new Error(`These fonts use more than ${MAX_COLORS} colors between them`)
-  return { palette, textColor: textColor as number | null, pickers }
+  return { palette, pickers }
 }
 
 /** Combine `layers`, listed from the bottom up, using the base font's codepage and characters. */
 export function combineFonts(base: FontInstance, layers: CombineLayer[], advance: CombineAdvance): CombinedFont {
-  const { palette, textColor, pickers } = mergePalettes(layers)
+  const { palette, pickers } = mergePalettes(layers)
   const finders = layers.map(l => glyphFinder(l.font, base))
 
   // The cell grows from the base font's own cell to hold every layer.
@@ -190,7 +188,7 @@ export function combineFonts(base: FontInstance, layers: CombineLayer[], advance
   }
 
   return {
-    fontData, color: { pixels, palette, textColor }, width, height, baseline: -top,
+    fontData, color: { pixels, palette }, width, height, baseline: -top,
     startChar: start, glyphMeta: monospace ? null : meta, skipped,
   }
 }

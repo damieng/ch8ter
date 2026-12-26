@@ -1,8 +1,8 @@
-// Color outlines: the COLR (version 0), CPAL and SVG tables, and how the pixels
-// of a color font are divided into the stacked shapes those tables describe.
+// Color outlines: the COLR, CPAL and SVG tables, and how the pixels of a color
+// font are divided into the stacked shapes those tables describe.
 
 import { bpr, getBit, setBit } from '../bitUtils'
-import { type FontColor, inkIndex } from '../fontColor'
+import { type FontColor, inkIndex, isFullText } from '../fontColor'
 import { BinaryWriter } from './ttfUtils'
 
 /** COLR's palette index for "whatever color the text is". */
@@ -13,8 +13,13 @@ export interface ColorLayer {
   index: number
   /** The layer's pixels, packed like any other glyph. */
   ink: Uint8Array
-  /** The layer covers every inked pixel, so the plain glyph can stand in for it. */
+  /** The plain glyph can stand in for the layer, because it has the same pixels. */
   whole: boolean
+}
+
+/** Drawn in the text color, but not fully. */
+function isShade(color: FontColor, index: number): boolean {
+  return !!color.palette[index].text && !isFullText(color.palette[index])
 }
 
 /** Pixels reachable from a pixel of `index` through pixels of the `under` colors. */
@@ -51,7 +56,7 @@ function spread(indices: Uint8Array, w: number, h: number, index: number, under:
  * where pixels are smoothed. Each opaque layer therefore continues beneath the
  * later layers it touches. Translucent colors would show what is beneath them,
  * so they are cut out exactly. The text color may be translucent too, which is
- * harmless at the very bottom.
+ * harmless at the very bottom and beneath anything but itself.
  */
 export function colorLayers(font: { fontData: Uint8Array; glyphWidth: number; glyphHeight: number },
   color: FontColor, glyph: number): ColorLayer[] {
@@ -60,19 +65,20 @@ export function colorLayers(font: { fontData: Uint8Array; glyphWidth: number; gl
   const indices = Uint8Array.from({ length: w * h }, (_, i) =>
     getBit(fontData, (glyph * h + Math.floor(i / w)) * stride, i % w) ? inkIndex(color, glyph * w * h + i) : 0)
   const total = indices.reduce((n, index) => n + (index ? 1 : 0), 0)
-  const text = color.textColor
+  const isText = (index: number) => isFullText(color.palette[index])
   const used = [...new Set(indices)].filter(index => index)
-    .sort((a, b) => Number(b === text) - Number(a === text) || a - b)
-  if (used.every(index => index === text)) return []
+    .sort((a, b) => Number(isText(b)) - Number(isText(a)) || a - b)
+  if (used.every(isText)) return []
 
-  const opaque = used.filter(index => index === text || (color.palette[index].rgba & 255) === 255)
+  const opaque = used.filter(index => (color.palette[index].rgba & 255) === 255)
   const translucent = used.filter(index => !opaque.includes(index))
   return [
-    ...opaque.map((index, i) => ({ index, under: new Set(opaque.slice(i)) })),
+    ...opaque.map((index, i) => ({ index, under: new Set(opaque.slice(i).filter(other => other === index || !isText(other))) })),
     ...translucent.map(index => ({ index, under: new Set([index]) })),
   ].map(({ index, under }) => {
     const { ink, size } = spread(indices, w, h, index, under)
-    return { index, ink, whole: size === total }
+    // Firefox draws a version 1 glyph that contains itself in the wrong color
+    return { index, ink, whole: size === total && !isShade(color, index) }
   })
 }
 
@@ -81,17 +87,34 @@ export interface ColorGlyph {
   layers: { glyphId: number; index: number }[]
 }
 
-/** `glyphs` must be in glyph order. Layers name entries of the font's own palette. */
+/**
+ * `glyphs` must be in glyph order. Layers name entries of the font's own palette.
+ *
+ * Version 0 of the table can't make the text color translucent. Glyphs that need
+ * it are described again in version 1's form, and apps that only know version 0
+ * draw those shades in their own color.
+ */
 export function buildColr(glyphs: ColorGlyph[], color: FontColor): Uint8Array {
+  const shaded = glyphs.filter(g => g.layers.some(layer => isShade(color, layer.index)))
   const layers = glyphs.flatMap(g => g.layers)
   if (layers.length > 65535) throw new Error('Too many color layers for outline export')
-  const layerStart = 14 + glyphs.length * 6
-  const w = new BinaryWriter(layerStart + layers.length * 4)
-  w.u16(0) // version
+  const headerSize = shaded.length ? 34 : 14
+  const layerStart = headerSize + glyphs.length * 6
+  const paintStart = layerStart + layers.length * 4
+  const paints = shaded.length ? buildPaints(shaded, color) : null
+  const w = new BinaryWriter(paintStart + (paints ? paints.bytes.length : 0))
+  w.u16(paints ? 1 : 0) // version
   w.u16(glyphs.length)
-  w.u32(14)
+  w.u32(headerSize)
   w.u32(layerStart)
   w.u16(layers.length)
+  if (paints) {
+    w.u32(paintStart) // base glyph list
+    w.u32(paintStart + paints.layerList)
+    w.u32(0) // no clip boxes
+    w.u32(0) // no variations
+    w.u32(0)
+  }
   let first = 0
   for (const g of glyphs) {
     w.u16(g.glyphId)
@@ -102,9 +125,52 @@ export function buildColr(glyphs: ColorGlyph[], color: FontColor): Uint8Array {
   for (const layer of layers) {
     w.u16(layer.glyphId)
     // CPAL leaves out the transparent entry, so its entries are one lower.
-    w.u16(layer.index === color.textColor ? TEXT_COLOR : layer.index - 1)
+    w.u16(isFullText(color.palette[layer.index]) ? TEXT_COLOR : layer.index - 1)
   }
+  if (paints) for (const byte of paints.bytes) w.u8(byte)
   return w.bytes()
+}
+
+/** COLR version 1's base glyph list, followed at `layerList` by the layers those glyphs stack. */
+function buildPaints(glyphs: ColorGlyph[], color: FontColor): { bytes: Uint8Array; layerList: number } {
+  const layers = glyphs.flatMap(g => g.layers)
+  const colors = [...new Set(layers.map(layer => layer.index))]
+  const glyphPaints = 4 + glyphs.length * 6
+  const layerList = glyphPaints + glyphs.length * 6
+  const layerPaints = 4 + layers.length * 4 // counted from the layer list
+  const fills = layerPaints + layers.length * 6
+  const w = new BinaryWriter(layerList + fills + colors.length * 5)
+
+  w.u32(glyphs.length)
+  glyphs.forEach((g, i) => {
+    w.u16(g.glyphId)
+    w.u32(glyphPaints + i * 6)
+  })
+  let first = 0
+  for (const g of glyphs) {
+    w.u8(1) // PaintColrLayers
+    w.u8(g.layers.length)
+    w.u32(first)
+    first += g.layers.length
+  }
+
+  w.u32(layers.length)
+  layers.forEach((_, i) => w.u32(layerPaints + i * 6))
+  layers.forEach((layer, i) => {
+    const fill = fills + colors.indexOf(layer.index) * 5 - (layerPaints + i * 6)
+    w.u8(10) // PaintGlyph
+    w.u8(fill >>> 16)
+    w.u16(fill & 0xffff)
+    w.u16(layer.glyphId)
+  })
+  for (const index of colors) {
+    const { rgba, text } = color.palette[index]
+    w.u8(2) // PaintSolid
+    w.u16(text ? TEXT_COLOR : index - 1)
+    // As a fraction of 2^14. CPAL already holds the opacity of other colors.
+    w.u16(text ? Math.round((rgba & 255) * 0x4000 / 255) : 0x4000)
+  }
+  return { bytes: w.bytes(), layerList }
 }
 
 /**
@@ -114,17 +180,17 @@ export function buildColr(glyphs: ColorGlyph[], color: FontColor): Uint8Array {
  *
  * The specification's way to follow the text color is currentColor, but Firefox
  * draws that black and needs the older context-fill. Apps that don't know
- * context-fill ignore it and inherit currentColor from the group.
+ * context-fill ignore it and inherit currentColor from the group. Firefox also
+ * ignores fill-opacity on context-fill, but not opacity.
  * `contours` gives the outline of each glyph in font coordinates.
  */
 export function buildSvg(glyphs: ColorGlyph[], color: FontColor,
   contours: (glyphId: number) => { x: number; y: number }[][]): Uint8Array {
   function path({ glyphId, index }: ColorGlyph['layers'][number]) {
-    const { rgba } = color.palette[index]
-    const text = index === color.textColor
+    const { rgba, text } = color.palette[index]
     const alpha = rgba & 255
     const fill = text ? 'context-fill' : '#' + (rgba >>> 8).toString(16).padStart(6, '0')
-    const opacity = text || alpha === 255 ? '' : ` fill-opacity="${+(alpha / 255).toFixed(4)}"`
+    const opacity = alpha === 255 ? '' : ` ${text ? 'opacity' : 'fill-opacity'}="${+(alpha / 255).toFixed(4)}"`
     // Every edge is horizontal or vertical. SVG measures y downward from the baseline.
     const d = contours(glyphId).map(points => points.map((p, i) => {
       if (!i) return `M${p.x} ${0 - p.y}`
@@ -135,7 +201,7 @@ export function buildSvg(glyphs: ColorGlyph[], color: FontColor,
   }
   const encoder = new TextEncoder()
   const documents = glyphs.map(g => {
-    const text = g.layers.some(layer => layer.index === color.textColor) ? ' fill="currentColor"' : ''
+    const text = g.layers.some(layer => color.palette[layer.index].text) ? ' fill="currentColor"' : ''
     return encoder.encode(
       `<svg xmlns="http://www.w3.org/2000/svg"><g id="glyph${g.glyphId}"${text}>${g.layers.map(path).join('')}</g></svg>`)
   })

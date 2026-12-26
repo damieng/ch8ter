@@ -16,7 +16,8 @@ import { calcAllMetrics, buildGlyphLookup } from './charMetrics'
 export interface StoredColor {
   pixels: string
   palette: PaletteColor[]
-  textColor: number | null
+  /** In fonts stored before every entry could follow the text color: the one that did. */
+  textColor?: number | null
 }
 
 export interface StoredFont {
@@ -185,8 +186,7 @@ function fromStoredColor(s: StoredColor | undefined, dataLength: number, w: numb
   const count = Math.ceil(dataLength / (h * bpr(w)))
   return {
     pixels: unpackIndices(fromBase64(s.pixels), indexBits(s.palette.length), count * w * h),
-    palette: s.palette,
-    textColor: s.textColor ?? null,
+    palette: s.palette.map((c, i) => i === s.textColor ? { ...c, rgba: (c.rgba | 255) >>> 0, text: true } : c),
   }
 }
 

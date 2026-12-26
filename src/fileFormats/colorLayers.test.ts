@@ -9,20 +9,20 @@ import { colorLayers } from './colorLayers'
 const RED = 0xff0000ff, GREEN = 0x00ff00ff, GLASS = 0x0000ff80
 
 /** One glyph per drawing. Digits are palette entries and '.' is empty. */
-function font(glyphs: string[][], colors: number[], textColor: number | null = null): FontConversionData & { color: FontColor } {
+function font(glyphs: string[][], colors: number[], textColor?: number): FontConversionData & { color: FontColor } {
   const w = glyphs[0][0].length, h = glyphs[0].length, stride = bpr(w)
   const fontData = new Uint8Array(glyphs.length * h * stride)
   const pixels = Uint8Array.from(glyphs.flat().join(''), c => c === '.' ? 0 : Number(c))
   pixels.forEach((index, i) => { if (index) setBit(fontData, Math.floor(i / w) * stride, i % w) })
   return {
-    fontData, color: { pixels, palette: [0, ...colors].map(rgba => ({ rgba })), textColor },
+    fontData, color: { pixels, palette: [0, ...colors].map((rgba, i) => i === textColor ? { rgba, text: true } : { rgba }) },
     glyphWidth: w, glyphHeight: h, startChar: 65, glyphCount: glyphs.length, baseline: h - 1,
     meta: null, encodings: null, glyphMeta: null, populated: null, fontName: 'Test',
     spacingMode: 'monospace', detectedCharset: 'iso8859_1', useCalcMissing: false,
   }
 }
 
-function layers(rows: string[], colors: number[], textColor: number | null = null) {
+function layers(rows: string[], colors: number[], textColor?: number) {
   const f = font([rows], colors, textColor)
   return colorLayers(f, f.color, 0).map(({ index, ink, whole }) => [index, ...rows.map((row, y) =>
     Array.from(row, (_, x) => getBit(ink, y * bpr(row.length), x) ? '#' : '.').join('')), whole])
@@ -52,6 +52,17 @@ describe('color layers', () => {
     expect(layers(['12'], [RED, GREEN], 2)).toEqual([[2, '##', true], [1, '#.', false]])
     expect(layers(['11'], [RED], 1)).toEqual([])
     expect(layers(['..'], [RED])).toEqual([])
+  })
+
+  it('cuts out a translucent shade of the text color, even alone', () => {
+    expect(layers(['12'], [RED, 0x80], 2)).toEqual([[1, '#.', false], [2, '.#', false]])
+    expect(layers(['1.'], [0x80], 1)).toEqual([[1, '#.', false]])
+  })
+
+  it('does not lay one text color beneath another, as the text may be translucent', () => {
+    const f = font([['123']], [0xff, 0x112233ff, RED], 1)
+    f.color.palette[2].text = true
+    expect(colorLayers(f, f.color, 0).map(l => [l.index, l.ink[0]])).toEqual([[1, 0x80], [2, 0x60], [3, 0x20]])
   })
 })
 
@@ -114,6 +125,39 @@ describe('color outline export', () => {
     const text = font([['31', '33']], [RED, GREEN, GREEN], 3)
     expect(new TextDecoder().decode(await saveFontFileAsync('otsvg', text) as Uint8Array))
       .toContain('<g id="glyph1" fill="currentColor"><path fill="context-fill" d="M0 -200h200v200h-200z"/><path fill="#ff0000"')
+  })
+
+  it('adds version 1 records for glyphs with translucent text color', async () => {
+    // Glyph 1 is half text color, half solid. Glyph 2 only has fixed colors.
+    const smooth = font([['12', '12'], ['31', '31']], [0xff, 0x80, RED], 1)
+    smooth.color.palette[2].text = true
+    smooth.color.pixels.set([3, 3, 3, 3], 4)
+    const bytes = await saveFontFileAsync('ttf', smooth) as Uint8Array
+    const colr = table(bytes, 'COLR')!
+    const [version, count] = [colr.getUint16(0), colr.getUint16(2)]
+    expect([version, count, colr.getUint32(4)]).toEqual([1, 2, 34])
+    // Version 0's records remain, with the shade in its own color
+    const old = colr.getUint32(8)
+    const first = Array.from({ length: 2 }, (_, i) => [colr.getUint16(old + i * 4), colr.getUint16(old + i * 4 + 2)])
+    expect(first.map(l => l[1])).toEqual([0xffff, 1])
+
+    const list = colr.getUint32(14), layerList = colr.getUint32(18)
+    expect([22, 26, 30].map(at => colr.getUint32(at))).toEqual([0, 0, 0])
+    expect([colr.getUint32(list), colr.getUint16(list + 4)]).toEqual([1, 1])
+    const stack = list + colr.getUint32(list + 6)
+    expect([colr.getUint8(stack), colr.getUint8(stack + 1), colr.getUint32(stack + 2)]).toEqual([1, 2, 0])
+    expect(colr.getUint32(layerList)).toBe(2)
+    const paints = [0, 1].map(i => {
+      const at = layerList + colr.getUint32(layerList + 4 + i * 4)
+      const fill = at + (colr.getUint32(at) & 0xffffff)
+      expect([colr.getUint8(at), colr.getUint8(fill)]).toEqual([10, 2])
+      return [colr.getUint16(at + 4), colr.getUint16(fill + 1), colr.getUint16(fill + 3)]
+    })
+    expect(paints).toEqual([[first[0][0], 0xffff, 0x4000], [first[1][0], 0xffff, 8224]])
+
+    const svg = new TextDecoder().decode(await saveFontFileAsync('otsvg', smooth) as Uint8Array)
+    expect(svg).toContain('<g id="glyph1" fill="currentColor"><path fill="context-fill" d="M0 -200h100v200h-100z"/>' +
+      '<path fill="context-fill" opacity="0.502" d="M100 -200h100v200h-100z"/></g>')
   })
 
   it('leaves SVG drawings out of every other outline and out of mono fonts', async () => {

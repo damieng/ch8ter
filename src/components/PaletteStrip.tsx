@@ -2,10 +2,10 @@ import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Plus, SlidersHorizontal } from 'lucide-preact'
 import { CHECKER_CSS } from '../checkerboard'
 import { COLOR_SYSTEMS } from '../colorSystems'
-import { type FontColor, MAX_COLORS, cssColor, paletteStyles, rgbaFromHex } from '../fontColor'
+import { type FontColor, MAX_COLORS, cssColor, entryStyle, isFullText, rgbaFromHex } from '../fontColor'
 import {
   execAddColor, execAddColors, execMatchColors, execMergeColor, execMoveColor, execRecolor, execRemoveAllColor,
-  execRemoveColor, execSetTextColor, missingColors, paletteRoom,
+  execRemoveColor, execFollowText, missingColors, paletteRoom,
 } from '../palette'
 import { colorLabel } from '../splitFont'
 import { type FontInstance, CHARSETS, paintIndex } from '../store'
@@ -20,10 +20,13 @@ const DRAG_DISTANCE = 5
 
 /** What a palette entry looks like, over the checks that stand for transparency. */
 function Patch({ color, index }: { color: FontColor; index: number }) {
-  const style = paletteStyles(color)[index]
+  const entry = color.palette[index]
   if (index === 0) return <span class="palette-patch" style={{ background: CHECKER_CSS }} />
-  if (style === null) return <span class="palette-patch" data-text>T</span>
-  return <span class="palette-patch" style={{ background: `linear-gradient(${style}, ${style}), ${CHECKER_CSS}` }} />
+  if (isFullText(entry)) return <span class="palette-patch" data-text>T</span>
+  const style = entryStyle(entry, '#1e293b')
+  const dark = entry.text && (entry.rgba & 255) > 127
+  return <span class="palette-patch" data-text={dark || undefined}
+    style={{ background: `linear-gradient(${style}, ${style}), ${CHECKER_CSS}` }}>{entry.text && 'T'}</span>
 }
 
 function ColorPanel({ font, color, index, machine, setMachine, close }: {
@@ -45,8 +48,8 @@ function ColorPanel({ font, color, index, machine, setMachine, close }: {
   const recolor = (hex: string, a: number) =>
     execRecolor(font, index, (rgbaFromHex(hex) - 255 + a) >>> 0, session.current.key)
   const hex = cssColor(rgba).slice(0, 7)
-  // An entry in the text color has no color of its own to change
-  const followsText = color.textColor === index
+  // An entry that follows the text color has only an opacity to change
+  const followsText = !!color.palette[index].text
 
   return (
     <div class="palette-panel">
@@ -54,11 +57,11 @@ function ColorPanel({ font, color, index, machine, setMachine, close }: {
         {index === 0 ? <p class="px-1 text-xs">Transparent erases. Choose a color to change it.</p> : <>
           <div class="flex items-center gap-2">
             <ColorField label="Color" value={hex} disabled={followsText} onChange={value => recolor(value, alpha)} />
-            {!followsText && <RangeField label="Opacity" min={1} max={100} value={Math.round(alpha / 2.55)}
-              formatted={`${Math.round(alpha / 2.55)}%`} onChange={value => recolor(hex, Math.round(value * 2.55))} />}
+            <RangeField label="Opacity" min={1} max={100} value={Math.round(alpha / 2.55)}
+              formatted={`${Math.round(alpha / 2.55)}%`} onChange={value => recolor(hex, Math.round(value * 2.55))} />
           </div>
           <CheckboxField label="Follow the text color" checked={followsText}
-            onChange={on => execSetTextColor(font, on ? index : null)} />
+            onChange={on => execFollowText(font, index, on)} />
         </>}
         <Select label="Machine colors" value={machine} onChange={setMachine}
           options={MACHINES.map((s, i) => ({ value: i, label: s.name }))} />

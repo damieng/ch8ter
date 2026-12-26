@@ -615,7 +615,7 @@ export function indexColors(source: Uint32Array, counts: Map<number, number>): F
   }
   const pixels = new Uint8Array(source.length)
   for (let i = 0; i < source.length; i++) pixels[i] = indices.get(source[i]) ?? 0
-  return { pixels, palette: [TRANSPARENT, ...palette.map(rgba => ({ rgba }))], textColor: null }
+  return { pixels, palette: [TRANSPARENT, ...palette.map(rgba => ({ rgba }))] }
 }
 
 /**
@@ -753,7 +753,7 @@ export function extractGlyphs(
   // just NUL. Otherwise take the first blank cell to be the space.
   const fullSet = total >= 256 && !populated.has(32)
   const startChar = fullSet ? 0 : spaceIndex >= 0 ? 32 - spaceIndex : 32
-  const color: FontColor | undefined = colors && { pixels: colors.pixels, palette: colors.palette, textColor: null }
+  const color: FontColor | undefined = colors && { pixels: colors.pixels, palette: colors.palette }
 
   // Explicit cell→character mapping: cell i becomes the i-th character of
   // `mapping` (by code point); cells beyond the text are dropped.

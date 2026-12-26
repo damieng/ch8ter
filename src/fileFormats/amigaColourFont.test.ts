@@ -118,6 +118,8 @@ describe('Amiga colour fonts', () => {
   })
 })
 
+const textColors = (color?: FontColor) => color?.palette.flatMap((c, i) => c.text ? [i] : [])
+
 describe('Amiga colours', () => {
   const planes = [[0xF0, 0x81, 0x00, 0x00], [0x0F, 0x18, 0xAA, 0x00]]
   const table = [0xAAA, 0x000, 0xF80, 0x12E]
@@ -129,7 +131,7 @@ describe('Amiga colours', () => {
     expect(Array.from(color!.pixels.subarray(0, 8))).toEqual([1, 1, 1, 1, 2, 2, 2, 2])
     expect(Array.from(color!.pixels.subarray(16, 24))).toEqual([1, 0, 0, 2, 2, 0, 0, 1])
     expect(colors(color)).toEqual([0, 0x000000ff, 0xff8800ff, 0x1122eeff])
-    expect(color!.textColor).toBeNull()
+    expect(textColors(color)).toEqual([])
   })
 
   it('leaves plain fonts without colour', () => {
@@ -137,11 +139,11 @@ describe('Amiga colours', () => {
   })
 
   it('ties the foreground colour to the text, when the font has one', () => {
-    const fg = (options: Options) => loadFontFile('8', amigaFont(planes, { table, ...options })).color!.textColor
-    expect(fg({ fg: 2 })).toBe(2)
-    expect(fg({ fg: 0xFF })).toBeNull()
-    expect(fg({ fg: 0 })).toBeNull()
-    expect(fg({ fg: 3, range: [0, 2] })).toBeNull()
+    const fg = (options: Options) => textColors(loadFontFile('8', amigaFont(planes, { table, ...options })).color)
+    expect(fg({ fg: 2 })).toEqual([2])
+    expect(fg({ fg: 0xFF })).toEqual([])
+    expect(fg({ fg: 0 })).toEqual([])
+    expect(fg({ fg: 3, range: [0, 2] })).toEqual([])
   })
 
   it('spreads stored planes over the picked bits and fills in the others', () => {
@@ -154,7 +156,11 @@ describe('Amiga colours', () => {
 
   it('makes shades when the table is missing or short', () => {
     expect(colors(loadFontFile('8', amigaFont(planes)).color)).toEqual([0, 0x555555ff, 0xaaaaaaff, 0xffffffff].slice(0, 3))
-    expect(colors(loadFontFile('8', amigaFont(planes, { flags: 4 })).color)).toEqual([0, 0x55, 0xaa])
+    expect(textColors(loadFontFile('8', amigaFont(planes)).color)).toEqual([])
+    const smooth = loadFontFile('8', amigaFont(planes, { flags: 4 })).color
+    expect(colors(smooth)).toEqual([0, 0x55, 0xaa])
+    expect(textColors(smooth)).toEqual([1, 2])
+    expect(colors(loadFontFile('8', amigaFont(planes, { flags: 4, fg: 2 })).color)).toEqual([0, 0x55, 0xff])
     expect(colors(loadFontFile('8', amigaFont(planes, { table: [0, 0xF00] })).color)).toEqual([0, 0xff0000ff, 0xaaaaaaff])
   })
 
@@ -170,9 +176,9 @@ function colorFont(entries: number, textColor: number | null = null) {
   const pixels = Uint8Array.from({ length: 40 }, (_, i) => i % 3 === 0 ? 0 : 1 + i * 7 % (entries - 1))
   const ink = new Uint8Array(8)
   pixels.forEach((p, i) => { if (p) ink[Math.floor(i / 10) * 2 + (i % 10 >> 3)] |= 0x80 >> (i % 10 & 7) })
-  const palette = Array.from({ length: entries }, (_, i) => ({ rgba: i ? ((i * 0x11223300) | 255) >>> 0 : 0 }))
+  const palette = Array.from({ length: entries }, (_, i) => ({ rgba: i ? ((i * 0x11223300) | 255) >>> 0 : 0, text: i === textColor }))
   const font = createFont(ink, 'Out', 65, 10, 2, {
-    color: { pixels, palette, textColor }, baseline: 1,
+    color: { pixels, palette }, baseline: 1,
     glyphMeta: [{ dwidth: [10, 0] }, { dwidth: [8, 0] }],
   })
   return fontToConversionData(font)
@@ -187,7 +193,7 @@ describe('writing Amiga colour fonts', () => {
     expect(glyphWidth).toBe(10)
     expect(Array.from(fontData)).toEqual(Array.from(font.fontData))
     expect(Array.from(color!.pixels)).toEqual(Array.from(font.color!.pixels))
-    expect(color!.textColor).toBe(1)
+    expect(textColors(color)).toEqual([1])
     expect(color!.palette.length).toBe(entries)
     // 4 bits per channel
     color!.palette.slice(1).forEach(({ rgba }, i) => {
@@ -202,7 +208,7 @@ describe('writing Amiga colour fonts', () => {
   it('marks a font without a text color', () => {
     const file = writeAmigaFont(colorFont(4))
     expect(file[32 + 58 + 55]).toBe(0xFF)
-    expect(parseAmigaFont(buffer(file)).color!.textColor).toBeNull()
+    expect(textColors(parseAmigaFont(buffer(file)).color)).toEqual([])
   })
 
   it('leaves mono fonts as they were', () => {

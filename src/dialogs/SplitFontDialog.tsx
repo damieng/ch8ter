@@ -5,7 +5,7 @@ import { DialogActions, DialogHeader } from '../components/DialogHeader'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { glyphCodeForChar } from '../charsets'
 import { checkerPattern } from '../checkerboard'
-import { paletteStyles } from '../fontColor'
+import { entryStyle } from '../fontColor'
 import { colorLabel, splitFont, usedColors } from '../splitFont'
 import { type FontInstance, glyphCount } from '../store'
 
@@ -29,7 +29,7 @@ function ColorSample({ font, glyphs, index }: { font: FontInstance; glyphs: numb
     const ctx = canvas.getContext('2d')!
     ctx.fillStyle = checkerPattern(ctx, 4)
     ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.fillStyle = paletteStyles(color)[index] ?? '#1e293b'
+    ctx.fillStyle = entryStyle(color.palette[index], '#1e293b')
     glyphs.forEach((g, i) => {
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++)

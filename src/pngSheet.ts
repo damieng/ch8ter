@@ -3,7 +3,7 @@
 
 import { bpr, getBit } from './bitUtils'
 import type { FontConversionData } from './fontLoad'
-import { inkIndex, rgbaFromHex } from './fontColor'
+import { entryRgba, inkIndex, rgbaFromHex } from './fontColor'
 import type { IndexedImage } from './pngEncode'
 import { type ExportSettings, exportGlyphPosition, exportLayout } from './pngExportLayout'
 
@@ -29,7 +29,7 @@ export function renderSheet(font: SheetFont, settings: ExportSettings): IndexedI
   const foreground = rgbaFromHex(settings.fg)
   const background = bgTransparent ? 0 : rgbaFromHex(bg)
   const inks = color
-    ? color.palette.slice(1).map((c, i) => i + 1 === color.textColor ? foreground : c.rgba)
+    ? color.palette.slice(1).map(c => entryRgba(c, foreground))
     : [foreground]
   const palette = [background, ...inks.map(rgba => bgTransparent ? rgba : over(rgba, background))]
   const pixels = new Uint16Array(imgW * imgH)

@@ -1,18 +1,20 @@
 // A glyph as text, for the clipboard. A mono glyph is rows of asterisks and
 // spaces. A color glyph gives each color its own character, with asterisks for
-// the text color, and lists the colors after a blank line:
+// the text color, and lists the colors after a blank line. Translucent shades
+// of the text color are marked as such:
 //
 //    11
-//   1**1
+//   1**2
 //
-//   * #1e293bff
 //   1 #dc2626ff
+//   * #1e293bff
+//   2 #1e293b80 text
 //
 // Keeping the colors in the text means they survive a trip through another
 // browser tab, and the shape still reads as a shape in a text editor.
 
 import { setBit, bpr } from './bitUtils'
-import { type FontColor, DEFAULT_INK, cssColor, nearestEntry } from './fontColor'
+import { type PaletteColor, DEFAULT_INK, cssColor, isFullText, nearestEntry } from './fontColor'
 import { type FontInstance } from './fontModel'
 import { newInkIndex, pixelColor } from './fontOps'
 
@@ -28,28 +30,32 @@ export function glyphToText(font: FontInstance, glyphIndex: number): string {
   const color = font.color.value
   const keys = new Map<number, string>()
   if (!color) keys.set(DEFAULT_INK, TEXT_CHAR)
+  // Only one color can have the asterisk
+  const text = color ? color.palette.findIndex(isFullText) : -1
   let used = 0
   const rows: string[] = []
   for (let y = 0; y < font.glyphHeight.value; y++) {
     let row = ''
     for (let x = 0; x < font.glyphWidth.value; x++) {
       const index = pixelColor(font, glyphIndex, x, y)
-      if (index && !keys.has(index)) keys.set(index, index === color?.textColor ? TEXT_CHAR : symbol(used++))
+      if (index && !keys.has(index)) keys.set(index, index === text ? TEXT_CHAR : symbol(used++))
       row += keys.get(index) ?? ' '
     }
     rows.push(row)
   }
   if (color && keys.size) {
-    rows.push('', ...Array.from(keys, ([index, key]) => `${key} ${cssColor(color.palette[index].rgba)}`))
+    rows.push('', ...Array.from(keys, ([index, key]) => {
+      const entry = color.palette[index]
+      return `${key} ${cssColor(entry.rgba)}${entry.text && index !== text ? ' text' : ''}`
+    }))
   }
   return rows.join('\r\n')
 }
 
 /** The palette entry to use for a color copied from a font that may not be this one. */
-function matchEntry({ palette, textColor }: FontColor, rgba: number, isText: boolean): number {
-  if (isText && textColor !== null) return textColor
-  const exact = palette.findIndex((c, i) => i > 0 && i !== textColor && c.rgba === rgba)
-  return exact > 0 ? exact : nearestEntry(palette, rgba)
+function matchEntry(palette: PaletteColor[], copied: PaletteColor): number {
+  const exact = palette.findIndex((c, i) => i > 0 && !c.text === !copied.text && c.rgba === copied.rgba)
+  return exact > 0 ? exact : nearestEntry(palette, copied)
 }
 
 /** Read a copied glyph of exactly this font's cell size. Null when the text is anything else. */
@@ -68,9 +74,9 @@ export function parseGlyphText(font: FontInstance, text: string) {
   } else {
     if (lines[h] !== '') return null
     for (const line of lines.slice(h + 1)) {
-      const [, key, hex] = /^(\S) #([0-9a-f]{8})$/.exec(line) ?? []
+      const [, key, hex, text] = /^(\S) #([0-9a-f]{8})( text)?$/.exec(line) ?? []
       if (!key) return null
-      entries.set(key, color ? matchEntry(color, parseInt(hex, 16), key === TEXT_CHAR) : DEFAULT_INK)
+      entries.set(key, color ? matchEntry(color.palette, { rgba: parseInt(hex, 16), text: !!text || key === TEXT_CHAR }) : DEFAULT_INK)
     }
   }
 

@@ -77,7 +77,7 @@ describe('variants of a color font', () => {
       if (index) ink[(65 - 32) * h + y] |= 0x80 >> x
     }))
     const color: FontColor = {
-      pixels, palette: [{ rgba: 0 }, { rgba: 0xff0000ff }, { rgba: 0x0000ffff }, { rgba: 0x333333ff }], textColor: 3,
+      pixels, palette: [{ rgba: 0 }, { rgba: 0xff0000ff }, { rgba: 0x0000ffff }, { rgba: 0x333333ff, text: true }],
     }
     return createFont(ink, 'color.ch8', 32, w, h, { color, baseline: 2, charset: 'iso8859_1' })
   }
@@ -122,7 +122,7 @@ describe('variants of a color font', () => {
     const source = colorFont(...rows)
     createProportionalVariant(source)
     const v = lastFont()
-    expect(v.color.value).toMatchObject({ palette: source.color.value!.palette, textColor: 3 })
+    expect(v.color.value).toMatchObject({ palette: source.color.value!.palette })
     expect(v.baseline.value).toBe(2)
     setPixel(v, 65 - 32, 0, 0, false)
     expect(source.color.value!.pixels[(65 - 32) * 15 + 2]).toBe(1)

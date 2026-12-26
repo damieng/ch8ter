@@ -37,7 +37,7 @@ describe('BMFont colors', () => {
   it('keeps the colors of a page, commonest first', () => {
     const font = buildFontFromPage(descriptor(B), 0, page([RED, BLUE, 0, BLUE, BLUE]))
     expect(font.color!.palette.map(c => c.rgba)).toEqual([0, BLUE, RED])
-    expect(font.color!.textColor).toBeNull()
+    expect(font.color!.palette.some(c => c.text)).toBe(false)
     expect(Array.from(font.color!.pixels)).toEqual([2, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0])
     expect(Array.from(font.fontData)).toEqual([0xC0, 0, 0xC0, 0])
   })
@@ -83,7 +83,7 @@ describe('BMFont colors', () => {
     const pixels = Uint8Array.of(1, 2, 3, 0, 0, 2, 3, 3, 0, 0, 1, 1)
     const ink = Uint8Array.of(0xE0, 0x20, 0xC0, 0x60)
     const palette = [0, 0x112233ff, 0x44556680, RED].map(rgba => ({ rgba }))
-    const source = fontToConversionData(createFont(ink, 'T', 65, 3, 2, { color: { pixels, palette, textColor: null } }))
+    const source = fontToConversionData(createFont(ink, 'T', 65, 3, 2, { color: { pixels, palette } }))
     const atlas = packBmFontAtlas(source)
     const image = await decodePng(await encodePng(renderAtlas(source, atlas), true))
     const text = new TextEncoder().encode(bmFontDescriptorText(source, atlas, 'p.png'))

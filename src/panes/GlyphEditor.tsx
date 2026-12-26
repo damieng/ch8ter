@@ -8,7 +8,7 @@ import { type FontInstance, paintIndex, pixelColor, setPixel, glyphAdvance, setG
 import { beginPaintStroke, commitPaintStroke, execTransformGlyph } from '../undoHistory'
 import { getCharMetrics, Metric } from '../charMetrics'
 import { CHECKER_CSS } from '../checkerboard'
-import { paletteStyles } from '../fontColor'
+import { entryStyle } from '../fontColor'
 import { execAddColor } from '../palette'
 import { linePixels, rectPixels, ellipsePixels, floodFill } from '../glyphShapes'
 import { GlyphPropertiesDialog } from '../dialogs/GlyphPropertiesDialog'
@@ -190,14 +190,12 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
   // fontData signal only fires at commit time (mouseup).
   font.paintVersion.value
 
-  const styles = color && paletteStyles(color)
-
   const empty = color ? CHECKER_CSS : '#e2e8f0'
 
   // The gradient lays a translucent color over the empty cell, not the grid lines
   function inkBackground(index: number) {
-    if (!styles) return '#1e293b'
-    const style = styles[index] ?? '#1e293b'
+    if (!color) return '#1e293b'
+    const style = entryStyle(color.palette[index], '#1e293b')
     return `linear-gradient(${style}, ${style}), ${empty}`
   }
 

@@ -1,11 +1,11 @@
 // Grayscale fonts give every pixel an amount of ink. In a color font that is the
 // text color at different opacities, so the edges blend into any background.
 
-import { type FontColor, TRANSPARENT, inkIndex } from '../fontColor'
+import { type FontColor, TRANSPARENT, entryRgba, inkIndex } from '../fontColor'
 
 /**
  * Color for a font whose pixels are levels from 0 (no ink) to `max` (full ink).
- * Full ink follows the text color. Returns undefined when nothing is in between.
+ * Every level follows the text color. Returns undefined when nothing is in between.
  */
 export function levelsToColor(levels: Uint8Array, max: number): FontColor | undefined {
   const used = new Set(levels)
@@ -16,8 +16,7 @@ export function levelsToColor(levels: Uint8Array, max: number): FontColor | unde
   ramp.forEach((level, i) => { index[level] = i + 1 })
   return {
     pixels: levels.map(level => index[level]),
-    palette: [TRANSPARENT, ...ramp.map(level => ({ rgba: Math.round(level * 255 / max) }))], // black at that opacity
-    textColor: ramp.length,
+    palette: [TRANSPARENT, ...ramp.map(level => ({ rgba: Math.round(level * 255 / max), text: true }))],
   }
 }
 
@@ -33,14 +32,14 @@ export interface InkLevels {
 /** Read a font's colors as amounts of ink, or null when they aren't shades of a single ink. */
 export function inkLevels(color: FontColor | null | undefined): InkLevels | null {
   if (!color) return null
-  const { palette, pixels, textColor } = color
-  const used = [...new Set(pixels)].filter(index => index > 0).map(index => index < palette.length ? index : 1)
-  const fixed = used.filter(index => index !== textColor).map(index => palette[index].rgba)
-  if (!fixed.some(rgba => (rgba & 255) > 0 && (rgba & 255) < 255)) return null
-  const ink = used.includes(textColor ?? -1) ? 0 : fixed[0] >>> 8
-  if (fixed.some(rgba => rgba >>> 8 !== ink)) return null
-  const opacity = palette.map((c, i) => i === textColor ? 255 : c.rgba & 255)
-  const bits = used.every(i => opacity[i] % 85 === 0) ? 2 : used.every(i => opacity[i] % 17 === 0) ? 4 : 8
+  const { palette, pixels } = color
+  // Black stands for the text color, which is what these formats' ink is
+  const used = [...new Set(pixels)].filter(index => index > 0).map(index => entryRgba(palette[index] ?? palette[1], 0))
+  const opacities = used.map(rgba => rgba & 255)
+  if (!opacities.some(a => a > 0 && a < 255)) return null
+  const ink = used[0] >>> 8
+  if (used.some(rgba => rgba >>> 8 !== ink)) return null
+  const bits = opacities.every(a => a % 85 === 0) ? 2 : opacities.every(a => a % 17 === 0) ? 4 : 8
   const step = 255 / (2 ** bits - 1)
-  return { bits, exact: ink === 0, at: pixel => Math.round(opacity[inkIndex(color, pixel)] / step) }
+  return { bits, exact: ink === 0, at: pixel => Math.round((palette[inkIndex(color, pixel)].rgba & 255) / step) }
 }

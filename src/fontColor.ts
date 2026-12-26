@@ -12,6 +12,8 @@ export interface PaletteColor {
   /** 0xRRGGBBAA */
   rgba: number
   name?: string
+  /** Drawn in the surrounding text color, at the opacity of `rgba`. */
+  text?: boolean
 }
 
 export interface FontColor {
@@ -19,8 +21,6 @@ export interface FontColor {
   pixels: Uint8Array
   /** Entry 0 is always transparent. */
   palette: PaletteColor[]
-  /** The entry drawn in the surrounding text color, if any. */
-  textColor: number | null
 }
 
 export const TRANSPARENT: PaletteColor = { rgba: 0 }
@@ -59,18 +59,30 @@ export function matchInk(color: FontColor, ink: Uint8Array, w: number, h: number
   return { ...color, pixels }
 }
 
+/** The color of a palette entry where the text is in the color `text`. */
+export function entryRgba(entry: PaletteColor, text: number): number {
+  return entry.text ? ((text & 0xffffff00) | (entry.rgba & 255)) >>> 0 : entry.rgba
+}
+
+/** The entry is exactly the text color, with no opacity of its own. */
+export function isFullText(entry: PaletteColor): boolean {
+  return !!entry.text && (entry.rgba & 255) === 255
+}
+
 /**
- * The palette entry that looks most like a color, other than `except`.
+ * The palette entry that looks most like another, leaving out number `except`.
+ * One that follows the text color prefers others that do.
  * Weighted RGB distance, as plain RGB treats dark blues and greens as closer than they look.
  */
-export function nearestEntry(palette: PaletteColor[], rgba: number, except?: number): number {
+export function nearestEntry(palette: PaletteColor[], { rgba, text }: PaletteColor, except?: number): number {
+  const onlyText = text && palette.some((c, i) => c.text && i !== except)
   const split = (c: number) => [c >>> 24, (c >>> 16) & 255, (c >>> 8) & 255, c & 255]
   const [r, g, b, a] = split(rgba)
   let best = DEFAULT_INK
   let least = Infinity
   for (let i = 1; i < palette.length; i++) {
-    if (i === except) continue
-    const [r2, g2, b2, a2] = split(palette[i].rgba)
+    if (i === except || (onlyText && !palette[i].text)) continue
+    const [r2, g2, b2, a2] = split(entryRgba(palette[i], text ? rgba : palette[i].rgba))
     const red = (r + r2) / 512
     const distance = (2 + red) * (r - r2) ** 2 + 4 * (g - g2) ** 2 + (3 - red) * (b - b2) ** 2 + 3 * (a - a2) ** 2
     if (distance < least) {
@@ -84,9 +96,8 @@ export function nearestEntry(palette: PaletteColor[], rgba: number, except?: num
 export function sameColor(a: FontColor | null, b: FontColor | null): boolean {
   if (a === b) return true
   if (!a || !b) return false
-  return a.textColor === b.textColor &&
-    a.palette.length === b.palette.length &&
-    a.palette.every((c, i) => c.rgba === b.palette[i].rgba && c.name === b.palette[i].name) &&
+  return a.palette.length === b.palette.length &&
+    a.palette.every((c, i) => c.rgba === b.palette[i].rgba && c.name === b.palette[i].name && !c.text === !b.palette[i].text) &&
     a.pixels.length === b.pixels.length &&
     a.pixels.every((p, i) => p === b.pixels[i])
 }
@@ -104,11 +115,16 @@ export function rgbaFromHex(hex: string): number {
 
 const styles = new WeakMap<FontColor, (string | null)[]>()
 
-/** CSS color per palette entry. Null means the caller's text color. */
+/** CSS color of a palette entry, where `text` is the text color as #rrggbb. */
+export function entryStyle(entry: PaletteColor, text: string): string {
+  return cssColor(entryRgba(entry, rgbaFromHex(text)))
+}
+
+/** CSS color per palette entry. Null means the caller's text color, at the entry's opacity. */
 export function paletteStyles(color: FontColor): (string | null)[] {
   let result = styles.get(color)
   if (!result) {
-    result = color.palette.map((c, i) => i === color.textColor ? null : cssColor(c.rgba))
+    result = color.palette.map(c => c.text ? null : cssColor(c.rgba))
     styles.set(color, result)
   }
   return result

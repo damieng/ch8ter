@@ -16,7 +16,8 @@ function shades(font: FontConversionData, glyph = 0) {
   return Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => {
     const index = color!.pixels[(glyph * h + y) * w + x]
     expect(getBit(fontData, (glyph * h + y) * bpr(w), x)).toBe(index > 0)
-    return index === color!.textColor ? 255 : color!.palette[index].rgba
+    expect(!!color!.palette[index].text).toBe(index > 0)
+    return color!.palette[index].rgba
   }))
 }
 
@@ -25,12 +26,12 @@ const bdf = (depth: number | string, width: number, rows: string[], property = '
   'STARTCHAR A', 'ENCODING 65', `DWIDTH ${width} 0`, `BBX ${width} ${rows.length} 0 0`, 'BITMAP', ...rows, 'ENDCHAR', 'ENDFONT'].join('\n')
 
 /** A font whose pixels cycle through the given palette entries, leaving some blank. */
-function font(palette: number[], textColor: number | null, w = 5, h = 3): FontConversionData & { color: FontColor } {
+function font(palette: number[], textColor: number | 'all' | null, w = 5, h = 3): FontConversionData & { color: FontColor } {
   const pixels = Uint8Array.from({ length: w * h * 2 }, (_, i) => i % (palette.length + 1))
   const fontData = new Uint8Array(h * 2 * bpr(w))
   pixels.forEach((index, i) => { if (index) setBit(fontData, Math.floor(i / w) * bpr(w), i % w) })
   return {
-    fontData, color: { pixels, palette: [0, ...palette].map(rgba => ({ rgba })), textColor },
+    fontData, color: { pixels, palette: [0, ...palette].map((rgba, i) => ({ rgba, text: i > 0 && (textColor === 'all' || i === textColor) })) },
     glyphWidth: w, glyphHeight: h, startChar: 65, glyphCount: 2, baseline: 2, meta: null, encodings: null, glyphMeta: null,
     populated: null, fontName: 'Gray', spacingMode: 'monospace', detectedCharset: 'iso8859_1', useCalcMissing: false,
   }
@@ -105,7 +106,7 @@ describe('grayscale YAFF', () => {
 describe('shades of ink', () => {
   it.each(['bdf', 'yaff'])('come back exactly from %s at every depth', format => {
     for (const palette of [[0x55, 0xaa, 0xff], [0x11, 0x99, 0xff], [0x01, 0x80, 0xfe, 0xff]]) {
-      const before = font(palette, palette.length)
+      const before = font(palette, 'all')
       const after = open('a.' + format, saveFontFile(format, before) as string)
       expect(after.fontData).toEqual(before.fontData)
       for (const glyph of [0, 1]) expect(shades(after, glyph)).toEqual(shades(before, glyph))

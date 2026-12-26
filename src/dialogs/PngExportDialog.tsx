@@ -156,7 +156,7 @@ export function PngExportDialog({ font, onClose }: Props) {
         <ControlGroup surface="row" layout="settings" label="PNG export settings">
           <NumberField label="Scale" value={settings.scale} onChange={v => update({ scale: v })} min={1} max={16} />
           <FgBgControl
-            inkLabel={!color ? 'Foreground' : color.textColor !== null ? 'Text color' : null}
+            inkLabel={!color ? 'Foreground' : color.palette.some(c => c.text) ? 'Text color' : null}
             fg={settings.fg} bg={settings.bg} bgTransparent={settings.bgTransparent}
             divisionColor={settings.divisionColor} borderColor={settings.borderColor}
             onFg={v => update({ fg: v })} onBg={v => update({ bg: v })}

@@ -46,7 +46,7 @@ describe('combineFonts', () => {
     const c = combineFonts(over, [layer(under, BLUE), layer(over, RED)], 'base')
     expect(glyph(c, 65)).toEqual(['121', '111'])
     expect(c.color.palette.map(p => p.rgba)).toEqual([0, BLUE, RED])
-    expect(c.color.textColor).toBeNull()
+    expect(c.color.palette.some(p => p.text)).toBe(false)
     expect(c.glyphMeta).toBeNull()
   })
 
@@ -56,7 +56,7 @@ describe('combineFonts', () => {
       layer(f, RED), layer(f, RED, { dx: 1 }), layer(f, RED, { dx: 2, followsText: true }),
     ], 'base')
     expect(c.color.palette).toHaveLength(3)
-    expect(c.color.textColor).toBe(2)
+    expect(c.color.palette.map(p => !!p.text)).toEqual([false, false, true])
     expect(glyph(c, 65)[0].slice(0, 3)).toBe('112')
   })
 
@@ -124,14 +124,22 @@ describe('combineFonts', () => {
 
   it('keeps the colors of a color font', () => {
     const f = mono({ 65: ['##'] }, 'zx', {
-      color: { pixels: new Uint8Array(96 * 2), palette: [{ rgba: 0 }, { rgba: BLUE }, { rgba: RED }], textColor: 2 },
+      color: { pixels: new Uint8Array(96 * 2), palette: [{ rgba: 0 }, { rgba: BLUE }, { rgba: RED, text: true }] },
     })
     f.color.value!.pixels[(65 - 32) * 2 + 1] = 2
     const top = mono({ 66: ['#.'] })
     const c = combineFonts(top, [layer(f), layer(top, BLUE)], 'base')
     expect(glyph(c, 65)).toEqual(['12'])
     expect(glyph(c, 66)).toEqual(['10'])
-    expect(c.color.textColor).toBe(2)
+    expect(c.color.palette.map(p => !!p.text)).toEqual([false, false, true])
+  })
+
+  it('shares shades of the text color between layers, whatever color stands in for them', () => {
+    const shaded = (stand: number) => mono({ 65: ['##'] }, 'zx', {
+      color: { pixels: new Uint8Array(96 * 2).fill(1), palette: [{ rgba: 0 }, { rgba: stand + 0x80, text: true }, { rgba: stand + 0xff, text: true }] },
+    })
+    const c = combineFonts(shaded(0), [layer(shaded(0)), layer(shaded(0x11223300))], 'base')
+    expect(c.color.palette).toEqual([{ rgba: 0 }, { rgba: 0x80, text: true }, { rgba: 0xff, text: true }])
   })
 
   it('refuses more colors than a pixel can name', () => {

@@ -5,7 +5,7 @@ import { floodFill } from './glyphShapes'
 import { glyphToText } from './glyphText'
 import {
   execAddColor, execAddColors, execMatchColors, execMergeColor, execMoveColor, execRecolor, execRemoveAllColor,
-  execRemoveColor, execSetTextColor, missingColors, paletteRoom,
+  execRemoveColor, execFollowText, missingColors, paletteRoom,
 } from './palette'
 import { type FontInstance, createFont, isDirty, paintIndex, pixelColor, setPixel } from './store'
 import {
@@ -19,13 +19,13 @@ const PINK = 0xee2020ff
 const COLORS = [RED, GREEN, PINK]
 
 /** Rows of digits, one per palette entry. Without `colors` the font is mono. */
-function makeFont(rows: string[], colors: number[] | null = COLORS, textColor: number | null = null): FontInstance {
+function makeFont(rows: string[], colors: number[] | null = COLORS, ...text: number[]): FontInstance {
   const w = rows[0].length
   const data = new Uint8Array(rows.length * bpr(w))
   const pixels = Uint8Array.from(rows.join(''), Number)
   pixels.forEach((p, i) => { if (p) setBit(data, Math.floor(i / w) * bpr(w), i % w) })
   return createFont(data, 'f.ch8', 32, w, rows.length, {
-    color: colors && { pixels, palette: [0, ...colors].map(rgba => ({ rgba })), textColor },
+    color: colors && { pixels, palette: [0, ...colors].map((rgba, i) => text.includes(i) ? { rgba, text: true } : { rgba }) },
   })
 }
 
@@ -35,13 +35,14 @@ function look(font: FontInstance) {
     Array.from({ length: w }, (_, x) => pixelColor(font, 0, x, y)).join(''))
 }
 
+const textOf = (font: FontInstance) => font.color.value!.palette.flatMap((c, i) => c.text ? [i] : [])
 const colorsOf = (font: FontInstance) => font.color.value!.palette.slice(1).map(c => c.rgba)
 
 function state(font: FontInstance) {
   const c = font.color.value
   return {
     ink: [...font.fontData.value], pick: font.paintColor.value,
-    color: c && { pixels: [...c.pixels], palette: c.palette, textColor: c.textColor },
+    color: c && { pixels: [...c.pixels], palette: c.palette },
   }
 }
 
@@ -52,7 +53,7 @@ describe('palette edits', () => {
     add: f => execAddColor(f),
     'add several': f => execAddColors(f, [{ rgba: 0x010203ff }, { rgba: 0x040506ff }]),
     recolor: f => execRecolor(f, 2, 0x0000ff80),
-    'text color': f => execSetTextColor(f, 3),
+    'text color': f => execFollowText(f, 3, true),
     'move later': f => execMoveColor(f, 1, 3),
     'move earlier': f => execMoveColor(f, 3, 1),
     merge: f => execMergeColor(f, 1, 3),
@@ -97,7 +98,7 @@ describe('palette edits', () => {
     const font = makeFont(['1100', '0010'], null)
     expect(execAddColor(font)).toBe(true)
     expect(look(font)).toEqual(['1100', '0010'])
-    expect(font.color.value).toMatchObject({ textColor: 1 })
+    expect(textOf(font)).toEqual([1])
     expect(font.color.value!.palette).toHaveLength(3)
     expect(font.paintColor.value).toBe(2)
     expect(isDirty(font)).toBe(true)
@@ -124,8 +125,27 @@ describe('palette edits', () => {
     execMoveColor(font, 1, 3)
     expect(colorsOf(font)).toEqual([GREEN, PINK, RED])
     expect(look(font)).toEqual(['3100', '0120', '0020'])
-    expect(font.color.value!.textColor).toBe(2)
+    expect(textOf(font)).toEqual([2])
     expect(font.paintColor.value).toBe(3)
+  })
+
+  it('lets several colors follow the text, each at its own opacity', () => {
+    const font = makeFont(ROWS, [0xff000080, GREEN, 0x000000ff], 3)
+    execFollowText(font, 1, true)
+    execRecolor(font, 1, 0xff000040)
+    expect(font.color.value!.palette[1]).toEqual({ rgba: 0xff000040, text: true })
+    expect(textOf(font)).toEqual([1, 3])
+    execFollowText(font, 3, false)
+    expect(textOf(font)).toEqual([1])
+    execFollowText(font, 0, true)
+    expect(textOf(font)).toEqual([1])
+  })
+
+  it('gives the pixels of a removed text shade the nearest other shade, whatever stands in for it', () => {
+    const font = makeFont(ROWS, [0xff000080, 0xff0000ff, 0x00000060], 1, 3)
+    execRemoveColor(font, 1)
+    expect(look(font)).toEqual(['2100', '0120', '0020'])
+    expect(textOf(font)).toEqual([2])
   })
 
   it('leaves the transparent entry where it is', () => {
@@ -152,7 +172,7 @@ describe('palette edits', () => {
     const font = makeFont(ROWS, COLORS, 1)
     execMergeColor(font, 1, 2)
     expect(look(font)).toEqual(['1100', '0120', '0020'])
-    expect(font.color.value!.textColor).toBeNull()
+    expect(textOf(font)).toEqual([])
   })
 
   it('matches colors to a machine, joining those that become the same', () => {
@@ -160,7 +180,7 @@ describe('palette edits', () => {
     execMatchColors(font, ['#000000', '#ff0000', '#00ff00'])
     expect(colorsOf(font)).toEqual([RED, GREEN, 0x123456ff])
     expect(look(font)).toEqual(['1200', '0210', '0010'])
-    expect(font.color.value!.textColor).toBe(3)
+    expect(textOf(font)).toEqual([3])
     const steps = font.undoHistory.list().length
     execMatchColors(font, ['#000000', '#ff0000', '#00ff00'])
     expect(font.undoHistory.list()).toHaveLength(steps)
@@ -213,7 +233,7 @@ describe('ink added by commands', () => {
 
   it('fills special glyphs in the current color, and redoes in the same one', () => {
     const font = createFont(new Uint8Array(96 * 8), 'f.ch8', 32, 8, 8, {
-      charset: 'zx', color: { pixels: new Uint8Array(96 * 64), palette: [0, ...COLORS].map(rgba => ({ rgba })), textColor: null },
+      charset: 'zx', color: { pixels: new Uint8Array(96 * 64), palette: [0, ...COLORS].map(rgba => ({ rgba })) },
     })
     font.paintColor.value = 2
     execFillSpecial(font, null)
@@ -269,11 +289,20 @@ describe('copying glyphs in color', () => {
     expect(look(color)).toEqual(['1100', '0110', '0010'])
   })
 
+  it('carries shades of the text color', () => {
+    const from = makeFont(ROWS, [0x00000055, 0x000000aa, 0x000000ff], 1, 2, 3)
+    const text = glyphToText(from, 0)
+    expect(text.split('\r\n').slice(4)).toEqual(['1 #00000055 text', '2 #000000aa text', '* #000000ff'])
+    const to = makeFont(['0000', '0000', '0000'], [0x000000aa, 0x112233ff, 0x112233aa, 0x11223350], 2, 3, 4)
+    expect(execPasteGlyph(to, 0, text)).toBe(true)
+    expect(look(to)).toEqual(['4300', '0320', '0020'])
+  })
+
   it('carries a full palette', () => {
     const w = 16
     const pixels = Uint8Array.from({ length: 256 }, (_, i) => i)
     const color = { pixels, palette: pixels.reduce<{ rgba: number }[]>((p, i) =>
-      [...p, { rgba: i ? (i * 0x01030700 + 255) >>> 0 : 0 }], []), textColor: null }
+      [...p, { rgba: i ? (i * 0x01030700 + 255) >>> 0 : 0 }], []) }
     const data = new Uint8Array(32).fill(255)
     data[0] = 127
     const from = createFont(data, 'a.ch8', 32, w, w, { color })

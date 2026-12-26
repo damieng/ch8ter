@@ -98,7 +98,7 @@ describe('PNG import in color', () => {
   it('keeps each color with its pixels, commonest first', () => {
     const image = cells({ r: RED, n: NAVY }, WHITE, ['rnn', 'n'], [], ['r'])
     const colors = extractColors(image, settings())
-    expect(colors).toMatchObject({ background: 0xffffff, found: 2, textColor: null })
+    expect(colors).toMatchObject({ background: 0xffffff, found: 2 })
     expect(colors.palette.map(c => c.rgba)).toEqual([0, 0x000028ff, 0xff0000ff])
     const result = extractGlyphs(image, settings(), undefined, null, colors)
     expect([...result.color!.pixels.slice(0, 9)]).toEqual([2, 1, 1, 0, 0, 0, 0, 0, 1])

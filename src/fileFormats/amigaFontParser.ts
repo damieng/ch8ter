@@ -135,7 +135,7 @@ function readPlanes(view: DataView, tf: number, charData: number, isColor: boole
 }
 
 /** The palette of a colour font whose glyphs use colours up to `highest`. */
-function readColors(view: DataView, tf: number, highest: number): Pick<FontColor, 'palette' | 'textColor'> {
+function readColors(view: DataView, tf: number, highest: number): PaletteColor[] {
   const colours = 1 << Math.min(view.getUint8(tf + 54), MAX_PLANES)
   const header = view.getUint32(tf + 60, false)
   let table = 0
@@ -155,12 +155,14 @@ function readColors(view: DataView, tf: number, highest: number): Pick<FontColor
     } else {
       // Without a table the shades run evenly from the first colour to the last
       const level = Math.round(i * 255 / Math.max(highest, colours - 1))
-      palette.push({ rgba: antialiased ? level : (level * 0x1010100 + 255) >>> 0 })
+      palette.push(antialiased ? { rgba: level, text: true } : { rgba: (level * 0x1010100 + 255) >>> 0 })
     }
   }
   const text = view.getUint8(tf + 55)
   const replaced = text > 0 && text < size && text >= view.getUint8(tf + 56) && text <= view.getUint8(tf + 57)
-  return { palette, textColor: replaced ? text : null }
+  // The pen replaces this color outright
+  if (replaced) palette[text] = { rgba: (palette[text].rgba | 255) >>> 0, text: true }
+  return palette
 }
 
 export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
@@ -283,7 +285,7 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
 
   return {
     fontData,
-    color: pixels ? { pixels, ...readColors(view, tf, highest) } : undefined,
+    color: pixels ? { pixels, palette: readColors(view, tf, highest) } : undefined,
     startChar: loChar,
     glyphWidth: maxWidth,
     glyphHeight: ySize,
