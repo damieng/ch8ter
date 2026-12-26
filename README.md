@@ -47,6 +47,8 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | PalmOS | `.pdb` | ✓ | ✓ | Proportional spacing |
 | [Palm OS Fonts4OS5](docs/formats/Fonts4OS5.md) | `.prc` | ✓ | ✓ | Browse 72 and 144 dpi styles. Save the complete package or a single bitmap. |
 | Aseprite tile sheet | `.ase`, `.aseprite` | ✓ | ✗ | First frame, in color, with visible layers and tilemaps flattened. Uses the PNG import window |
+| [Game Boy tiles](docs/formats/Tiles.md) | `.2bpp`, `.gb`, `.gbc` | ✓ | ✓ | Up to 3 colors besides the background, and glyphs of one or more 8×8 tiles. Saves `.2bpp` |
+| [NES tiles](docs/formats/Tiles.md) | `.chr`, `.nes` | ✓ | ✓ | As Game Boy tiles. Finds the tiles in a ROM. Saves `.chr` |
 | PNG tile sheet | `.png` | ✓ | ✗ | Auto-detection of scale, gaps, borders |
 | TTF/OTF embedded bitmaps | `.ttf`, `.otf` | ✓ | ✗ | EBLC/EBDT/EBSC strikes; opens as container |
 | OpenType outlines | `.ttf`, `.otf` | ✗ | ✓ | TrueType, PostScript CFF and CFF2, including variable TrueType and CFF2 |
@@ -71,6 +73,8 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 **Save As** repeats the open font's format at the top when a matching save option is available.
 
 **Save As → Image** offers **Raw Bitmap** (`.bin`) for any glyph size, **PNG...** for a configurable tile sheet and **BMFont** for an AngelCode descriptor (`.fnt`) and its texture atlas (`.png`). For 8×8 glyphs, **Save As → ZX Spectrum** also offers **ZX Spectrum Bitmap** (`.ch8`).
+
+**Save As → Nintendo** saves **Game Boy Tiles** and **NES Tiles**. They store which of 3 colors each pixel uses, but not the colors, so a font reopens in shades of the text color. To read tiles from any other file, rename it to `.bin` and choose the pixel format in the import window.
 
 **Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
 
@@ -170,7 +174,7 @@ Batch convert fonts from the command line:
 ch8ter convert <input-file> <format> [output-file] [options]
 ```
 
-Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk` and `bas`.
+Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk`, `bas`, `gb` and `nes`.
 
 Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
 

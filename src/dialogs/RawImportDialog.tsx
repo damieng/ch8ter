@@ -1,9 +1,12 @@
 import { NumberField, RangeField, submitFields } from '../components/Fields'
 import { Button, ControlGroup, ControlDivider } from '../components/Controls'
 import { Contrast, ChartNoAxesColumn } from 'lucide-preact'
-import { Dropdown } from '../components/Dropdown'
+import { Dropdown, Select } from '../components/Dropdown'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { openFont } from '../store'
+import { drawGlyphToCtx } from '../drawGlyph'
+import type { FontColor } from '../fontColor'
+import { type TileLayout, TILE_NAMES, detectTiles, glyphTileBytes, readTiles, tileStartChar } from '../fileFormats/tiles'
 import { CHARSETS } from '../charsets'
 import { CharsetSelect } from '../components/CharsetSelect'
 import { ZoomControl } from '../components/ZoomControl'
@@ -16,7 +19,20 @@ interface Props {
   onClose: () => void
 }
 
+const LAYOUTS: { value: 'bits' | TileLayout; label: string }[] = [
+  { value: 'bits', label: '1-Bit Bitmap' },
+  { value: 'gb', label: TILE_NAMES.gb },
+  { value: 'nes', label: TILE_NAMES.nes },
+]
+/** Tiles to show beyond the ones being imported. A whole ROM would take too long to draw. */
+const TILES_SHOWN = 8192
+/** Browsers stop drawing canvases much taller than this. */
+const MAX_PREVIEW_HEIGHT = 32000
+
 interface RawSettings {
+  layout: 'bits' | TileLayout
+  tilesWide: number
+  tilesHigh: number
   headerSkip: number
   bytesPerRow: number
   glyphWidth: number
@@ -27,6 +43,32 @@ interface RawSettings {
   bottomToTop: boolean
   invert: boolean
   startChar: number
+}
+
+interface RawGlyphs {
+  fontData: Uint8Array
+  color?: FontColor
+  outBytesPerRow: number
+  effectiveWidth: number
+  effectiveHeight: number
+  totalGlyphs: number
+  srcBytesPerGlyph: number
+}
+
+function tileGrid(settings: RawSettings) {
+  return { wide: settings.tilesWide, high: settings.tilesHigh, byColumn: settings.columnMajor }
+}
+
+function convertTiles(raw: Uint8Array, settings: RawSettings, layout: TileLayout): RawGlyphs {
+  const grid = tileGrid(settings)
+  const srcBytesPerGlyph = glyphTileBytes(grid)
+  const data = raw.subarray(settings.headerSkip)
+  const shown = Math.max(settings.numChars, Math.floor(TILES_SHOWN / (grid.wide * grid.high)))
+  const { fontData, color, glyphWidth, glyphHeight } = readTiles(data.subarray(0, shown * srcBytesPerGlyph), layout, grid, settings.invert)
+  return {
+    fontData, color, outBytesPerRow: grid.wide, effectiveWidth: glyphWidth, effectiveHeight: glyphHeight,
+    totalGlyphs: Math.floor(data.length / srcBytesPerGlyph), srcBytesPerGlyph,
+  }
 }
 
 function reverseBits(b: number): number {
@@ -40,9 +82,10 @@ function reverseBits(b: number): number {
 function convertAllGlyphs(
   raw: Uint8Array,
   settings: RawSettings,
-): { fontData: Uint8Array; outBytesPerRow: number; effectiveWidth: number; totalGlyphs: number; srcBytesPerGlyph: number } {
+): RawGlyphs {
+  if (settings.layout !== 'bits') return convertTiles(raw, settings, settings.layout)
   const { glyphHeight, headerSkip, lsbFirst, bottomToTop, invert, columnMajor } = settings
-  const empty = { fontData: new Uint8Array(0), outBytesPerRow: 0, effectiveWidth: 0, totalGlyphs: 0, srcBytesPerGlyph: 0 }
+  const empty = { fontData: new Uint8Array(0), outBytesPerRow: 0, effectiveWidth: 0, effectiveHeight: glyphHeight, totalGlyphs: 0, srcBytesPerGlyph: 0 }
   if (raw.length <= 0 || glyphHeight <= 0) return empty
   const dataLen = Math.max(0, raw.length - headerSkip)
   if (dataLen <= 0) return empty
@@ -66,7 +109,7 @@ function convertAllGlyphs(
       }
     }
 
-    return { fontData: out, outBytesPerRow: bytesPerRow, effectiveWidth: bytesPerRow * 8, totalGlyphs, srcBytesPerGlyph: bytesPerGlyph }
+    return { fontData: out, outBytesPerRow: bytesPerRow, effectiveWidth: bytesPerRow * 8, effectiveHeight: glyphHeight, totalGlyphs, srcBytesPerGlyph: bytesPerGlyph }
   }
 
   // Column-major: each byte is 8 vertical pixels, columns left-to-right
@@ -99,15 +142,15 @@ function convertAllGlyphs(
     }
   }
 
-  return { fontData: out, outBytesPerRow: outBpr, effectiveWidth: glyphWidth, totalGlyphs, srcBytesPerGlyph }
+  return { fontData: out, outBytesPerRow: outBpr, effectiveWidth: glyphWidth, effectiveHeight: glyphHeight, totalGlyphs, srcBytesPerGlyph }
 }
 
 function drawPreview(
   canvas: HTMLCanvasElement,
   fontData: Uint8Array,
+  color: FontColor | undefined,
   glyphWidth: number,
   glyphHeight: number,
-  totalGlyphs: number,
   activeStart: number,
   activeEnd: number,
   bytesPerRow: number,
@@ -117,7 +160,8 @@ function drawPreview(
   const cellW = (glyphWidth + 1) * zoom
   const cellH = (glyphHeight + 1) * zoom
   const cols = Math.max(1, Math.floor((availableWidth - zoom) / cellW))
-  const rows = Math.ceil(totalGlyphs / cols)
+  const rows = Math.min(Math.ceil(fontData.length / (bytesPerRow * glyphHeight) / cols), Math.floor(MAX_PREVIEW_HEIGHT / cellH))
+  const totalGlyphs = Math.min(Math.floor(fontData.length / (bytesPerRow * glyphHeight)), rows * cols)
   const cw = cols * cellW + zoom
   const ch = rows * cellH + zoom
 
@@ -142,16 +186,7 @@ function drawPreview(
 
     // Pixels
     ctx.fillStyle = active ? '#000' : '#c0c0c0'
-    const glyphOffset = g * bytesPerGlyph
-    for (let py = 0; py < glyphHeight; py++) {
-      for (let px = 0; px < glyphWidth; px++) {
-        const byteIdx = glyphOffset + py * bytesPerRow + (px >> 3)
-        const bit = (fontData[byteIdx] & (0x80 >> (px & 7))) !== 0
-        if (bit) {
-          ctx.fillRect(ox + px * zoom, oy + py * zoom, zoom, zoom)
-        }
-      }
-    }
+    drawGlyphToCtx(ctx, fontData, g * bytesPerGlyph, glyphWidth, glyphHeight, bytesPerRow, ox, oy, zoom, zoom, color)
   }
 }
 
@@ -172,6 +207,9 @@ export function RawImportDialog({ file, onClose }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [raw, setRaw] = useState<Uint8Array | null>(null)
   const [settings, setSettings] = useState<RawSettings>({
+    layout: 'bits',
+    tilesWide: 1,
+    tilesHigh: 1,
     headerSkip: 0,
     bytesPerRow: 1,
     glyphWidth: 8,
@@ -187,6 +225,16 @@ export function RawImportDialog({ file, onClose }: Props) {
   const [codepage, setCodepage] = useState<Charset>('iso8859_1')
   const [loadError, setLoadError] = useState<string | null>(null)
 
+  function setTiles(change: Partial<Pick<RawSettings, 'tilesWide' | 'tilesHigh'>>) {
+    setSettings(s => {
+      const next = { ...s, ...change }
+      const start = (of: RawSettings) => tileStartChar(activeGlyphCount(
+        Math.floor(((raw?.length ?? 0) - of.headerSkip) / glyphTileBytes(tileGrid(of))), of.numChars))
+      // Follow the number of glyphs until the user picks a start
+      return s.startChar === start(s) ? { ...next, startChar: start(next) } : next
+    })
+  }
+
   function handleCodepageChange(cs: Charset) {
     setCodepage(cs)
     const range = CHARSETS[cs].range
@@ -198,14 +246,22 @@ export function RawImportDialog({ file, onClose }: Props) {
   useEffect(() => {
     setLoadError(null)
     file.arrayBuffer()
-      .then(buf => setRaw(new Uint8Array(buf)))
+      .then(buf => {
+        const bytes = new Uint8Array(buf)
+        const found = detectTiles(file.name, bytes)
+        if (found) setSettings(s => ({ ...s, layout: found.layout, headerSkip: found.skip, numChars: found.tiles, startChar: tileStartChar(found.tiles) }))
+        setRaw(bytes)
+      })
       .catch(() => setLoadError(`Could not read file: ${file.name}`))
   }, [file])
 
-  const result = raw ? convertAllGlyphs(raw, settings) : { fontData: new Uint8Array(0), outBytesPerRow: 0, effectiveWidth: 0, totalGlyphs: 0, srcBytesPerGlyph: 0 }
+  const tiled = settings.layout !== 'bits'
+  const result: RawGlyphs = raw ? convertAllGlyphs(raw, settings)
+    : { fontData: new Uint8Array(0), outBytesPerRow: 0, effectiveWidth: 0, effectiveHeight: settings.glyphHeight, totalGlyphs: 0, srcBytesPerGlyph: 0 }
+  const glyphHeight = result.effectiveHeight
   const glyphWidth = result.effectiveWidth || (settings.columnMajor ? settings.glyphWidth : settings.bytesPerRow * 8)
   const bytesPerRow = result.outBytesPerRow || Math.ceil(glyphWidth / 8)
-  const outBytesPerGlyph = bytesPerRow * settings.glyphHeight
+  const outBytesPerGlyph = bytesPerRow * glyphHeight
 
   // Active window: numChars determines how many leading glyphs are imported (the rest are faded)
   const activeCount = activeGlyphCount(result.totalGlyphs, settings.numChars)
@@ -220,18 +276,28 @@ export function RawImportDialog({ file, onClose }: Props) {
     const scroll = scrollRef.current
     if (!canvas || !scroll || result.totalGlyphs === 0) return
     const availableWidth = scroll.clientWidth
-    drawPreview(canvas, result.fontData, glyphWidth, settings.glyphHeight, result.totalGlyphs, activeStart, activeEnd, bytesPerRow, zoom, availableWidth)
+    drawPreview(canvas, result.fontData, result.color, glyphWidth, glyphHeight, activeStart, activeEnd, bytesPerRow, zoom, availableWidth)
   }, [raw, settings, zoom, result.totalGlyphs, activeStart, activeEnd])
 
   function handleImport() {
-    if (activeCount === 0) return
+    if (!raw || activeCount === 0) return
+    if (settings.layout !== 'bits') {
+      // Read the chosen tiles alone, so shades elsewhere in the file don't matter
+      const end = settings.headerSkip + activeCount * result.srcBytesPerGlyph
+      const font = readTiles(raw.subarray(settings.headerSkip, end), settings.layout, tileGrid(settings), settings.invert)
+      openFont(font.fontData, file.name, settings.startChar, glyphWidth, glyphHeight, {
+        charset: codepage, color: font.color, meta: { format: TILE_NAMES[settings.layout], properties: {} },
+      })
+      onClose()
+      return
+    }
     const activeData = copyGlyphWindow(result.fontData, activeStart, activeCount, outBytesPerGlyph)
     openFont(
       activeData,
       file.name,
       settings.startChar,
       glyphWidth,
-      settings.glyphHeight,
+      glyphHeight,
       { charset: codepage },
     )
     onClose()
@@ -251,6 +317,8 @@ export function RawImportDialog({ file, onClose }: Props) {
 
         {/* Settings */}
         <ControlGroup surface="row" layout="settings" label="RAW import settings">
+          <Select label="Pixel format" value={settings.layout} options={LAYOUTS}
+            onChange={layout => setSettings(s => ({ ...s, layout }))} />
           <div class="relative flex items-start gap-1">
             <NumberField label="Skip" unit="bytes" value={settings.headerSkip} onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} min={0} max={maxSkip} />
             <Dropdown label="Scrub skip offset" icon={<ChartNoAxesColumn />} iconOnly>
@@ -263,17 +331,25 @@ export function RawImportDialog({ file, onClose }: Props) {
               )}
             </Dropdown>
           </div>
-          {settings.columnMajor
+          {tiled ? <>
+            <NumberField key="wide" label="Tiles wide" value={settings.tilesWide} onChange={tilesWide => setTiles({ tilesWide })} min={1} max={8} />
+            <NumberField key="high" label="Tiles high" value={settings.tilesHigh} onChange={tilesHigh => setTiles({ tilesHigh })} min={1} max={8} />
+          </> : settings.columnMajor
             ? <NumberField key="pixels" label="Width" unit="px" value={settings.glyphWidth} onChange={v => setSettings(s => ({ ...s, glyphWidth: v }))} min={1} max={64} />
             : <NumberField key="bytes" label="Bytes/row" value={settings.bytesPerRow} onChange={v => setSettings(s => ({ ...s, bytesPerRow: v }))} min={1} max={8} />
           }
-          <NumberField label="Height" unit="px" value={settings.glyphHeight} onChange={v => setSettings(s => ({ ...s, glyphHeight: v }))} min={1} max={64} />
+          {!tiled && <NumberField label="Height" unit="px" value={settings.glyphHeight} onChange={v => setSettings(s => ({ ...s, glyphHeight: v }))} min={1} max={64} />}
           <NumberField label="Start char" value={settings.startChar} onChange={v => setSettings(s => ({ ...s, startChar: v }))} min={0} max={255} />
           <NumberField label="Chars" value={Math.min(settings.numChars, availableAfterSkip)} onChange={v => setSettings(s => ({ ...s, numChars: v }))} min={0} max={availableAfterSkip} />
           <ControlDivider />
           <ControlGroup label="Pixel and byte order">
             <Button icon={<Contrast />} label="Invert pixels" pressed={settings.invert}
               onClick={() => setSettings(s => ({ ...s, invert: !s.invert }))} />
+            {tiled ? (settings.tilesWide > 1 && settings.tilesHigh > 1 &&
+              <Button title={settings.columnMajor ? 'Tiles run down each column (click for along each row)' : 'Tiles run along each row (click for down each column)'}
+                onClick={() => setSettings(s => ({ ...s, columnMajor: !s.columnMajor }))}
+              >{settings.columnMajor ? 'VERT' : 'HORZ'}</Button>
+            ) : <>
             <Button title={settings.lsbFirst ? "LSB first (click for MSB)" : "MSB first (click for LSB)"}
               onClick={() => setSettings(s => ({ ...s, lsbFirst: !s.lsbFirst }))}
             >{settings.lsbFirst ? 'LSB' : 'MSB'}</Button>
@@ -285,6 +361,7 @@ export function RawImportDialog({ file, onClose }: Props) {
                 : (settings.bottomToTop ? "Bottom to top (click for top to bottom)" : "Top to bottom (click for bottom to top)")}
               onClick={() => setSettings(s => ({ ...s, bottomToTop: !s.bottomToTop }))}
             >{settings.columnMajor ? (settings.bottomToTop ? 'RTL' : 'LTR') : (settings.bottomToTop ? 'BTT' : 'TTB')}</Button>
+            </>}
           </ControlGroup>
           <ControlDivider />
           <CharsetSelect value={codepage} onChange={handleCodepageChange} />
@@ -317,7 +394,7 @@ export function RawImportDialog({ file, onClose }: Props) {
         </div>
         <DialogActions>
           <span class="text-xs text-gray-500">
-            {activeCount} of {result.totalGlyphs} glyphs &middot; {glyphWidth}&times;{settings.glyphHeight}px
+            {activeCount} of {result.totalGlyphs} glyphs &middot; {glyphWidth}&times;{glyphHeight}px
             {raw && result.srcBytesPerGlyph > 0 && <> &middot; {raw.length - result.totalGlyphs * result.srcBytesPerGlyph} bytes unused</>}
           </span>
           <div class="ml-auto" />

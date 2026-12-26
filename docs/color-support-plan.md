@@ -1,6 +1,6 @@
 # Color font support: research and plan
 
-Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import and grayscale BDF and YAFF are built; the other extras are proposals.
+Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, and Game Boy and NES tiles are built; the other extras are proposals.
 
 ## Summary
 
@@ -48,9 +48,10 @@ App support is less even than browser support:
 |---|---|---|
 | Amiga ColorFont | 1 to 8 bitplanes, 12-bit RGB palette, one entry that follows the pen color | Read and written in color (phase 4) |
 | BMFont | RGBA texture pages, optionally one glyph per channel | Read and written in color, with channel-packed pages read as mono (phases 2 and 4) |
-| PNG sheets | Indexed or RGBA | The importer keeps up to 255 colors. The exporter uses one foreground color |
+| PNG sheets | Indexed or RGBA | Read and written in color, up to 255 colors |
 | Aseprite | Indexed, grayscale or RGBA, with palette and layers | First frame read in color, layers flattened |
 | BDF and YAFF grayscale | 2, 4, 16 or 256 levels | Read and written |
+| Game Boy and NES tiles | 2 bits per pixel, with no colors stored | Read and written, with values 1 to 3 as shades of the text color |
 | Windows FNT v3 | Flags exist, but color fonts are very rare | Not supported |
 | Playdate `.fnt` | 1-bit black and white PNG sheet | Not supported |
 
@@ -173,6 +174,7 @@ A later option could give each font the seam-free stacked layers instead, for ov
 | BMFont (built) | Keep page colors. Also read `chnl`, which fixes channel-packed fonts for mono use |
 | Aseprite (built) | Flatten the first frame's visible layers and use the PNG import window, keeping the palette's order and names |
 | Grayscale BDF and YAFF (built) | Every level is the text color at a different alpha |
+| Game Boy and NES tiles (built) | Extend the RAW import window with pixel formats and glyphs of several tiles. NES ROMs open at their tiles |
 
 A canvas multiplies color by opacity, which destroys pages that keep glyphs in separate channels. BMFont pages are therefore read by a small PNG decoder (`pngDecode.ts`), and the browser only handles interlaced files. A page with one plain ink, or whose descriptor says it is smoothed and holds only shades of one ink, still opens as mono.
 
@@ -189,6 +191,7 @@ Color PNG import (built) has its own background test. The one-color test treats 
 | Glyphs, UFO | Later. Both have documented color layers and palettes |
 | OpenType SVG (built) | A separate choice for Adobe apps: a CFF font with the same layers as SVG paths, plus COLR for browsers |
 | Grayscale BDF and YAFF (built) | Fonts whose colors are one ink at different alphas keep their shades. Others are saved as a silhouette |
+| Game Boy and NES tiles (built) | Palette numbers of up to 3 colors, for any glyph size. The colors themselves are lost, so the font stays unsaved unless it already uses the shades the tiles reopen with |
 | Everything else | Silhouette only, labelled that way in the Save As menu |
 
 - `canvas.toBlob` only writes RGBA, so indexed PNG has its own small encoder. A sheet with more than 256 colors, counting its background, border and divisions, is written as RGBA.
@@ -206,7 +209,7 @@ Each phase can ship on its own.
 | **2. Export** | COLR in TTF, OTF and WOFF, color PNG and BMFont, Save As labels | Medium |
 | **3. Painting** | Palette strip and editor, eyedropper, color copy and paste | Medium |
 | **4. Import** | Color PNG, Amiga (read and write), BMFont including `chnl` | Medium |
-| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Glyphs and UFO color, 2 and 4-bit tile data for Game Boy and NES, multiple palettes | Pick by demand |
+| **5. Extras** | OpenType SVG (built), Aseprite (built), grayscale BDF and YAFF (built), Game Boy and NES tiles (built), Glyphs and UFO color, multiple palettes | Pick by demand |
 
 Checks for each phase:
 
@@ -239,6 +242,8 @@ Fonts with translucent text color drew with every pixel correct in Edge 158 and 
 - Firefox draws a version 1 glyph that contains itself in the wrong color, so a glyph in one shade gets a separate layer glyph.
 - Firefox ignores `fill-opacity` on `context-fill` in SVG drawings, but follows `opacity`.
 - When the page's own text color is translucent, Edge applies that opacity twice to pixels that follow the text color, in version 0 as well.
+
+Game Boy and NES tiles follow Pan Docs and the NESdev wiki, and read the worked example from each correctly. They have not been tried with a commercial ROM or a file from another tile editor. Both consoles use 2 bits per pixel. The 4-bit tiles of the SNES, Mega Drive and Game Boy Advance are not supported.
 
 Things left for later phases that show up in the app:
 

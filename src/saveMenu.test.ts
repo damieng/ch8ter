@@ -39,7 +39,7 @@ describe('Save As menu', () => {
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(42)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(44)
     expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
     expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
@@ -56,6 +56,7 @@ describe('Save As menu', () => {
     const marked = menu(true, 'bmfont', true).filter(row => row.shortcut?.startsWith('color '))
     expect(marked.map(row => row.name)).toEqual(
       ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'WOFF', 'Amiga Font'])
+    expect(menu(true, undefined, true).filter(row => row.shortcut?.startsWith('3-color ')).map(row => row.name)).toEqual(['Game Boy Tiles', 'NES Tiles'])
     expect(menu().some(row => row.name.includes('SVG'))).toBe(false)
     expect(menu().some(row => row.shortcut?.includes('color'))).toBe(false)
     expect(menu(true, undefined, true, true).filter(row => row.shortcut?.startsWith('gray ')).map(row => row.name)).toEqual(['BDF', 'YAFF'])
@@ -159,6 +160,10 @@ describe('Save As menu', () => {
     ['font.dsk', 'zx', 'Amstrad CPC DSK', 'cpcdsk'],
     ['font.dsk', 'cpc', 'ZX Spectrum +3 DSK', 'dsk'],
     ['font.PRC', 'palmos', 'Fonts4OS5', 'prc'],
+    ['font.2bpp', 'iso8859_1', undefined, 'gb'],
+    ['font.chr', 'iso8859_1', undefined, 'nes'],
+    ['font.chr', 'iso8859_1', 'Game Boy Tiles', 'gb'],
+    ['game.nes', 'iso8859_1', 'NES Tiles', 'nes'],
   ])('selects the right writer for %s (%s, %s)', (name, charset, format, expected) => {
     expect(currentSaveFormat(name, charset, format)).toBe(expected)
   })

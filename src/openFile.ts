@@ -20,6 +20,7 @@ import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
 import { matchCom, type ComFont, type ComMatch } from './fileFormats/comOpener'
+import { detectTiles } from './fileFormats/tiles'
 import { isBmFont } from './fileFormats/bmFontParser'
 
 /** A font ready to be added, plus the codepage to remember as the default. */
@@ -340,8 +341,8 @@ export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome 
   const route = ROUTES.find(r => r.matches(lower, buf))
   if (route) return attempt(route.errorLabel, () => route.open(name, buf))
 
-  // Headerless bitmaps need the user's dimensions before decoding in the editor.
-  if (!screen && lower.endsWith('.bin')) return { kind: 'raw', name, buffer: buf }
+  // Headerless bitmaps and tiles need the user's dimensions before decoding in the editor.
+  if (!screen && (lower.endsWith('.bin') || detectTiles(lower, new Uint8Array(buf)))) return { kind: 'raw', name, buffer: buf }
 
   // Nothing specific matched: hand it to the generic loader, which detects the
   // format from the bytes, or offer the raw import dialog if it recognises none

@@ -1,8 +1,9 @@
 import { containerFormats, type ContainerFormat } from '../containerSave'
 import type { FontContainer } from '../store'
-import { COLOR_FORMATS, GRAY_FORMATS } from '../fontSave'
+import { COLOR_FORMATS, GRAY_FORMATS, TILE_FORMATS } from '../fontSave'
 import { MenuHeading, MenuItem, MenuSeparator } from './Controls'
 import { SubMenu } from './SubMenu'
+import { TILE_NAMES } from '../fileFormats/tiles'
 import { C64_ROM, MSX_BSAVE, MSX_FONT } from '../fileFormats/screenFontParser'
 
 // The writer key identifies the format even when several share a file extension.
@@ -35,6 +36,8 @@ const formats = {
   c64rom: ['C64 Character ROM', '.bin'],
   msx: ['MSX International', '.fnt'],
   msxbsave: ['MSX with BSAVE Header', '.alf'],
+  gb: [TILE_NAMES.gb, '.2bpp'],
+  nes: [TILE_NAMES.nes, '.chr'],
   geos: ['C64 GEOS', '.cvt'],
   cpi: ['DOS Code Page', '.cpi'],
   ega: ['EGA/VGA', '.com'],
@@ -60,6 +63,9 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
   if (format === 'BMFont' || format === 'AngelCode BMFont') return 'bmfont'
   if (format === 'Amiga NFNT') return 'amiga'
   if (format === C64_ROM) return 'c64rom'
+  // ROMs and tile files can hold either kind
+  if (format === TILE_NAMES.gb) return 'gb'
+  if (format === TILE_NAMES.nes) return 'nes'
   if (format === MSX_BSAVE) return 'msxbsave'
   if (format === MSX_FONT || extension === '.msx') return 'msx'
   switch (extension) {
@@ -127,7 +133,7 @@ export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, clos
       close()
       saveAs(key, extension)
     }
-    const label = gray && GRAY_FORMATS.has(key) ? 'gray ' : colorLabel(COLOR_FORMATS.has(key))
+    const label = color && TILE_FORMATS.has(key) ? '3-color ' : gray && GRAY_FORMATS.has(key) ? 'gray ' : colorLabel(COLOR_FORMATS.has(key))
     return <MenuItem key={key} shortcut={label + extension} onSelect={select}>{name}</MenuItem>
   }
 
@@ -200,6 +206,10 @@ export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, clos
         {item('msx')}
         {item('msxbsave')}
       </SubMenu>}
+      <SubMenu label="Nintendo">
+        {item('gb')}
+        {item('nes')}
+      </SubMenu>
       <SubMenu label="Palm OS">
         {item('pdb')}
         {item('prc')}

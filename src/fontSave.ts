@@ -52,6 +52,7 @@ import { screenBitmap, writeC64Rom, writeMsxBsave } from './fileFormats/screenFo
 import { writeTap } from './fileFormats/tapWriter'
 import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
 import { writeCpcBasic } from './fileFormats/cpcBasicWriter'
+import { keepsTileColors, writeTiles } from './fileFormats/tiles'
 import { writePsf1 } from './fileFormats/psfWriter'
 import { writeLhaArchive } from './containers/lhaWriter'
 import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
@@ -65,9 +66,13 @@ export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'c
 /** Writers that keep the shades of a single ink, and no other color. */
 export const GRAY_FORMATS = new Set(['bdf', 'yaff'])
 
+/** Writers that keep the numbers of three colors, but not the colors themselves. */
+export const TILE_FORMATS = new Set(['gb', 'nes'])
+
 /** Whether opening the saved file again would give these colors back. */
 export function keepsColor(format: string, color: FontColor): boolean {
-  return COLOR_FORMATS.has(format) || (GRAY_FORMATS.has(format) && !!inkLevels(color)?.exact)
+  return COLOR_FORMATS.has(format) || (GRAY_FORMATS.has(format) && !!inkLevels(color)?.exact) ||
+    (TILE_FORMATS.has(format) && keepsTileColors(color))
 }
 
 // WOFF compression is asynchronous in the browser and Node.
@@ -133,6 +138,8 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'c64rom': return writeC64Rom(data)
     case 'msx': return screenBitmap(data, 'msx')
     case 'msxbsave': return writeMsxBsave(data)
+    case 'gb':
+    case 'nes':   return writeTiles(data, e)
     case 'tap':   return writeTap(data)
     case 'psf1':  return writePsf1(data)
     default:

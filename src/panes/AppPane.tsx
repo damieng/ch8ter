@@ -95,7 +95,9 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.bin .rom',     name: 'C64 Character ROM' },
   { exts: '.fnt .msx .alf', name: 'MSX International' },
   { exts: '',              name: 'Commodore Amiga' },
+  { exts: '.2bpp .gb .gbc', name: 'Game Boy tiles' },
   { exts: '.psf',          name: 'Linux console' },
+  { exts: '.chr .nes',     name: 'NES tiles' },
   { exts: '.pdb',          name: 'PalmOS' },
   { exts: '.prc',          name: 'Palm OS Fonts4OS5' },
   { exts: '.com .cpi .cpx .fnt', name: 'PC DOS' },
@@ -568,7 +570,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.ase,.aseprite,.bin,.raw,.cpi,.cpx,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.ase,.aseprite,.bin,.raw,.cpi,.cpx,.2bpp,.gb,.gbc,.chr,.nes,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {
