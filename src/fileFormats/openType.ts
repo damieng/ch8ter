@@ -223,8 +223,7 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
       font.baseline < 0 || font.baseline > h)
     throw new Error('Invalid outline font dimensions or baseline')
   const unitsPerEm = h * scale
-  // The editor and BDF import also allow a baseline at the bottom edge.
-  const ascent = Math.min(font.baseline + 1, h) * scale
+  const ascent = font.baseline * scale
   const descent = unitsPerEm - ascent
   const fixed = font.spacingMode !== 'proportional'
   const family = (font.fontName || 'Ch8ter') + (variable ? ' Variable' : '')

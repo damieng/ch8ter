@@ -92,9 +92,13 @@ bit = (data[byteIndex] >> (7 - (x & 7))) & 1
 
 ## Metrics
 
-- **Baseline row**: `topLine - 1` (0-indexed from top of glyph)
-- **Ascender**: `ascentLine` pixels above baseline
-- **Descender**: `descentLine` pixels below baseline
+Distances are measured from the row the letters stand on, so that row itself isn't counted.
+
+- **Baseline row**: `topLine` (0-indexed from top of glyph), with `bottomLine` rows below it. In the system fonts `topLine + bottomLine` is `formHeight - 1`: 6 and 1 for 8×8, 13 and 2 for 8×16
+- **Ascender**: `ascentLine + 1` rows, including the baseline row
+- **Descender**: `descentLine` rows below the baseline row
+
+Some tools count the rows above the baseline instead. Their `topLine + bottomLine` is `formHeight`, and the baseline row is `topLine - 1`.
 - **Glyph height**: `formHeight` scanlines
 
 ## Example Layout

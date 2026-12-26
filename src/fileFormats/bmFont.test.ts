@@ -53,7 +53,7 @@ describe('bmFontParser', () => {
     expect(built.glyphWidth).toBe(4)   // max width
     expect(built.glyphHeight).toBe(7)  // max yoffset+height
     expect(built.spacingMode).toBe('proportional')
-    expect(built.baseline).toBe(6)     // desc.base 7 clamped to cellH-1
+    expect(built.baseline).toBe(7)     // the bottom edge, since no glyph reaches below it
     expect(built.populated).toEqual(new Set([0, 1]))
     expect(built.glyphMeta[0]).toEqual({ dwidth: [6, 0] })
 

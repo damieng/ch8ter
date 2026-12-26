@@ -223,8 +223,8 @@ describe('resizeFont', () => {
   it('clamps the baseline into the new height', () => {
     const f = makeFont(1, 32, 8, 8)
     f.baseline.value = 7
-    resizeFont(f, 8, 4, 'left', 'top') // dy = -4 => 3
-    expect(f.baseline.value).toBe(3)
+    resizeFont(f, 8, 4, 'left', 'top') // every remaining row is above the baseline
+    expect(f.baseline.value).toBe(4)
   })
 
   it('is undoable and redoable', () => {

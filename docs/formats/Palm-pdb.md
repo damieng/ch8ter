@@ -82,8 +82,8 @@ The font record contains a header, a single raster bitmap with all glyphs arrang
 | 12     | 2    | Int16  | fRectWidth  | Width of widest glyph (same as maxWidth) |
 | 14     | 2    | Int16  | fRectHeight | Height of all glyphs in pixels |
 | 16     | 2    | UInt16 | owTLoc      | Word offset from byte 16 to offset/width table |
-| 18     | 2    | Int16  | ascent      | Pixels from top of glyph to baseline |
-| 20     | 2    | Int16  | descent     | Pixels from baseline to bottom of glyph |
+| 18     | 2    | Int16  | ascent      | Number of rows above the baseline |
+| 20     | 2    | Int16  | descent     | Number of rows below the baseline |
 | 22     | 2    | Int16  | leading     | Extra vertical spacing between lines (usually 0) |
 | 24     | 2    | Int16  | rowWords    | Width of bitmap in 16-bit words |
 

@@ -102,7 +102,7 @@ Options:
   --input-format <key>  Interpret ambiguous files as one of:
                     ${INPUT_FORMAT_NAMES}
                     (${COM_FORMATS.map(f => `${f.id}: ${f.label}`).join(', ')} .com files)
-  --baseline <N>    Baseline row from top (0-indexed) override
+  --baseline <N>    Number of rows above the baseline, instead of the file's
 
 Examples:
   ch8ter convert myfont.bdf psf

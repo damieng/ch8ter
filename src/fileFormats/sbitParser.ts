@@ -550,8 +550,6 @@ function layoutStrike(
   const glyphMeta: (GlyphMeta | null)[] = new Array(totalSlots).fill(null)
   const populated = new Set<number>()
 
-  const baseline = Math.max(0, top - 1)
-
   for (const { cp, glyph } of mapped) {
     const idx = cp - startChar
     const dstBase = idx * outBpg
@@ -581,7 +579,7 @@ function layoutStrike(
     glyphHeight: cellH,
     startChar,
     glyphMeta,
-    baseline,
+    baseline: top,
     meta: {
       format: `TTF sbit ${ppemX}×${ppemY}`,
       fontName,

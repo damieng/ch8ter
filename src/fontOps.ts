@@ -262,7 +262,7 @@ export function resizeFont(
   const prevH = oldH
   const prevBaseline = font.baseline.value
   const prevData = new Uint8Array(src)
-  const newBaseline = Math.max(0, Math.min(newH - 1, font.baseline.value + dy))
+  const newBaseline = Math.max(0, Math.min(newH, font.baseline.value + dy))
 
   const prevRotationLive = new Map(font.glyphRotationLive)
   font.glyphRotationLive.clear()

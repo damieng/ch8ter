@@ -197,6 +197,8 @@ lineHeight = FONT_ASCENT + FONT_DESCENT
 
 When rendering a glyph, the glyph's bitmap is placed relative to the baseline using the glyph's BBX values (see below).
 
+`FONT_ASCENT` need not match the bounding box. In a cell the size of `FONTBOUNDINGBOX`, `fbbxHeight + fbbxOffY` rows are above the baseline, whatever the ascent says. Ch8ter uses that, and takes a smaller `FONT_ASCENT` only when `fbbxOffY` is 0, because some tools give the whole cell without its offset.
+
 ---
 
 ## Glyph Definitions

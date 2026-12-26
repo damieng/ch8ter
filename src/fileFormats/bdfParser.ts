@@ -35,7 +35,7 @@ export interface BdfParseResult {
   meta: FontMeta
   encodings: number[] // per-glyph Unicode codepoint (index -> codepoint)
   glyphMeta: (GlyphMeta | null)[] // per-glyph metadata (index-aligned with encodings)
-  baseline?: number   // row index (0-based from top)
+  baseline: number    // rows above the baseline
   color?: FontColor   // grayscale fonts only
 }
 
@@ -244,8 +244,11 @@ export function parseBdf(text: string): BdfParseResult {
     i++
   }
 
-  // Baseline: fontAscent rows from top (0-indexed)
-  const baseline = meta.fontAscent != null ? meta.fontAscent : undefined
+  // The bounding box is the cell, so its offset places the baseline in it. FONT_ASCENT describes the
+  // line instead and can differ. It only counts when the box has no offset, which some tools leave out.
+  const boxBaseline = Math.max(0, fontBBH + fontBBOffY)
+  const baseline = fontBBOffY === 0 && meta.fontAscent != null && meta.fontAscent >= 0
+    ? Math.min(meta.fontAscent, boxBaseline) : boxBaseline
 
   return {
     glyphWidth: cellW,

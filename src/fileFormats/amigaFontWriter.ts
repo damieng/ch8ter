@@ -175,7 +175,7 @@ export function writeAmigaFont(params: AmigaFontData): Uint8Array {
   hunkData[tf + 22] = color ? FSF_COLORFONT : 0 // tf_Style
   hunkData[tf + 23] = (isProportional ? 0x20 : 0x00) | 0x40 | 0x02 // FPF_PROPORTIONAL | FPF_DESIGNED | FPF_DISKFONT
   hv.setUint16(tf + 24, maxAdvance, false) // tf_XSize
-  hv.setUint16(tf + 26, baseline + 1, false) // tf_Baseline (1-indexed from top)
+  hv.setUint16(tf + 26, Math.max(0, baseline - 1), false) // tf_Baseline (the row the letters stand on)
   hv.setUint16(tf + 28, 1, false) // tf_BoldSmear
   // tf_Accessors = 0
   hunkData[tf + 32] = loChar & 0xFF // tf_LoChar

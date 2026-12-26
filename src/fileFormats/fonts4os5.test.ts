@@ -52,10 +52,10 @@ describe('Palm OS Fonts4OS5', () => {
     ])
     expect(opened.descriptor.fonts[3]).toMatchObject({ charsetKey: 'palmos', spacingMode: 'proportional' })
     const low = loadFontFile('demo.prc', buf)
-    expect(low).toMatchObject({ fontName: 'Demo', startChar: 65, glyphWidth: 3, glyphHeight: 2, baseline: 0 })
+    expect(low).toMatchObject({ fontName: 'Demo', startChar: 65, glyphWidth: 3, glyphHeight: 2, baseline: 1 })
     expect([...low.fontData]).toEqual([0xa0, 0xc0, 0x40, 0x80])
     const high = loadFontFile('demo.prc', buf, { prcFont: 4 })
-    expect(high).toMatchObject({ glyphWidth: 6, glyphHeight: 4, baseline: 1, meta: { weight: 'Bold' } })
+    expect(high).toMatchObject({ glyphWidth: 6, glyphHeight: 4, baseline: 2, meta: { weight: 'Bold' } })
     expect([...high.fontData]).toEqual([0x84, 0x78, 0, 0x30, 0x10, 0, 0, 0x20])
     expect(high.glyphMeta?.[0]?.dwidth).toEqual([8, 0])
     expect(() => loadFontFile('demo.prc', buf, { prcFont: 5 })).toThrow(/1 to 4/)
@@ -64,7 +64,7 @@ describe('Palm OS Fonts4OS5', () => {
 
   it('saves a 144 dpi selection from the container without changing its recorded baseline', () => {
     const buf = fixture(72) // H and I are used for baseline detection.
-    // Ink ends on row 1, so a detected baseline of 2 would give an odd ascent.
+    // Ink ends on row 0, so a detected baseline of 1 would give an odd ascent.
     new Uint8Array(buf).fill(0, 110 + 66 + 8, 110 + 66 + 16)
     const opened = describeOpenedFile('Demo.PRC', buf)
     if (opened.kind !== 'container') throw new Error('Expected a font container')
@@ -75,7 +75,7 @@ describe('Palm OS Fonts4OS5', () => {
       const bytes = saveFontFile('prc', fontToConversionData(font)) as Uint8Array
       const saved = loadPrcFonts(bytes.buffer as ArrayBuffer)
       expect(saved).toHaveLength(1)
-      expect(saved[0]).toMatchObject({ baseline: 1, meta: { xDpi: 144 }, glyphMeta: selected.glyphMeta })
+      expect(saved[0]).toMatchObject({ baseline: 2, meta: { xDpi: 144 }, glyphMeta: selected.glyphMeta })
       expect(saved[0].fontData).toEqual(selected.fontData)
     } finally {
       removeFont(font.id)

@@ -117,7 +117,7 @@ export function packBmFontAtlas(data: FontWriteData, maxAtlasSize = 4096): BmFon
         scaleH,
         placements,
         lineHeight,
-        base: Math.max(0, Math.min(lineHeight - 1, baseline)),
+        base: Math.max(0, Math.min(lineHeight, baseline)),
         face: (fontName || 'Font').replace(/"/g, ''),
       }
     }

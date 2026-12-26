@@ -108,7 +108,7 @@ Then the `TextFont` fields:
 | 30     | 1    | UInt8  | tf_Style      | Style flags |
 | 31     | 1    | UInt8  | tf_Flags      | Font flags |
 | 32     | 2    | UInt16 | tf_XSize      | Nominal character width |
-| 34     | 2    | UInt16 | tf_Baseline   | Pixels from top to baseline |
+| 34     | 2    | UInt16 | tf_Baseline   | Row the letters stand on, counted from 0 at the top. The rows below it are `tf_YSize - tf_Baseline - 1` |
 | 36     | 2    | UInt16 | tf_BoldSmear  | Pixels to smear for bold |
 | 38     | 2    | UInt16 | tf_Accessors  | Access count (0 on disk) |
 | 40     | 1    | UInt8  | tf_LoChar     | First character code |

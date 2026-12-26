@@ -249,7 +249,7 @@ describe('OpenType outlines', () => {
   it.each(['ttf', 'variableTtf', 'cff', 'cff2', 'variableCff2'] as const)(
     'shares the baseline, advances and supplementary Unicode mapping in %s', format => {
       const f = fontToConversionData(makeFont())
-      f.baseline = 5
+      f.baseline = 6
       f.spacingMode = 'proportional'
       f.glyphMeta = [{ dwidth: [3, 0] }, { bbx: [5, 8, 0, 0] }]
       f.encodings = [32, 0x1fb00]
@@ -276,7 +276,7 @@ describe('OpenType outlines', () => {
     const font = createFont(new Uint8Array(4), 'dot.bin', 65, 10, 2)
     setPixel(font, 0, 9, 1, true)
     const data = fontToConversionData(font)
-    data.baseline = 1
+    data.baseline = 2
     const buf = writeOpenType(data, 'cff2')
     const cff = tables(buf).get('CFF2')!
     const v = new DataView(buf, cff.offset, cff.length)

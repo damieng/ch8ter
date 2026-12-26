@@ -352,7 +352,7 @@ export function buildFontFromPage(
     glyphMeta,
     populated,
     spacingMode: allFixed ? 'monospace' : 'proportional',
-    baseline: Math.max(0, Math.min(cellH - 1, desc.base)),
+    baseline: Math.max(0, Math.min(cellH, desc.base)),
     fontName: desc.face,
   }
 }

@@ -16,7 +16,7 @@ function font(glyphs: string[][], colors: number[], textColor?: number): FontCon
   pixels.forEach((index, i) => { if (index) setBit(fontData, Math.floor(i / w) * stride, i % w) })
   return {
     fontData, color: { pixels, palette: [0, ...colors].map((rgba, i) => i === textColor ? { rgba, text: true } : { rgba }) },
-    glyphWidth: w, glyphHeight: h, startChar: 65, glyphCount: glyphs.length, baseline: h - 1,
+    glyphWidth: w, glyphHeight: h, startChar: 65, glyphCount: glyphs.length, baseline: h,
     meta: null, encodings: null, glyphMeta: null, populated: null, fontName: 'Test',
     spacingMode: 'monospace', detectedCharset: 'iso8859_1', useCalcMissing: false,
   }

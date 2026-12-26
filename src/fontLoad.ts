@@ -243,7 +243,7 @@ export function loadFontFile(
   if (lower.endsWith('.bdf')) {
     const result = parseBdf(new TextDecoder().decode(buf))
     return makeResult({
-      ...result, baseline: result.baseline ?? result.glyphHeight - 2,
+      ...result,
       populated: populatedFromGlyphMeta(result.glyphMeta),
       fontName: result.meta.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
@@ -296,7 +296,7 @@ export function loadFontFile(
   if (lower.endsWith('.pcf')) {
     const result = parsePcf(buf)
     return makeResult({
-      ...result, baseline: result.baseline ?? result.glyphHeight - 2,
+      ...result,
       populated: populatedFromGlyphMeta(result.glyphMeta),
       fontName: result.meta.family || name,
       spacingMode: detectPropSpacing(result.glyphMeta, result.glyphWidth) ? 'proportional' : 'monospace',
@@ -336,7 +336,7 @@ export function loadFontFile(
       : fonts[options.diskFont - 1]
     if (!best) throw new Error(`Disk font index out of range (1-${fonts.length})`)
     return makeResult({
-      ...best, glyphWidth: 8, glyphHeight: 8, baseline: best.detectedCharset === 'bbc' ? 6 : 7,
+      ...best, glyphWidth: 8, glyphHeight: 8,
     })
   }
 
@@ -351,7 +351,7 @@ export function loadFontFile(
     const result = parseBbc(buf)
     return makeResult({
       fontData: result.fontData, glyphWidth: 8, glyphHeight: 8,
-      startChar: result.startChar, baseline: 6,
+      startChar: result.startChar, baseline: 7,
       populated: result.populated, fontName: name,
       detectedCharset: 'bbc',
     })
@@ -364,7 +364,7 @@ export function loadFontFile(
       const result = parseBbc(buf)
       return makeResult({
         fontData: result.fontData, glyphWidth: 8, glyphHeight: 8,
-        startChar: result.startChar, baseline: 6,
+        startChar: result.startChar, baseline: 7,
         populated: result.populated, fontName: name,
         detectedCharset: 'bbc',
       })
@@ -396,7 +396,7 @@ export function loadFontFile(
     const set = sets.reduce((best, s) => (s.size < best.size ? s : best), sets[0])
     return makeResult({
       fontData: set.fontData, glyphWidth: set.glyphWidth, glyphHeight: set.glyphHeight,
-      startChar: 0x20, baseline: set.ascent, fontName: name,
+      startChar: 0x20, baseline: set.baseline, fontName: name,
       glyphMeta: set.glyphMeta, populated: set.populated,
       spacingMode: 'proportional',
     })
