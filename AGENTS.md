@@ -34,7 +34,7 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 - Use the native field components in `src/components/Fields.tsx`, `SizeField` and `PropertyFields`. Give every input a name. Set `data-surface="row"` on compact groups and keep field styles in `src/fields.css`. Use `submitFields` for forms with validation.
 - Supply the pane kind, title text and optional lower-priority detail to `BasePane`. Use `DialogActions` for footer actions. Use `DialogHeader` or `AlertTitle` inside `DialogOverlay` so the visible heading names the dialog. Theme the shared title bar in `src/titles.css`.
 - Menu labels are Title Case ("Export Workspace…", "Set Advances…", "Compare Fonts...")
-- Dialogs follow three archetypes via `DialogHeader`: form dialogs (blue title bar, no close button, Cancel/primary-action footer), viewer dialogs (blue title bar with ✕), and action dialogs (title bar with ✕ + action footer). Alerts stay plain.
+- Dialogs use `DialogHeader`, a blue title bar that always has a ✕. The ✕ runs the `onClose` of the surrounding `DialogOverlay`, the same as Escape, so it closes and discards edits. Form dialogs add a Cancel/primary-action footer, action dialogs add an action footer and viewer dialogs need no footer. Alerts and confirmations use `AlertTitle` and stay plain, with no ✕. `src/dialogChrome.test.ts` checks this and lists the alerts.
 
 ## Stack
 

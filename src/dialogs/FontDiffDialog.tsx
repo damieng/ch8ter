@@ -168,7 +168,7 @@ export function FontDiffDialog({ font, onClose }: { font: FontInstance; onClose:
   return (
     <DialogOverlay onClose={onClose} label="Compare fonts">
       <div class="bg-gray-50 rounded-lg shadow-2xl border border-gray-300 flex flex-col w-[640px] max-h-[80vh]">
-        <DialogHeader title="Compare Fonts" onClose={onClose} />
+        <DialogHeader title="Compare Fonts" />
         <div class="flex flex-col gap-3 px-5 py-4 overflow-hidden">
           <div class="flex items-center gap-3">
             <Field label="A">

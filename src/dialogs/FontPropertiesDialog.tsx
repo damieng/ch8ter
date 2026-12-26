@@ -40,7 +40,7 @@ export function FontPropertiesDialog({ font, onClose }: Props) {
   return (
     <DialogOverlay onClose={onClose} label="Font Properties">
       <div class="bg-gray-50 rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[400px] max-w-[500px] max-h-[80vh]">
-        <DialogHeader title="Font Properties" onClose={onClose} />
+        <DialogHeader title="Font Properties" />
         <div class="px-5 pt-4 [--label-width:7rem]">
           <TextField label="Name" value={fontName} onChange={setFontName} placeholder="Font name" />
         </div>

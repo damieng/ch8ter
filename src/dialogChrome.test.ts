@@ -1,6 +1,6 @@
-// Every dialog must give the user a visible way out: a close button in the
-// title bar (viewer and action dialogs) or a Cancel button in the footer
-// (form dialogs). Glyph Metrics once shipped with neither.
+// Every dialog must have a ✕ in its title bar. Only plain alerts go without
+// one, and they are listed here. Glyph Metrics once shipped with no way out,
+// and form dialogs used to rely on Cancel alone.
 
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -8,6 +8,7 @@ import { join } from 'node:path'
 
 const dir = join(__dirname, 'dialogs')
 const dialogs = readdirSync(dir).filter(f => f.endsWith('Dialog.tsx'))
+const alerts = ['ConfirmActionDialog.tsx', 'ConfirmDialog.tsx', 'ErrorDialog.tsx']
 
 describe('dialogs opened by dropping a file or following a link', () => {
   const appPane = readFileSync(join(__dirname, 'panes', 'AppPane.tsx'), 'utf8')
@@ -34,34 +35,36 @@ describe('dialog chrome', () => {
   it('links each overlay to the heading provided by its own header or alert', () => {
     const overlay = readFileSync(join(__dirname, 'components', 'DialogOverlay.tsx'), 'utf8')
     expect(overlay).toContain('aria-labelledby={titleId}')
-    expect(overlay).toContain('<DialogTitleId.Provider value={titleId}>')
+    expect(overlay).toContain('<DialogContext.Provider value={{ titleId, onClose }}>')
     const header = readFileSync(join(__dirname, 'components', 'DialogHeader.tsx'), 'utf8')
-    expect(header).toContain('headingId={useContext(DialogTitleId)}')
-    expect(header).toContain('id={useContext(DialogTitleId) || undefined}')
+    expect(header).toContain('headingId={titleId}')
+    expect(header).toContain('id={useContext(DialogContext).titleId || undefined}')
   })
 
-  for (const file of ['GlyphPropertiesDialog.tsx', 'FontPropertiesDialog.tsx', 'ContainerPropertiesDialog.tsx', 'MetricsDialog.tsx']) {
-    it(`${file} can be dismissed directly from the title bar`, () => {
-      const src = readFileSync(join(dir, file), 'utf8')
-      expect(src).toMatch(/<DialogHeader\b[^>]*onClose=\{onClose\}/)
+  it('always shows a ✕ in the shared header that closes the overlay', () => {
+    const header = readFileSync(join(__dirname, 'components', 'DialogHeader.tsx'), 'utf8')
+    expect(header).toContain('const { titleId, onClose } = useContext(DialogContext)')
+    expect(header).toMatch(/<TitleBar kind="dialog"[^\n]*>\s*<Button label="Close" icon=\{<X \/>\} onClick=\{onClose\} \/>\s*<\/TitleBar>/)
+  })
+
+  // Covers dialogs written inline in panes and components too
+  const sources = import.meta.glob<string>('./**/*.tsx', { query: '?raw', import: 'default', eager: true })
+  for (const [path, src] of Object.entries(sources)) {
+    const overlays = src.match(/<DialogOverlay\b/g)?.length ?? 0
+    if (!overlays) continue
+    const isAlert = alerts.some(file => path === `./dialogs/${file}`)
+    it(`${path} ${isAlert ? 'is a plain alert' : 'has a ✕ on every dialog'}`, () => {
+      expect(src.match(/<DialogHeader\b/g)?.length ?? 0).toBe(isAlert ? 0 : overlays)
+      expect(src.match(/<AlertTitle\b/g)?.length ?? 0).toBe(isAlert ? overlays : 0)
     })
   }
 
   for (const file of dialogs) {
     const src = readFileSync(join(dir, file), 'utf8')
-    const header = /<DialogHeader[^>]*>/.exec(src)?.[0]
     it(`${file} uses exactly one shared title`, () => {
       expect(src.match(/<(DialogHeader|AlertTitle)\b/g)).toHaveLength(1)
       expect(src).not.toMatch(/<h[12]\b/)
       if (/>\s*Cancel\s*<|type="submit"/.test(src)) expect(src).toContain('<DialogActions')
-      expect(src.includes('<AlertTitle')).toBe(['ErrorDialog.tsx', 'ConfirmDialog.tsx', 'ConfirmActionDialog.tsx'].includes(file))
-    })
-    if (!header) continue
-
-    it(`${file} has a ✕ in its title bar or a Cancel button`, () => {
-      const hasClose = /onClose=/.test(header)
-      const hasCancel = />\s*Cancel\s*</.test(src)
-      expect(hasClose || hasCancel).toBe(true)
     })
   }
 })

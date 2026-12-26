@@ -25,7 +25,7 @@ export function OpenLinkDialog({ fileName, source, summary, onConfirm, onCancel 
   return (
     <DialogOverlay onClose={onCancel} label="Add Font From Link">
       <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[320px] max-w-[min(600px,94vw)] max-h-[90vh]">
-        <DialogHeader title="Add Font From Link" onClose={onCancel} />
+        <DialogHeader title="Add Font From Link" />
         <div class="px-5 py-4 flex flex-col gap-3 overflow-auto">
           <p class="text-sm text-gray-700">
             A link wants to add <strong>{fileName}</strong> ({summary.heading}) to your workspace. Your open fonts are kept.

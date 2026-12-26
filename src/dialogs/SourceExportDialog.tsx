@@ -43,7 +43,7 @@ export function SourceExportDialog({ font, onClose }: Props) {
   return (
     <DialogOverlay onClose={onClose} label={title}>
       <div class="bg-white rounded-lg shadow-2xl border border-gray-300 flex flex-col gap-3" style={{ width: 680, height: 560 }}>
-        <DialogHeader title={title} onClose={onClose} />
+        <DialogHeader title={title} />
         <div class="px-4 flex flex-col gap-3 flex-1 min-h-0">
           <ControlGroup label="Source format">
             {SOURCE_FORMATS.map(f => (

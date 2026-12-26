@@ -1,7 +1,8 @@
 import { useRef, useEffect, useId } from 'preact/hooks'
 import { createContext, type ComponentChildren } from 'preact'
 
-export const DialogTitleId = createContext('')
+/** Links the shared title to its dialog and gives its ✕ the same close action as Escape. */
+export const DialogContext = createContext({ titleId: '', onClose: () => {} })
 
 interface Props {
   children: ComponentChildren
@@ -34,9 +35,10 @@ export function DialogOverlay({ children, onClose, label }: Props) {
     // Focus the first focusable element inside the dialog
     const overlay = overlayRef.current
     if (overlay) {
-      // A title action should not take initial focus away from an editable field.
+      // The ✕ should not take initial focus away from the dialog's own controls.
+      const focusables = [...overlay.querySelectorAll<HTMLElement>(focusableSelector)]
       const focusable = overlay.querySelector<HTMLElement>('input.field-input:enabled, textarea:not([readonly])') ??
-        overlay.querySelector<HTMLElement>(focusableSelector)
+        focusables.find(el => !el.closest('[data-surface="title"]')) ?? focusables[0]
       focusable?.focus()
     }
 
@@ -87,7 +89,7 @@ export function DialogOverlay({ children, onClose, label }: Props) {
       aria-label={label}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      <DialogTitleId.Provider value={titleId}>{children}</DialogTitleId.Provider>
+      <DialogContext.Provider value={{ titleId, onClose }}>{children}</DialogContext.Provider>
     </div>
   )
 }

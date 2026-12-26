@@ -24,7 +24,7 @@ export function ContainerPropertiesDialog({ container, onClose, onSave }: Props)
   return (
     <DialogOverlay onClose={onClose} label="Container Properties">
       <div class="bg-gray-50 rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[400px] max-w-[500px] max-h-[80vh]">
-        <DialogHeader title="Container Properties" onClose={onClose} />
+        <DialogHeader title="Container Properties" />
         <PropertyFields properties={properties} onChange={setProperties} />
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
