@@ -121,14 +121,15 @@ export function NumberField({ value, onChange, min, max, ...label }: LabelProps 
   )
 }
 
-export function CheckboxField({ label, checked, onChange }: {
+export function CheckboxField({ label, checked, disabled, onChange }: {
   label: string
   checked: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
 }) {
   return (
     <label class="field-option">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.currentTarget.checked)} />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.currentTarget.checked)} />
       {label}
     </label>
   )
@@ -155,12 +156,13 @@ export function RadioGroup<T extends string>({ label, options, value, onChange }
   )
 }
 
-export function RangeField({ label, showLabel, value, min, max, formatted, track, onChange, onPointerUp }: {
+export function RangeField({ label, showLabel, value, min, max, step, formatted, track, onChange, onPointerUp }: {
   label: string
   showLabel?: boolean
   value: number
   min: number
   max: number
+  step?: number
   formatted: string
   /** CSS image to draw as the slider's track. */
   track?: string
@@ -173,7 +175,7 @@ export function RangeField({ label, showLabel, value, min, max, formatted, track
       {showLabel && <label for={id}>{label}</label>}
       <input id={id} type="range" aria-label={label} aria-valuetext={formatted}
         data-track={track ? '' : undefined} style={track ? { '--track': track } : undefined}
-        min={min} max={max} value={value} onInput={e => onChange(e.currentTarget.valueAsNumber)}
+        min={min} max={max} step={step} value={value} onInput={e => onChange(e.currentTarget.valueAsNumber)}
         onPointerUp={onPointerUp} />
       <output for={id}>{formatted}</output>
     </div>

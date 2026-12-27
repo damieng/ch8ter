@@ -1,0 +1,393 @@
+// Glyph shapes with a number per pixel, and the steps that variants apply to them.
+// Glyphs can be drawn crisp, or anti-aliased by working on a finer grid and
+// measuring how much of every pixel is covered.
+
+import { bpr, setBit } from './bitUtils'
+import { shearMap } from './glyphTransforms'
+import { type Part, type ShadowStep, type Step, type WeightStep } from './variantSteps'
+
+/** Pixels hold a number for their color, with 0 for no ink. */
+export interface Raster {
+  px: Uint16Array
+  w: number
+  h: number
+}
+
+/** First and last inked columns and rows. */
+export interface Bounds {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** Empty space to draw in on each side of the cell. */
+export interface Margin {
+  x: number
+  y: number
+}
+
+/** The numbers that pixels hold while steps are drawn: a part of the glyph in a color. */
+export class Inks {
+  private numbers = new Map<string, number>()
+  private entries: { part: Part; color: number }[] = [{ part: 'letter', color: 0 }]
+  private colorOf: (hex: string) => number
+
+  /** `colorOf` gives the palette index for #rrggbb. */
+  constructor(colorOf: (hex: string) => number) {
+    this.colorOf = colorOf
+  }
+
+  number(part: Part, color: number): number {
+    const key = part + color
+    let n = this.numbers.get(key)
+    if (n === undefined) {
+      this.numbers.set(key, n = this.entries.length)
+      this.entries.push({ part, color })
+    }
+    return n
+  }
+
+  get(n: number) {
+    return this.entries[n]
+  }
+
+  /** The number for a part a step draws, in its own color or the one it is next to. */
+  drawn(part: Part, hex: string | null, beside: number): number {
+    return this.number(part, hex === null ? this.entries[beside].color : this.colorOf(hex))
+  }
+
+  /** The number for a part in a color that a gradient reaches. */
+  filled(part: Part, hex: string): number {
+    return this.number(part, this.colorOf(hex))
+  }
+}
+
+export interface DrawOptions {
+  steps: Step[]
+  inks: Inks
+  margin: Margin
+  /** Move letters that a step pushes out of the cell back in, where there is space. */
+  fit: boolean
+  /** First row of capital letters, and the row under them. */
+  capitals: [number, number]
+}
+
+export function packInk({ px, w, h }: { px: ArrayLike<number>; w: number; h: number }): Uint8Array {
+  const stride = bpr(w)
+  const ink = new Uint8Array(h * stride)
+  for (let i = 0; i < px.length; i++) if (px[i]) setBit(ink, Math.floor(i / w) * stride, i % w)
+  return ink
+}
+
+export function inkBounds({ px, w, h }: Raster): Bounds | null {
+  let left = w, right = -1, top = h, bottom = -1
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (px[y * w + x]) {
+        left = Math.min(left, x)
+        right = Math.max(right, x)
+        top = Math.min(top, y)
+        bottom = y
+      }
+  return right < 0 ? null : { left, right, top, bottom }
+}
+
+/** A window onto a raster, blank wherever it reaches outside. */
+export function crop({ px, w, h }: Raster, left: number, top: number, newW: number, newH: number): Raster {
+  const out = new Uint16Array(newW * newH)
+  for (let y = Math.max(0, -top); y < newH && y + top < h; y++)
+    for (let x = Math.max(0, -left); x < newW && x + left < w; x++) out[y * newW + x] = px[(y + top) * w + x + left]
+  return { px: out, w: newW, h: newH }
+}
+
+/** Room for everything the steps can add on any side. */
+export function marginFor(steps: Step[], h: number): Margin {
+  let x = 0, y = 0
+  for (const step of steps) {
+    if (step.type === 'weight' || step.type === 'shadow') y += Math.ceil(Math.abs(step.y))
+    else if (step.type === 'outline') y++
+  }
+  for (const step of steps) {
+    if (step.type === 'weight' || step.type === 'shadow') x += Math.ceil(Math.abs(step.x))
+    else if (step.type === 'outline') x++
+    else if (step.type === 'slant') x += Math.ceil(Math.abs(Math.tan(step.degrees * Math.PI / 180)) * (h / 2 + y))
+  }
+  return { x, y }
+}
+
+/** Visit every row from the left, or every column from the bottom up. */
+function eachLine({ w, h }: Raster, vertical: boolean, visit: (at: (n: number) => number, length: number) => void) {
+  for (let line = 0; line < (vertical ? w : h); line++) {
+    if (vertical) visit(n => (h - 1 - n) * w + line, h)
+    else visit(n => line * w + n, w)
+  }
+}
+
+/** Lengthen every run of ink by `size`, or shorten it to no less than `least`. */
+function resizeRuns(r: Raster, vertical: boolean, size: number, least: number): Raster {
+  const px = r.px.slice()
+  eachLine(r, vertical, (at, length) => {
+    let start = -1
+    for (let n = 0; n <= length; n++) {
+      if (n < length && r.px[at(n)]) {
+        if (start < 0) start = n
+        continue
+      }
+      if (start < 0) continue
+      const last = r.px[at(n - 1)]
+      for (let k = n; k < Math.min(length, n + size) && !r.px[at(k)]; k++) px[at(k)] = last
+      for (let k = Math.max(start + least, n + size); k < n; k++) px[at(k)] = 0
+      start = -1
+    }
+  })
+  return { ...r, px }
+}
+
+function changeWeight(r: Raster, { x, y }: WeightStep, scale: number): Raster {
+  if (x) r = resizeRuns(r, false, Math.round(x * scale), scale)
+  if (y) r = resizeRuns(r, true, Math.round(y * scale), scale)
+  return r
+}
+
+/** Only the blank pixels within `size` beside, above or below the ink, with the number they are next to. */
+function trace({ px, w, h }: Raster, size: number): Raster {
+  const out = new Uint16Array(w * h)
+  function sweep(start: number, step: number, length: number) {
+    let beside = 0, since = Infinity
+    for (let n = 0, i = start; n < length; n++, i += step) {
+      if (px[i]) {
+        beside = px[i]
+        since = 0
+      } else if (++since <= size && !out[i]) out[i] = beside
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    sweep(y * w, 1, w)
+    sweep(y * w + w - 1, -1, w)
+  }
+  for (let x = 0; x < w; x++) {
+    sweep(x, w, h)
+    sweep((h - 1) * w + x, -w, h)
+  }
+  return { px: out, w, h }
+}
+
+/** Put a copy of the shape behind it, or copies all the way along. */
+function castShadow({ px, w, h }: Raster, { x: dx, y: dy, solid, color }: ShadowStep, scale: number, inks: Inks): Raster {
+  const out = px.slice()
+  const shape: number[] = []
+  px.forEach((p, i) => { if (p) shape.push(i) })
+  const count = Math.round(Math.max(Math.abs(dx), Math.abs(dy)) * scale)
+  for (let n = solid ? 1 : count; n <= count; n++) {
+    const right = Math.round(dx * scale * n / count)
+    const down = Math.round(dy * scale * n / count)
+    for (const i of shape) {
+      const x = i % w + right
+      const y = Math.floor(i / w) + down
+      if (x >= 0 && x < w && y >= 0 && y < h && !out[y * w + x]) out[y * w + x] = inks.drawn('shadow', color, px[i])
+    }
+  }
+  return { px: out, w, h }
+}
+
+/** #rrggbb part of the way from one color to another. */
+export function blendHex(from: string, to: string, t: number): string {
+  return '#' + [1, 3, 5].map(i => {
+    const [a, b] = [from, to].map(hex => parseInt(hex.slice(i, i + 2), 16))
+    return Math.round(a + (b - a) * t).toString(16).padStart(2, '0')
+  }).join('')
+}
+
+function drawStep(r: Raster, step: Step, scale: number, { inks, margin, capitals }: DrawOptions): Raster {
+  switch (step.type) {
+    case 'weight': return changeWeight(r, step, scale)
+    case 'slant': {
+      if (scale > 1) {
+        const tan = Math.tan(step.degrees * Math.PI / 180)
+        return slide(r, y => Math.round(tan * ((r.h - 1) / 2 - y)))
+      }
+      const { from } = shearMap(packInk(r), step.degrees, r.w, r.h)
+      return { ...r, px: Uint16Array.from(from, src => src >= 0 ? r.px[src] : 0) }
+    }
+    case 'outline': {
+      const ring = trace(r, scale)
+      return { ...r, px: ring.px.map((p, i) => p ? inks.drawn('outline', step.color, p) : step.keep ? r.px[i] : 0) }
+    }
+    case 'shadow': return castShadow(r, step, scale, inks)
+    case 'gradient': {
+      const isPart = (p: number) => p > 0 && inks.get(p).part === step.part
+      const own = step.span === 'glyph' ? inkBounds({ ...r, px: r.px.map(p => isPart(p) ? p : 0) }) : null
+      const top = own ? own.top : (capitals[0] + margin.y) * scale
+      const bottom = own ? own.bottom + 1 : (capitals[1] + margin.y) * scale
+      const bands = Array.from({ length: step.bands }, (_, n) =>
+        inks.filled(step.part, blendHex(step.from, step.to, n / Math.max(1, step.bands - 1))))
+      return {
+        ...r, px: r.px.map((p, i) => {
+          if (!isPart(p)) return p
+          // Descenders and accents take the color at that end
+          const band = Math.floor((Math.floor(i / r.w) - top) / (bottom - top) * step.bands)
+          return bands[Math.max(0, Math.min(step.bands - 1, band))]
+        }),
+      }
+    }
+  }
+}
+
+/** How far to move ink sideways so that as much as possible is inside a cell. */
+function nudge(ink: Bounds | null, cell: number, margin: number): number {
+  if (!ink) return 0
+  const left = ink.left - margin
+  const spare = margin + cell - 1 - ink.right
+  if (spare < 0) return -Math.max(0, Math.min(-spare, left))
+  return left < 0 ? Math.min(-left, spare) : 0
+}
+
+function drawSteps(r: Raster, scale: number, cell: number, options: DrawOptions): Raster {
+  for (const step of options.steps) {
+    r = drawStep(r, step, scale, options)
+    if (!options.fit || (step.type !== 'weight' && step.type !== 'slant')) continue
+    const ink = inkBounds(r)
+    const whole = ink && { ...ink, left: Math.floor(ink.left / scale), right: Math.floor(ink.right / scale) }
+    const move = nudge(whole, cell, options.margin.x) * scale
+    if (move) r = slide(r, () => move)
+  }
+  return r
+}
+
+const withMargin = (glyph: Raster, { x, y }: Margin) => crop(glyph, -x, -y, glyph.w + 2 * x, glyph.h + 2 * y)
+
+/** Draw every step on a glyph, with a margin around it. */
+export function drawCrisp(glyph: Raster, options: DrawOptions): Raster {
+  return drawSteps(withMargin(glyph, options.margin), 1, glyph.w, options)
+}
+
+/** Steps across a pixel on the finer grid. */
+const FINE = 4
+/** Coverage of a pixel that is full of ink. */
+export const FULL = FINE * FINE
+
+const counts = new Uint8Array(65536)
+
+/** Like drawCrisp, with how much of each pixel is covered, from 0 to FULL. A pixel has the ink that covers most of it. */
+export function drawSmooth(glyph: Raster, options: DrawOptions): Raster & { coverage: Uint8Array } {
+  const base = withMargin(glyph, options.margin)
+  const r = drawSteps(smoothSteps(base), FINE, glyph.w, options)
+  const { w, h } = base
+  const px = new Uint16Array(w * h)
+  const coverage = new Uint8Array(w * h)
+  for (let i = 0; i < px.length; i++) {
+    const start = Math.floor(i / w) * FINE * r.w + (i % w) * FINE
+    const at = (n: number) => r.px[start + Math.floor(n / FINE) * r.w + n % FINE]
+    let best = 0
+    for (let n = 0; n < FULL; n++) {
+      const p = at(n)
+      if (!p) continue
+      coverage[i]++
+      if (++counts[p] > (best && counts[best])) best = p
+    }
+    for (let n = 0; n < FULL; n++) counts[at(n)] = 0
+    px[i] = best
+  }
+  return { px, w, h, coverage }
+}
+
+/** Move each row sideways by its own distance. */
+function slide({ px, w, h }: Raster, distance: (y: number) => number): Raster {
+  const out = new Uint16Array(w * h)
+  for (let y = 0; y < h; y++) {
+    const by = distance(y)
+    for (let x = Math.max(0, by); x < w && x - by < w; x++) out[y * w + x] = px[y * w + x - by]
+  }
+  return { px: out, w, h }
+}
+
+// Directions around a shape, clockwise with the ink on the right: east, south, west, north
+const DX = [1, 0, -1, 0]
+const DY = [0, 1, 0, -1]
+
+interface Run {
+  /** Where the run ends, as a pixel corner. */
+  x: number
+  y: number
+  dir: number
+  length: number
+}
+
+/** The edges of all shapes, as closed loops of straight runs. Pixels that touch at a corner are joined. */
+function traceRuns({ px, w, h }: Raster): Run[][] {
+  const isSet = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && px[y * w + x] > 0
+  /** Whether an edge leaves this corner in this direction. */
+  function isEdge(x: number, y: number, dir: number) {
+    const [ax, ay] = [[x, y], [x - 1, y], [x - 1, y - 1], [x, y - 1]][dir]
+    const outside = (dir + 3) % 4
+    return isSet(ax, ay) && !isSet(ax + DX[outside], ay + DY[outside])
+  }
+  const seen = new Uint8Array((w + 1) * (h + 1) * 4)
+  const loops: Run[][] = []
+  for (let y0 = 0; y0 <= h; y0++) {
+    for (let x0 = 0; x0 <= w; x0++) {
+      for (let d0 = 0; d0 < 4; d0++) {
+        if (seen[(y0 * (w + 1) + x0) * 4 + d0] || !isEdge(x0, y0, d0)) continue
+        const runs: Run[] = []
+        let x = x0, y = y0, dir = d0
+        while (!seen[(y * (w + 1) + x) * 4 + dir]) {
+          seen[(y * (w + 1) + x) * 4 + dir] = 1
+          x += DX[dir]
+          y += DY[dir]
+          const run = runs[runs.length - 1]
+          if (run?.dir === dir) Object.assign(run, { x, y, length: run.length + 1 })
+          else runs.push({ x, y, dir, length: 1 })
+          dir = [(dir + 3) % 4, dir, (dir + 1) % 4].find(d => isEdge(x, y, d))!
+        }
+        // The loop may have started partway along a run
+        if (runs.length > 1 && runs[0].dir === runs[runs.length - 1].dir) runs[0].length += runs.pop()!.length
+        loops.push(runs)
+      }
+    }
+  }
+  return loops
+}
+
+/**
+ * Enlarge a glyph to the finer grid with its staircases made into slopes. A
+ * step is a one pixel run that turns one way and then the other, next to
+ * another such run. Corners of boxes and serifs aren't steps, so they stay square.
+ */
+function smoothSteps(glyph: Raster): Raster {
+  const w = glyph.w * FINE
+  const h = glyph.h * FINE
+  const px = new Uint16Array(w * h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) px[y * w + x] = glyph.px[Math.floor(y / FINE) * glyph.w + Math.floor(x / FINE)]
+
+  for (const runs of traceRuns(glyph)) {
+    const at = (i: number) => runs[(i + runs.length) % runs.length]
+    const turnsRight = runs.map((run, i) => at(i + 1).dir === (run.dir + 1) % 4)
+    const zigzag = runs.map((_, i) => turnsRight[i] !== turnsRight[(i + runs.length - 1) % runs.length])
+    const isStep = (i: number) => {
+      const n = runs.length
+      return zigzag[i % n] && runs[i % n].length === 1 && (zigzag[(i + n - 1) % n] || zigzag[(i + 1) % n])
+    }
+    runs.forEach((run, i) => {
+      if (!isStep(i) && !isStep(i + 1)) return
+      // Cut across the corner between the middles of its two runs
+      const next = at(i + 1)
+      const reach = (r: Run, k: number) => Math.min(r.length / 2, zigzag[k % runs.length] ? 1.5 : 1) * FINE
+      const back = reach(run, i)
+      const ahead = reach(next, i + 1)
+      const inside = (run.dir + 1) % 4
+      const color = turnsRight[i] ? 0
+        : glyph.px[Math.floor(run.y - DY[run.dir] / 2 + DY[inside] / 2) * glyph.w + Math.floor(run.x - DX[run.dir] / 2 + DX[inside] / 2)]
+      for (let u = 0.5; u < back; u++) {
+        for (let v = 0.5; v < ahead; v++) {
+          if (u / back + v / ahead > 1) break
+          const x = Math.floor(run.x * FINE - DX[run.dir] * u + DX[next.dir] * v)
+          const y = Math.floor(run.y * FINE - DY[run.dir] * u + DY[next.dir] * v)
+          px[y * w + x] = color
+        }
+      }
+    })
+  }
+  return { px, w, h }
+}

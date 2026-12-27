@@ -72,6 +72,10 @@ Web-only exports (TTF, WOFF, variable fonts, PNG, source code) bypass `fontSave.
 
 Pure functions (`flipXBytes`, `flipYBytes`, `invertBytes`, `rotateCWBytes`, `rotateCCWBytes`, `shiftUp`/`Down`/`Left`/`Right`, `centerHorizontalBytes`, `shearGlyphBytes`) that take bytes + dimensions and return new bytes. Wired through `undoHistory.ts` for undo/redo.
 
+### Variants (`createVariants.ts`)
+
+`renderVariant` draws a list of steps (`variantSteps.ts`) on each glyph with `glyphRaster.ts`, then settles cell size, spacing and palette once at the end. While drawing, a pixel's number stands for a color and the part that drew it (letter, outline or shadow), which gradients select by. Anti-aliasing runs every step on a 4× finer grid. To add a step, extend `Step`, `drawStep`, `marginFor`, `validStep` in `recipes.ts` and `StepFields` in `CreateVariantDialog.tsx`. Recipes are steps plus settings, saved under `ch8ter-recipes`.
+
 ### Charsets / codepages (`charsets.ts`)
 
 Each charset maps byte positions (0-255) to Unicode codepoints via an `overrides` record (positions not overridden use identity mapping). The `charset` signal tracks the active codepage. Charsets define a `range` (e.g. `[32, 127]`) that controls which glyph slots are shown/hidden, and an optional `colorSystem` for preview rendering.

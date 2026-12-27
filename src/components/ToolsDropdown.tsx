@@ -4,12 +4,8 @@ import { Wrench } from 'lucide-preact'
 import { TransformButtons } from './TransformButtons'
 import { MenuItem, MenuSeparator } from './Controls'
 import { type FontInstance } from '../store'
-import {
-  createBoldVariant, createColorVariant, createMonochromeVariant, createOutlineVariant, createProportionalVariant,
-} from '../createVariants'
 import { execTransformSelection, execCopyRange, execClearSelection, execDeleteSelection } from '../undoHistory'
-import { ObliqueDialog } from '../dialogs/ObliqueDialog'
-import { MonospaceDialog } from '../dialogs/MonospaceDialog'
+import { CreateVariantDialog } from '../dialogs/CreateVariantDialog'
 import { FontDiffDialog } from '../dialogs/FontDiffDialog'
 import { CombineFontsDialog } from '../dialogs/CombineFontsDialog'
 import { SplitFontDialog } from '../dialogs/SplitFontDialog'
@@ -21,8 +17,7 @@ import { Dropdown } from './Dropdown'
 const FillSpecialDialog = lazy(() => import('../dialogs/FillSpecialDialog'))
 
 export function ToolsDropdown({ font }: { font: FontInstance }) {
-  const [obliqueOpen, setObliqueOpen] = useState(false)
-  const [monospaceOpen, setMonospaceOpen] = useState(false)
+  const [variantOpen, setVariantOpen] = useState(false)
   const [diffOpen, setDiffOpen] = useState(false)
   const [combineOpen, setCombineOpen] = useState(false)
   const [splitOpen, setSplitOpen] = useState(false)
@@ -43,12 +38,9 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           </Suspense>,
           document.body,
         )}
-        {obliqueOpen && createPortal(
-          <ObliqueDialog font={font} onClose={() => setObliqueOpen(false)} />,
+        {variantOpen && createPortal(
+          <CreateVariantDialog font={font} onClose={() => setVariantOpen(false)} />,
           document.body,
-        )}
-        {monospaceOpen && (
-          <MonospaceDialog font={font} onClose={() => setMonospaceOpen(false)} />
         )}
         {diffOpen && createPortal(
           <FontDiffDialog font={font} onClose={() => setDiffOpen(false)} />,
@@ -86,14 +78,7 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           {menuItem('Copy Upper to Lower', () => execCopyRange(font, 65, 90, 97, 'Copy Upper→Lower'), close)}
           {menuItem('Copy Lower to Upper', () => execCopyRange(font, 97, 122, 65, 'Copy Lower→Upper'), close)}
           <MenuSeparator />
-          {menuItem('Create Bold', () => createBoldVariant(font), close)}
-          {menuItem('Create Outline', () => createOutlineVariant(font), close)}
-          {menuItem('Create Oblique...', () => setObliqueOpen(true), close)}
-          {font.spacing.value === 'monospace' && menuItem('Create Proportional', () => createProportionalVariant(font), close)}
-          {font.spacing.value === 'proportional' && menuItem('Create Monospace...', () => setMonospaceOpen(true), close)}
-          {font.color.value
-            ? menuItem('Create Monochrome Font', () => createMonochromeVariant(font), close)
-            : menuItem('Create Color Font', () => createColorVariant(font), close)}
+          {menuItem('Create Variant...', () => setVariantOpen(true), close)}
           {font.spacing.value === 'proportional' && menuItem('Set Advances...', () => setAdvanceOpen(true), close)}
           <MenuSeparator />
           {menuItem('Undo History...', () => setHistoryOpen(true), close)}

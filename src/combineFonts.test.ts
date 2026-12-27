@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { bpr, getBit, setBit } from './bitUtils'
 import type { Charset } from './charsets'
 import { type CombineLayer, type CombinedFont, combineFonts, createCombinedFont } from './combineFonts'
-import { createOutlineVariant } from './createVariants'
+import { createVariant } from './createVariants'
 import type { FontOptions } from './fontModel'
 import { type FontInstance, createFont, fonts, removeAllFonts, removeUnmodified } from './store'
 
@@ -90,7 +90,7 @@ describe('combineFonts', () => {
   it('fits a font inside its own outline', () => {
     const letter = ['.....', '.###.', '.###.', '.....']
     const f = mono(Object.fromEntries(Array.from('AEHIxnmo019', ch => [ch.codePointAt(0)!, letter])), 'zx', { baseline: 3 })
-    createOutlineVariant(f)
+    createVariant(f, { steps: [{ type: 'outline', keep: false, color: null }] })
     const outline = fonts.value[fonts.value.length - 1]
     const c = combineFonts(f, [layer(outline, BLUE), layer(f, RED)], 'base')
     expect(glyph(c, 65)).toEqual(['01110', '12221', '12221', '01110'])

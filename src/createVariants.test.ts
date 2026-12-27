@@ -3,12 +3,27 @@ import { createFont } from './fontModel'
 import { getPixel, setPixel, glyphCount, glyphAdvance } from './fontOps'
 import { glyphToText } from './glyphText'
 import type { FontColor } from './fontColor'
+import { inkLevels } from './fileFormats/inkLevels'
 import { starterPalette } from './palette'
 import { removeAllFonts, fonts } from './store'
-import {
-  createBoldVariant, createOutlineVariant, createObliqueVariant,
-  createProportionalVariant, createMonospaceVariant, createColorVariant, createMonochromeVariant,
-} from './createVariants'
+import * as variants from './createVariants'
+import type { Step } from './variantSteps'
+
+type Options = Omit<variants.VariantOptions, 'steps'> & { bold?: number; oblique?: number; outline?: boolean; steps?: Step[] }
+
+/** Short for the most common steps, in the usual order. */
+function withSteps({ bold = 0, oblique = 0, outline, steps = [], ...rest }: Options): variants.VariantOptions {
+  return {
+    ...rest, steps: [
+      { type: 'weight', x: bold, y: 0 }, { type: 'slant', degrees: oblique },
+      ...outline ? [{ type: 'outline', keep: false, color: null } as const] : [], ...steps,
+    ],
+  }
+}
+type Font = Parameters<typeof variants.createVariant>[0]
+const createVariant = (font: Font, options: Options, name?: string) => variants.createVariant(font, withSteps(options), name)
+const variantSuffix = (font: Font, options: Options) => variants.variantSuffix(font, withSteps(options))
+const variantFileName = (font: Font, options: Options, name?: string) => variants.variantFileName(font, withSteps(options), name)
 
 function makeFont(w = 8, h = 8, count = 96, start = 32) {
   return createFont(new Uint8Array(count * h * Math.ceil(w / 8)), 'base.ch8', start, w, h)
@@ -23,35 +38,35 @@ describe('variants: general contract', () => {
   beforeEach(() => { removeAllFonts() })
 
   it('each creator adds exactly one font and keeps the source', () => {
-    for (const create of [
-      (f: ReturnType<typeof makeFont>) => createBoldVariant(f),
-      (f: ReturnType<typeof makeFont>) => createOutlineVariant(f),
-      (f: ReturnType<typeof makeFont>) => createObliqueVariant(f, 15),
-      (f: ReturnType<typeof makeFont>) => createProportionalVariant(f),
-      (f: ReturnType<typeof makeFont>) => createMonospaceVariant(f, 8, 'left'),
-      (f: ReturnType<typeof makeFont>) => createColorVariant(f),
-      (f: ReturnType<typeof makeFont>) => createMonochromeVariant(f),
-    ]) {
+    for (const options of [
+      { bold: 1 },
+      { outline: true },
+      { oblique: 15 },
+      { spacing: { mode: 'proportional' } },
+      { spacing: { mode: 'monospace', width: 8, align: 'left' } },
+      { color: true },
+      { bold: 1, oblique: 15, outline: true, spacing: { mode: 'proportional' }, color: true },
+    ] satisfies Options[]) {
       removeAllFonts()
       const source = makeFont()
       setPixel(source, 0, 1, 1, true)
       // add the source directly so the count is predictable
       const before = fonts.value.length
-      create(source)
+      createVariant(source, options)
       expect(fonts.value.length).toBe(before + 1)
     }
   })
 
   it('names the variant after the source file', () => {
     removeAllFonts()
-    createBoldVariant(makeFont())
+    createVariant(makeFont(), { bold: 1 })
     expect(lastFont().fileName.value).toBe('base-bold.ch8')
   })
 
   it('inherits the source codepage', () => {
     removeAllFonts()
     const source = createFont(new Uint8Array(96 * 8), 'src.ch8', 32, 8, 8, { charset: 'cpm' })
-    createBoldVariant(source)
+    createVariant(source, { bold: 1 })
     expect(lastFont().charset.value).toBe('cpm')
   })
 
@@ -60,7 +75,7 @@ describe('variants: general contract', () => {
     const source = makeFont()
     // 'H' is a cap-height character, so detection has something to find
     for (let y = 1; y < 7; y++) setPixel(source, 0x48 - 32, 1, y, true)
-    createBoldVariant(source)
+    createVariant(source, { bold: 1 })
     expect(lastFont().capHeight.value).toBeGreaterThanOrEqual(0)
   })
 })
@@ -99,39 +114,39 @@ describe('variants of a color font', () => {
   const rows = ['00120', '00300', '00020']
 
   it('moves colors along when made proportional', () => {
-    createProportionalVariant(colorFont(...rows))
+    createVariant(colorFont(...rows), { spacing: { mode: 'proportional' } })
     expect(glyphA()).toEqual(['12000', '30000', '02000'])
     expect(glyphAdvance(lastFont(), 65 - 32)).toBe(3)
   })
 
   it('moves colors along when made monospace', () => {
-    createMonospaceVariant(colorFont(...rows), 7, 'right')
+    createVariant(colorFont(...rows), { spacing: { mode: 'monospace', width: 7, align: 'right' } })
     expect(glyphA()).toEqual(['0000012', '0000030', '0000002'])
   })
 
   it('gives added pixels the color beside them', () => {
-    createBoldVariant(colorFont(...rows))
+    createVariant(colorFont(...rows), { bold: 1 })
     expect(glyphA()).toEqual(['00122', '00330', '00022'])
-    createOutlineVariant(colorFont(...rows))
+    createVariant(colorFont(...rows), { outline: true })
     expect(glyphA()).toEqual(['01002', '03030', '00202'])
   })
 
   it('keeps colors through a slant', () => {
-    createObliqueVariant(colorFont(...rows), 0)
+    createVariant(colorFont(...rows), { oblique: 1 })
     expect(glyphA()).toEqual(rows)
   })
 
   it('makes a mono copy with the same shapes, and a color copy of that in the text color', () => {
     const source = colorFont(...rows)
     source.capHeight.value = 1
-    createMonochromeVariant(source)
+    createVariant(source, { color: false })
     const mono = lastFont()
     expect(mono.fileName.value).toBe('color-mono.ch8')
     expect(mono.color.value).toBeNull()
     expect(mono.fontData.value).toEqual(source.fontData.value)
     expect(mono.fontData.value).not.toBe(source.fontData.value)
     expect([mono.baseline.value, mono.capHeight.value, mono.charset.value, mono.dirty.value]).toEqual([2, 1, 'iso8859_1', true])
-    createColorVariant(mono)
+    createVariant(mono, { color: true })
     expect(mono.color.value).toBeNull()
     expect(lastFont().color.value!.palette).toEqual(starterPalette())
     expect(lastFont().dirty.value).toBe(true)
@@ -139,15 +154,15 @@ describe('variants of a color font', () => {
   })
 
   it('keeps advances when only the color changes', () => {
-    createProportionalVariant(colorFont(...rows))
-    createMonochromeVariant(lastFont())
+    createVariant(colorFont(...rows), { spacing: { mode: 'proportional' } })
+    createVariant(lastFont(), { color: false })
     expect(lastFont().spacing.value).toBe('proportional')
     expect(glyphAdvance(lastFont(), 65 - 32)).toBe(3)
   })
 
   it('keeps the palette, text color and baseline without sharing them', () => {
     const source = colorFont(...rows)
-    createProportionalVariant(source)
+    createVariant(source, { spacing: { mode: 'proportional' } })
     const v = lastFont()
     expect(v.color.value).toMatchObject({ palette: source.color.value!.palette })
     expect(v.baseline.value).toBe(2)
@@ -156,13 +171,13 @@ describe('variants of a color font', () => {
   })
 })
 
-describe('createBoldVariant', () => {
+describe('bold', () => {
   beforeEach(() => { removeAllFonts() })
 
   it('widens each pixel to the right', () => {
     const source = makeFont()
     setPixel(source, 0, 2, 3, true)
-    createBoldVariant(source)
+    createVariant(source, { bold: 1 })
     const v = lastFont()
     expect(getPixel(v, 0, 2, 3)).toBe(true)
     expect(getPixel(v, 0, 3, 3)).toBe(true)
@@ -170,7 +185,7 @@ describe('createBoldVariant', () => {
 
   it('keeps the cell size the same', () => {
     const source = makeFont()
-    createBoldVariant(source)
+    createVariant(source, { bold: 1 })
     expect(lastFont().glyphWidth.value).toBe(8)
     expect(lastFont().glyphHeight.value).toBe(8)
     expect(glyphCount(lastFont())).toBe(glyphCount(source))
@@ -178,12 +193,12 @@ describe('createBoldVariant', () => {
 
   it('leaves a blank glyph blank', () => {
     const source = makeFont()
-    createBoldVariant(source)
+    createVariant(source, { bold: 1 })
     expect(glyphToText(lastFont(), 5).trim()).toBe('')
   })
 })
 
-describe('createOutlineVariant', () => {
+describe('outline', () => {
   beforeEach(() => { removeAllFonts() })
 
   it('keeps the pixels adjacent to a filled shape, dropping the interior', () => {
@@ -198,7 +213,7 @@ describe('createOutlineVariant', () => {
       }
     }
 
-    createOutlineVariant(source)
+    createVariant(source, { outline: true })
     const v = lastFont()
     // The interior was empty and is surrounded by ink, so it becomes the outline
     expect(getPixel(v, 0, 3, 3)).toBe(true)
@@ -210,7 +225,7 @@ describe('createOutlineVariant', () => {
   it('empties a solid block entirely', () => {
     const source = makeFont()
     for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) setPixel(source, 0, x, y, true)
-    createOutlineVariant(source)
+    createVariant(source, { outline: true })
     // Every pixel in a solid block has a set neighbour
     expect(getPixel(lastFont(), 0, 3, 3)).toBe(false)
     for (let y = 2; y <= 4; y++) {
@@ -221,18 +236,18 @@ describe('createOutlineVariant', () => {
   it('empties a single isolated pixel', () => {
     const source = makeFont()
     setPixel(source, 0, 4, 4, true)
-    createOutlineVariant(source)
+    createVariant(source, { outline: true })
     expect(getPixel(lastFont(), 0, 4, 4)).toBe(false)
   })
 })
 
-describe('createObliqueVariant', () => {
+describe('oblique', () => {
   beforeEach(() => { removeAllFonts() })
 
   it('shifts upper rows sideways', () => {
     const source = makeFont()
     for (let y = 0; y < 8; y++) setPixel(source, 0, 3, y, true)
-    createObliqueVariant(source, 30)
+    createVariant(source, { oblique: 30 })
     const v = lastFont()
     // The glyph is no longer a straight vertical bar
     const column = [0, 1, 2, 3, 4, 5, 6, 7].filter(y => getPixel(v, 0, 3, y))
@@ -242,24 +257,23 @@ describe('createObliqueVariant', () => {
   it('does nothing at zero degrees', () => {
     const source = makeFont()
     setPixel(source, 0, 2, 2, true)
-    createObliqueVariant(source, 0)
-    expect(getPixel(lastFont(), 0, 2, 2)).toBe(true)
+    expect(createVariant(source, { oblique: 0 })).toBeNull()
   })
 
   it('keeps the cell size', () => {
     const source = makeFont()
-    createObliqueVariant(source, 15)
+    createVariant(source, { oblique: 15 })
     expect(lastFont().glyphWidth.value).toBe(8)
   })
 })
 
-describe('createProportionalVariant', () => {
+describe('proportional', () => {
   beforeEach(() => { removeAllFonts() })
 
   it('shifts ink to the left edge', () => {
     const source = makeFont()
     setPixel(source, 0x41 - 32, 3, 0, true)
-    createProportionalVariant(source)
+    createVariant(source, { spacing: { mode: 'proportional' } })
     expect(getPixel(lastFont(), 0x41 - 32, 0, 0)).toBe(true)
   })
 
@@ -267,7 +281,7 @@ describe('createProportionalVariant', () => {
     const source = makeFont()
     // 'A' is one pixel wide, three columns in
     setPixel(source, 0x41 - 32, 3, 0, true)
-    createProportionalVariant(source)
+    createVariant(source, { spacing: { mode: 'proportional' } })
     const v = lastFont()
     expect(v.spacing.value).toBe('proportional')
     expect(glyphAdvance(v, 0x41 - 32)).toBeLessThan(8)
@@ -278,19 +292,19 @@ describe('createProportionalVariant', () => {
     const source = createFont(new Uint8Array(256 * 8), 'box.ch8', 0, 8, 8, { charset: 'cp437' })
     const idx = 0xC4
     setPixel(source, idx, 0, 3, true)
-    createProportionalVariant(source)
+    createVariant(source, { spacing: { mode: 'proportional' } })
     // Its advance must stay the cell width, not shrink to the ink width
     expect(glyphAdvance(lastFont(), idx)).toBe(8)
   })
 })
 
-describe('createMonospaceVariant', () => {
+describe('monospace', () => {
   beforeEach(() => { removeAllFonts() })
 
   it('rebuilds glyphs into the requested width', () => {
     const source = makeFont()
     setPixel(source, 0, 0, 0, true)
-    createMonospaceVariant(source, 6, 'left')
+    createVariant(source, { spacing: { mode: 'monospace', width: 6, align: 'left' } })
     expect(lastFont().glyphWidth.value).toBe(6)
   })
 
@@ -299,18 +313,253 @@ describe('createMonospaceVariant', () => {
     setPixel(source, 0, 0, 0, true)
     setPixel(source, 0, 4, 1, true) // ink spans x=0..4
 
-    createMonospaceVariant(source, 8, 'right')
+    createVariant(source, { spacing: { mode: 'monospace', width: 8, align: 'right' } })
     const right = lastFont()
     // Pushed away from the left edge
     expect(getPixel(right, 0, 0, 0)).toBe(false)
 
     removeAllFonts()
-    createMonospaceVariant(source, 8, 'left')
+    createVariant(source, { spacing: { mode: 'monospace', width: 8, align: 'left' } })
     expect(getPixel(lastFont(), 0, 0, 0)).toBe(true)
   })
 
   it('sets monospace spacing', () => {
-    createMonospaceVariant(makeFont(), 8, 'center')
+    createVariant(makeFont(), { spacing: { mode: 'monospace', width: 8, align: 'center' } })
     expect(lastFont().spacing.value).toBe('monospace')
+  })
+})
+
+describe('combined variants', () => {
+  beforeEach(() => { removeAllFonts() })
+
+  const A = 65 - 32
+
+  /** 'A' drawn from rows of # and dots. */
+  function letterA(...rows: string[]) {
+    const font = makeFont(rows[0].length, rows.length)
+    rows.forEach((row, y) => Array.from(row).forEach((c, x) => { if (c === '#') setPixel(font, A, x, y, true) }))
+    return font
+  }
+
+  function shape(font = lastFont(), g = A) {
+    return Array.from({ length: font.glyphHeight.value }, (_, y) =>
+      Array.from({ length: font.glyphWidth.value }, (_, x) => getPixel(font, g, x, y) ? '#' : '.').join(''))
+  }
+
+  it('opens one font with every change, named after all of them', () => {
+    const source = letterA('........', '..#.....', '..#.....', '........')
+    const before = fonts.value.length
+    const options: Options = { bold: 1, outline: true, spacing: { mode: 'proportional' }, color: true }
+    const v = createVariant(source, options)!
+    expect(fonts.value.length).toBe(before + 1)
+    expect(v.fileName.value).toBe('base-bold-outline-proportional-color.ch8')
+    expect(variantFileName(source, options)).toBe(v.fileName.value)
+    // The outline goes around the bold stroke, not the original one
+    expect(shape(v)).toEqual(['.##.....', '#..#....', '#..#....', '.##.....'])
+    expect(glyphAdvance(v, A)).toBe(5)
+    expect(v.color.value!.palette).toEqual(starterPalette())
+    expect(v.color.value!.pixels[A * 32 + 1]).toBe(1)
+    expect(v.dirty.value).toBe(true)
+  })
+
+  it('gives the same result as one variant after another when the cell has room', () => {
+    const source = letterA('............', '....##......', '....#.......', '....#.......', '............')
+    const both = createVariant(source, { bold: 1, oblique: 20 })!
+    const inTurn = createVariant(createVariant(source, { bold: 1 })!, { oblique: 20 })!
+    expect(shape(both)).toEqual(shape(inTurn))
+  })
+
+  it('does nothing when no option would change the font', () => {
+    const source = makeFont()
+    const before = fonts.value.length
+    expect(variantSuffix(source, { bold: 0, color: false })).toBe('')
+    expect(createVariant(source, { bold: 0, color: false })).toBeNull()
+    expect(fonts.value.length).toBe(before)
+  })
+
+  it('grows a proportional cell rather than cutting off ink', () => {
+    const v = createVariant(letterA('####', '####'), { bold: 1, spacing: { mode: 'proportional' } })!
+    expect(v.glyphWidth.value).toBe(5)
+    expect(shape(v)).toEqual(['#####', '#####'])
+    expect(glyphAdvance(v, A)).toBe(6)
+  })
+
+  it('keeps a monospace cell at its width', () => {
+    const v = createVariant(letterA('####', '####'), { bold: 1, outline: true })!
+    expect(v.glyphWidth.value).toBe(4)
+    expect(v.spacing.value).toBe('monospace')
+  })
+
+  it('uses the whole of a new monospace cell', () => {
+    const v = createVariant(letterA('....', '####', '....'), { outline: true, spacing: { mode: 'monospace', width: 8, align: 'center' } })!
+    expect(shape(v)).toEqual(['..####..', '.#....#.', '..####..'])
+  })
+
+  it('keeps the space around each glyph of a proportional font', () => {
+    const source = letterA('....', '.##.', '....')
+    source.spacing.value = 'proportional'
+    source.tracking.value = 2
+    source.glyphMeta.value = Array.from({ length: 96 }, (_, g) => ({ name: `g${g}`, dwidth: [4, 0], bbx: [2, 1, 1, 0] }))
+    source.encodings.value = Array.from({ length: 96 }, (_, g) => 32 + g)
+    const v = createVariant(source, { outline: true })!
+    expect(v.spacing.value).toBe('proportional')
+    expect(v.tracking.value).toBe(2)
+    expect(v.encodings.value).toEqual(source.encodings.value)
+    expect(shape(v)).toEqual(['..##.', '.#..#', '..##.'])
+    // 1px on the left and 1px on the right, as before
+    expect(v.glyphMeta.value![A]).toEqual({ name: `g${A}`, dwidth: [6, 0] })
+    // Blank glyphs keep their advance
+    expect(glyphAdvance(v, 0)).toBe(4)
+  })
+
+  it('keeps colors in place when the shape and spacing change together', () => {
+    const source = letterA('.##.', '.##.')
+    source.color.value = { palette: [{ rgba: 0 }, { rgba: 0xff0000ff }, { rgba: 0x0000ffff }], pixels: new Uint8Array(96 * 8) }
+    source.color.value.pixels.set([0, 1, 2, 0, 0, 2, 1, 0], A * 8)
+    const v = createVariant(source, { bold: 1, spacing: { mode: 'proportional' } })!
+    expect(Array.from(v.color.value!.pixels.subarray(A * 8, (A + 1) * 8))).toEqual([1, 2, 2, 0, 2, 1, 1, 0])
+    const mono = createVariant(source, { bold: 1, color: false })!
+    expect(mono.color.value).toBeNull()
+    expect(shape(mono)).toEqual(['.###', '.###'])
+  })
+})
+
+describe('expanding the cell', () => {
+  beforeEach(() => { removeAllFonts() })
+
+  const A = 65 - 32
+
+  function letter(...rows: string[]) {
+    const font = createFont(new Uint8Array(96 * rows.length), 'base.ch8', 32, rows[0].length, rows.length, { baseline: rows.length - 1 })
+    rows.forEach((row, y) => Array.from(row).forEach((c, x) => { if (c === '#') setPixel(font, A, x, y, true) }))
+    return font
+  }
+  const shape = (font: ReturnType<typeof letter>, g = A) => glyphToText(font, g).split('\r\n').map(row => row.replaceAll(' ', '.'))
+
+  it('grows a monospace cell on every side an outline needs', () => {
+    const source = letter('##', '##')
+    const v = createVariant(source, { outline: true, expand: true })!
+    expect(shape(v)).toEqual(['.**.', '*..*', '*..*', '.**.'])
+    expect(v.spacing.value).toBe('monospace')
+    // The baseline moves down with the glyph
+    expect(v.baseline.value).toBe(source.baseline.value + 1)
+    expect(shape(createVariant(source, { outline: true })!)).toEqual(['..', '..'])
+  })
+
+  it('moves every glyph by the same amount', () => {
+    const source = letter('##...', '##...')
+    setPixel(source, A + 1, 2, 0, true)
+    const v = createVariant(source, { outline: true, expand: true })!
+    expect(v.glyphWidth.value).toBe(6)
+    expect(shape(v, A + 1)).toEqual(['...*..', '..*.*.', '...*..', '......'])
+  })
+
+  it('keeps the size when everything already fits', () => {
+    const v = createVariant(letter('.....', '.##..', '.....'), { bold: 1, outline: true, expand: true })!
+    expect([v.glyphWidth.value, v.glyphHeight.value]).toEqual([5, 3])
+    // Bold can also use the space on the left
+    expect(createVariant(letter('..###'), { bold: 2, expand: true })!.glyphWidth.value).toBe(5)
+  })
+
+  it('widens a new monospace cell to its widest glyph', () => {
+    const spacing = { mode: 'monospace', width: 3, align: 'left' } as const
+    expect(createVariant(letter('#####'), { spacing, expand: true })!.glyphWidth.value).toBe(5)
+    expect(createVariant(letter('#####'), { spacing })!.glyphWidth.value).toBe(3)
+  })
+
+  it('makes a proportional font taller but never cuts its width', () => {
+    const spacing = { mode: 'proportional' } as const
+    expect(shape(createVariant(letter('##'), { spacing, outline: true, expand: true })!)).toEqual(['.**.', '*..*', '.**.'])
+    expect(shape(createVariant(letter('##'), { spacing, outline: true })!)).toEqual(['*..*'])
+  })
+})
+
+describe('bold weight', () => {
+  it('adds the pixels asked for', () => {
+    const source = createFont(Uint8Array.of(0b01000000), 'one.ch8', 65, 8, 1)
+    expect(glyphToText(createVariant(source, { bold: 3 })!, 0)).toBe(' ****   ')
+  })
+})
+
+describe('anti-aliasing', () => {
+  beforeEach(() => { removeAllFonts() })
+
+  const smooth = { color: true, antialias: true } as const
+
+  function letter(...rows: string[]) {
+    const [w, h] = [rows[0].length, rows.length]
+    const font = createFont(new Uint8Array(h * Math.ceil(w / 8)), 'base.ch8', 65, w, h, { baseline: h - 1 })
+    rows.forEach((row, y) => Array.from(row).forEach((c, x) => { if (c === '#') setPixel(font, 0, x, y, true) }))
+    return font
+  }
+
+  /** Opacity of each pixel in tenths, with # for solid and a dot for blank. */
+  function opacities(font: ReturnType<typeof letter>) {
+    const { palette, pixels } = font.color.value!
+    const w = font.glyphWidth.value
+    return Array.from({ length: font.glyphHeight.value }, (_, y) => Array.from(pixels.subarray(y * w, (y + 1) * w), p => {
+      const a = palette[p].rgba & 255
+      expect(a === 0 || !!palette[p].text).toBe(true)
+      return a === 0 ? '.' : a === 255 ? '#' : String(Math.floor(a / 25.5))
+    }).join(''))
+  }
+
+  it('leaves straight strokes and square corners solid', () => {
+    for (const rows of [
+      ['#####', '#....', '####.', '#....', '#####'],
+      ['.....', '.###.', '.#.#.', '.###.', '.....'],
+      ['###', '.#.', '.#.', '.#.', '###'],
+    ]) expect(opacities(createVariant(letter(...rows), smooth)!)).toEqual(rows)
+  })
+
+  it('smooths a staircase evenly on both sides', () => {
+    const v = createVariant(letter('#....', '.#...', '..#..', '...#.', '....#'), smooth)!
+    const rows = opacities(v)
+    const [, , middle] = rows
+    expect(middle[2]).toMatch(/[5-9]/)
+    expect(middle[1]).toMatch(/[1-4]/)
+    expect(middle[3]).toBe(middle[1])
+    // The shape stays symmetrical about the diagonal
+    expect(rows.map((_, x) => rows.map(row => row[x]).join(''))).toEqual(rows)
+    expect(v.fileName.value).toBe('base-color-smooth.ch8')
+  })
+
+  it('spreads a slanted stroke over neighbouring pixels without changing its weight', () => {
+    const source = letter('...#....', '...#....', '...#....', '...#....', '...#....', '...#....')
+    const v = createVariant(source, { ...smooth, oblique: 15 })!
+    const { palette, pixels } = v.color.value!
+    const w = v.glyphWidth.value
+    for (let y = 0; y < 6; y++) {
+      const row = Array.from(pixels.subarray(y * w, (y + 1) * w), p => palette[p].rgba & 255)
+      expect(Math.abs(row.reduce((a, b) => a + b) - 255)).toBeLessThanOrEqual(17)
+    }
+    expect(opacities(v).join('')).toMatch(/[1-9]/)
+  })
+
+  it('draws a quarter pixel of bold as a quarter shade', () => {
+    expect(opacities(createVariant(letter('.#..'), { ...smooth, bold: 0.25 })!)).toEqual(['.#2.'])
+    expect(opacities(createVariant(letter('.#..'), { ...smooth, bold: 1.5 })!)).toEqual(['.##5'])
+  })
+
+  it('can be saved as 4 bit grayscale', () => {
+    const v = createVariant(letter('...#....', '...#....', '...#....', '...#....'), { ...smooth, oblique: 20 })!
+    expect(inkLevels(v.color.value)).toMatchObject({ bits: 4, exact: true })
+  })
+
+  it('is ignored in a mono result', () => {
+    expect(createVariant(letter('#.', '.#'), { antialias: true, color: false })).toBeNull()
+    expect(createVariant(letter('#.', '.#'), { antialias: true, color: false, outline: true })!.color.value).toBeNull()
+  })
+
+  it('shades each color of a color font, within the size of a palette', () => {
+    const source = letter('#...', '#...', '#...')
+    const colors = Array.from({ length: 200 }, (_, i) => ({ rgba: ((i + 1) * 0x10000 + 255) >>> 0 }))
+    source.color.value = { palette: [{ rgba: 0 }, ...colors], pixels: Uint8Array.of(5, 0, 0, 0, 9, 0, 0, 0, 5, 0, 0, 0) }
+    const { palette, pixels } = createVariant(source, { antialias: true, bold: 0.5 })!.color.value!
+    expect(palette.length).toBeLessThanOrEqual(256)
+    expect(palette.slice(1, 201)).toEqual(colors)
+    expect(Array.from(pixels.subarray(0, 2), p => palette[p].rgba >>> 8)).toEqual([colors[4].rgba >>> 8, colors[4].rgba >>> 8])
+    expect(palette[pixels[1]].rgba & 255).toBeLessThan(255)
+    expect(palette[pixels[5]].rgba >>> 8).toBe(colors[8].rgba >>> 8)
   })
 })

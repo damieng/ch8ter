@@ -110,6 +110,8 @@ textarea.field-input { flex: 1; resize: none; padding: 12px; white-space: pre; }
 .field-range output { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .field-range label { flex: 0 0 4.25rem; }
 .field-range label ~ output { flex: 0 0 2.75rem; text-align: end; }
+.field-body .field-range { flex: 1; }
+.field-body .field-range output { flex: 0 0 3.5rem; text-align: end; }
 .field-range input[data-track] { appearance: none; background: none; }
 .field-range input[data-track]::-webkit-slider-runnable-track {
   height: 12px;

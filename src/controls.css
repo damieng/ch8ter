@@ -229,6 +229,7 @@ html.dark {
   outline-offset: 1px;
 }
 .choice { position: relative; }
+.choice:has(:disabled) { opacity: var(--control-disabled); pointer-events: none; }
 .choice > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
 
 .control-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

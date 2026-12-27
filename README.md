@@ -89,7 +89,7 @@ Variable fonts are saved without color. All options use the font's character map
 
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
-- Paint in color: choose **Color** when creating a font, or **Tools → Create Color Font** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Tools → Create Monochrome Font** opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
+- Paint in color: choose **Color** when creating a font, or **Color** in **Tools → Create Variant...** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Mono** there opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
 - Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Alt+click picks one for that mouse button
 - Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. A font holds up to 255 colors
 - **Load Palette...** in the same menu opens GIMP (`.gpl`), JASC and Windows (`.pal`), Photoshop (`.act`), Lospec (`.hex`) and Paint.NET (`.txt`) palettes, and the bare `.pal` files that console emulators use. **Save Palette** writes `.gpl`, `.pal` or `.hex`. These files don't keep opacity
@@ -108,11 +108,17 @@ Variable fonts are saved without color. All options use the font's character map
 
 ### Font-wide transforms
 
-- Generate **bold** variant (pixel expansion)
-- Generate **outline** variant (border detection)
-- Generate **oblique** variant with adjustable shear angle
-- Generate **proportional** variant: shifts each glyph to the pixel edge and sets per-character advance widths
-- Generate **monospace** variant from a proportional font: choose target width and pixel alignment (left/center/right)
+- **Tools → Create Variant...** opens a changed copy of a font, with a live preview. Add steps, which are drawn in order, and drag to reorder them:
+  - **Weight** thickens strokes across and up by the pixels you choose, or thins them without erasing any
+  - **Slant** leans to either side by an adjustable angle
+  - **Outline** traces the shape so far, around it or in place of it
+  - **Drop Shadow** falls in any direction, as a copy or solid up to the shape
+  - **Gradient Fill** colors the letter, its outline or its shadow in up to 16 bands
+- Settings for the whole variant:
+  - **Spacing** can stay, become proportional, or become monospace at a chosen width, aligned left, center or right
+  - **Expand as necessary** makes the cell wide and tall enough for every changed glyph. Without it a monospace cell keeps its size and cuts off what doesn’t fit
+  - **Colors** are chosen by what the steps need, or set to **Mono** or **Color**. **Anti-alias** smooths slopes and strokes with translucent shades and allows weight in quarter pixels. Shades of the text color save as 4 bit grayscale BDF and YAFF
+- **Recipes** keep the steps and settings in the browser to use on other fonts, and name the variant. Bold, Italic, Bold Italic, Outline, Drop Shadow, Arcade Title and Neon Sign are built in
 - Resize all glyphs with configurable anchor (top/center/bottom, left/center/right)
 - Copy character ranges (e.g. uppercase to lowercase)
 
