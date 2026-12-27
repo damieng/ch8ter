@@ -1,6 +1,6 @@
 // Character metric classification for ISO-8859-1.
 // Each character is tagged with which font metrics it exhibits.
-import { bpr } from './bitUtils'
+import { bpr, glyphByteSize } from './bitUtils'
 import { buildUnicodeReverse, type Charset } from './charsets'
 
 export const Metric = {
@@ -106,8 +106,7 @@ function glyphBottomRow(data: Uint8Array, glyphIdx: number, w: number, h: number
 }
 
 function scanTop(fd: FontData, chars: string): number {
-  const rowBytes = bpr(fd.w)
-  const bpg = fd.h * rowBytes
+  const bpg = glyphByteSize(fd.w, fd.h)
   const gc = bpg > 0 ? Math.floor(fd.data.length / bpg) : 0
   let best = fd.h
   for (let i = 0; i < chars.length; i++) {
@@ -120,8 +119,7 @@ function scanTop(fd: FontData, chars: string): number {
 }
 
 function scanBottom(fd: FontData, chars: string): number {
-  const rowBytes = bpr(fd.w)
-  const bpg = fd.h * rowBytes
+  const bpg = glyphByteSize(fd.w, fd.h)
   const gc = bpg > 0 ? Math.floor(fd.data.length / bpg) : 0
   let best = -1
   for (let i = 0; i < chars.length; i++) {

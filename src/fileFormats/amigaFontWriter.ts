@@ -18,7 +18,7 @@
 // Also writes the accompanying `.font` directory file (FontDirHeader +
 // TFontContents entries) that makes the font visible to diskfont.library.
 
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
 import { type FontColor, inkIndex, isFullText } from '../fontColor'
 
@@ -44,7 +44,7 @@ export function writeAmigaFont(params: AmigaFontData): Uint8Array {
   } = params
 
   const rowBytes = bpr(glyphWidth)
-  const bpg = glyphHeight * rowBytes
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
   const loChar = startChar
   const hiChar = startChar + glyphCount - 1
   // tf_LoChar/tf_HiChar are bytes; wrapping them silently would produce a

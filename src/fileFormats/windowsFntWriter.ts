@@ -3,7 +3,7 @@
 // FNT stores each glyph column-by-column, with one byte per column row.
 // Offsets in the character table are absolute file offsets.
 
-import { bpr, getBit } from '../bitUtils'
+import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
 
 function writeString(bytes: Uint8Array, offset: number, length: number, value: string) {
@@ -44,7 +44,7 @@ export function writeWindowsFnt(params: FontWriteData): Uint8Array {
   }
 
   const sourceBpr = bpr(glyphWidth)
-  const bpg = glyphHeight * sourceBpr
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
   const widths: number[] = []
   const glyphBytes: Uint8Array[] = []
   let maxWidth = 0

@@ -1,7 +1,7 @@
 // Color outlines: the COLR, CPAL and SVG tables, and how the pixels of a color
 // font are divided into the stacked shapes those tables describe.
 
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 import { type FontColor, inkIndex, isFullText } from '../fontColor'
 import { BinaryWriter } from './ttfUtils'
 
@@ -24,7 +24,7 @@ export function isShade(color: FontColor, index: number): boolean {
 
 /** Pixels reachable from a pixel of `index` through pixels of the `under` colors. */
 function spread(indices: Uint8Array, w: number, h: number, index: number, under: Set<number>) {
-  const ink = new Uint8Array(bpr(w) * h)
+  const ink = new Uint8Array(glyphByteSize(w, h))
   const pending: number[] = []
   let size = 0
   function visit(x: number, y: number) {

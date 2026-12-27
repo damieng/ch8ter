@@ -15,6 +15,7 @@ import { Dropdown } from '../components/Dropdown'
 import { ColorIcon } from '../components/ColorSwatch'
 import { ErrorDialog } from './ErrorDialog'
 import { exportLayout, loadExportSettings, saveExportSettings, type ExportSettings } from '../pngExportLayout'
+import { download } from '../download'
 
 interface Props {
   font: FontInstance
@@ -130,12 +131,7 @@ export function PngExportDialog({ font, onClose }: Props) {
   async function handleDownload() {
     try {
       const png = await encodePng(renderSheet(fontToConversionData(font), settings))
-      const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '') + '.png'
-      a.click()
-      URL.revokeObjectURL(url)
+      download(new Blob([png], { type: 'image/png' }), font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '') + '.png')
     } catch (e) {
       setError((e as Error).message)
     }

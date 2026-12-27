@@ -1,6 +1,6 @@
 // Font variant generators — create new fonts derived from an existing one.
 
-import { getBit, bpr as calcBpr } from './bitUtils'
+import { getBit, bpr as calcBpr, glyphByteSize } from './bitUtils'
 import { type PixelMap, mapFrom, mapIndices, mapInk, shearMap } from './glyphTransforms'
 import { isFixedWidth } from './unicodeRanges'
 import { cpToUnicode } from './charsets'
@@ -45,12 +45,12 @@ function openVariant(
   const bpg = bytesPerGlyph(font)
   const count = glyphCount(font)
   const source = font.color.value
-  const data = new Uint8Array(count * h * calcBpr(width))
+  const data = new Uint8Array(count * glyphByteSize(width, h))
   const pixels = new Uint8Array(source ? count * h * width : 0)
   for (let g = 0; g < count; g++) {
     const ink = font.fontData.value.subarray(g * bpg, (g + 1) * bpg)
     const from = map(readGlyph(ink, w, h), g)
-    data.set(mapInk(from, ink, w), g * h * calcBpr(width))
+    data.set(mapInk(from, ink, w), g * glyphByteSize(width, h))
     if (source) pixels.set(mapIndices(from, source.pixels.subarray(g * w * h, (g + 1) * w * h)), g * h * width)
   }
   openFont(data, font.fileName.value.replace(/(\.\w+)$/, `-${suffix}$1`), font.startChar.value, width, h, {

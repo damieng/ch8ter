@@ -5,7 +5,7 @@
 // higher is padded with blank glyphs and each glyph lands on its character code.
 
 import type { FontWriteData } from '../fontSave'
-import { bpr } from '../bitUtils'
+import { glyphByteSize } from '../bitUtils'
 
 export function writeCpi(font: FontWriteData): Uint8Array {
   const cp = /^cp(\d{3,4})$/.exec(font.detectedCharset ?? '')
@@ -26,8 +26,7 @@ function screenFont({ fontData, glyphWidth, glyphHeight, startChar, glyphCount }
   }
   const numChars = lastCode + 1 // codes 0..lastCode, the ones below startChar left blank
 
-  const bytesPerRow = bpr(glyphWidth)
-  const bytesPerGlyph = glyphHeight * bytesPerRow
+  const bytesPerGlyph = glyphByteSize(glyphWidth, glyphHeight)
   const bitmapSize = numChars * bytesPerGlyph
 
   if (bitmapSize + 6 > 65535) throw new Error('CPI screen font exceeds 64K')

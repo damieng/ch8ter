@@ -4,7 +4,7 @@
 // by relying on hoisted function declarations).
 
 import { signal, type Signal } from '@preact/signals'
-import { bpr as calcBpr } from './bitUtils'
+import { bpr as calcBpr, glyphByteSize } from './bitUtils'
 import { type FontColor, type Paint, type PaintButton, DEFAULT_INK, cloneColor, matchInk } from './fontColor'
 import { UndoHistory } from './undoStack'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
@@ -99,7 +99,7 @@ export function bytesPerRow(font: FontInstance): number {
 }
 
 export function bytesPerGlyph(font: FontInstance): number {
-  return font.glyphHeight.value * bytesPerRow(font)
+  return glyphByteSize(font.glyphWidth.value, font.glyphHeight.value)
 }
 
 function nameFromFile(filename: string): string {
@@ -143,8 +143,7 @@ export function createFont(
   const id = `font-${nextFontId++}`
   const w = width ?? 8
   const h = height ?? 8
-  const bpr = calcBpr(w)
-  const bpg = h * bpr
+  const bpg = glyphByteSize(w, h)
   let initial = data ?? new Uint8Array(96 * bpg)
   // Pad to whole glyph boundary if truncated
   if (bpg > 0 && initial.length % bpg !== 0) {

@@ -1,5 +1,7 @@
 // Parse PSF (PC Screen Font) files — both PSF1 and PSF2 formats.
 
+import { glyphByteSize } from '../bitUtils'
+
 export interface PsfParseResult {
   version: 1 | 2
   glyphWidth: number
@@ -98,9 +100,9 @@ function parsePsf2(view: DataView, bytes: Uint8Array): PsfParseResult {
 
   // The bitmaps are read as height rows of ceil(width/8) bytes, so a header claiming
   // another glyph size would be mis-sliced by every consumer
-  if (width === 0 || height === 0 || bytesPerGlyph !== height * Math.ceil(width / 8)) {
+  if (width === 0 || height === 0 || bytesPerGlyph !== glyphByteSize(width, height)) {
     throw new Error(
-      `PSF2 header is inconsistent: ${width}x${height} needs ${height * Math.ceil(width / 8)} bytes per glyph, not ${bytesPerGlyph}`,
+      `PSF2 header is inconsistent: ${width}x${height} needs ${glyphByteSize(width, height)} bytes per glyph, not ${bytesPerGlyph}`,
     )
   }
 

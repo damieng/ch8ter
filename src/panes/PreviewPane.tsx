@@ -3,16 +3,14 @@ import { Button, ControlGroup } from '../components/Controls'
 import { Select } from '../components/Dropdown'
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks'
 import { Download, TextQuote, Type } from 'lucide-preact'
-import { fonts, storedPreviews, updatePreviewSettings, glyphAdvance } from '../store'
-import { isFixedWidth } from '../unicodeRanges'
-import { glyphCodeForChar } from '../charsets'
+import { fonts, storedPreviews, updatePreviewSettings } from '../store'
 import { sampleTexts } from '../sampleTexts'
 import { COLOR_SYSTEMS } from '../colorSystems'
 import { wrapText, wrapTextProportional, cursorPosition, selectedCells, offsetAtPoint, moveCaret, type CaretKey, wordBounds as wordBoundsIn } from '../textLayout'
-import { renderText } from '../previewRenderer'
-import { bpr } from '../bitUtils'
+import { renderText, charAdvance } from '../previewRenderer'
 import { ColorSwatch } from '../components/ColorSwatch'
 import { ZoomControl } from '../components/ZoomControl'
+import { download } from '../download'
 
 const sampleOptions = sampleTexts.flatMap((group, gi) => group.items.map((item, ii) => ({
   group: group.items.length === 1 && group.group === item.name ? undefined : group.group,
@@ -129,18 +127,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
     if (!proportional || !font) {
       return wrapText(text, cols)
     }
-    const start = font.startChar.value
-    const cs = font.charset.value
-    const rowBytes = bpr(gw)
-    const bpg = gh * rowBytes
-    const data = font.fontData.value
-    const gc = data && bpg > 0 ? Math.floor(data.length / bpg) : 0
-    const maxPixelWidth = cols * gw
-    return wrapTextProportional(text, maxPixelWidth, (ch) => {
-      const gi = glyphCodeForChar(ch, cs) - start
-      if (isFixedWidth(ch.codePointAt(0)!)) return gw
-      return (gi >= 0 && gi < gc) ? glyphAdvance(font, gi) : gw
-    })
+    return wrapTextProportional(text, cols * gw, charAdvance(font))
   }, [text, cols, proportional, font?.fontData.value, font?.glyphMeta.value, font?.startChar.value, gw, gh, activeCharset])
 
   const { lines: wrappedLines, offsets, attrs, starts } = wrapResult
@@ -170,21 +157,9 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
   useEffect(renderCanvas, [renderCanvas])
 
   // Proportional fonts advance per glyph, so measure each character there;
-    // monospace uses the fixed cell width and needs no measuring function.
-  function proportionalAdvance(): ((ch: string) => number) | undefined {
-    if (proportional) {
-      const start = font?.startChar.value ?? 32
-      const rowBytes = bpr(gw)
-      const bpg = gh * rowBytes
-      const data = font?.fontData.value
-      const gc = data && bpg > 0 ? Math.floor(data.length / bpg) : 0
-      const cs = font?.charset.value ?? 'zx'
-      return (ch: string) => {
-        if (isFixedWidth(ch.codePointAt(0)!)) return gw
-        const gi = glyphCodeForChar(ch, cs) - start
-        return (font && gi >= 0 && gi < gc) ? glyphAdvance(font, gi) : gw
-      }
-    }
+  // monospace uses the fixed cell width and needs no measuring function
+  function proportionalAdvance() {
+    return proportional && font ? charAdvance(font) : undefined
   }
 
   function hitTest(clientX: number, clientY: number): number {
@@ -326,12 +301,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
     })
     canvas.toBlob(blob => {
       if (blob) {
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '') + '-preview.png'
-        a.click()
-        URL.revokeObjectURL(url)
+        download(blob, font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '') + '-preview.png')
       }
       renderCanvas()
     }, 'image/png')

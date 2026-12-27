@@ -6,6 +6,7 @@ import { type FontInstance } from '../store'
 import { exportSource, SOURCE_FORMATS, type SourceFormat } from '../fileFormats/sourceExport'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
+import { download } from '../download'
 
 interface Props {
   font: FontInstance
@@ -31,12 +32,7 @@ export function SourceExportDialog({ font, onClose }: Props) {
   function handleDownload() {
     const base = font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '')
     const blob = new Blob([source], { type: 'text/plain' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = base + fmt.ext
-    a.click()
-    URL.revokeObjectURL(url)
+    download(blob, base + fmt.ext)
   }
 
   const title = `Download as Source Code - ${font.fileName.value}`

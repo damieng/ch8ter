@@ -2,7 +2,7 @@
 export function bpr(w: number): number { return Math.ceil(w / 8) }
 
 /** Bytes per glyph for given pixel dimensions. */
-export function bpg(w: number, h: number): number { return h * bpr(w) }
+export function glyphByteSize(w: number, h: number): number { return h * bpr(w) }
 
 /** Read bit `x` from `data` starting at byte offset `offset`. */
 export function getBit(data: Uint8Array, offset: number, x: number): boolean {

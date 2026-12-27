@@ -42,7 +42,7 @@
 //     If flag bit 2 is set, font data WORDs are in Motorola (BE) byte order.
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 
 export interface GdosFontParseResult {
   fontData: Uint8Array
@@ -170,7 +170,7 @@ export function parseGdosFont(buf: ArrayBuffer): GdosFontParseResult {
 
   // --- Extract glyphs into fixed-width grid ---
   const rowBytes = bpr(maxWidth)
-  const bpg = formHeight * rowBytes
+  const bpg = glyphByteSize(maxWidth, formHeight)
   const fontData = new Uint8Array(numChars * bpg)
   const populated = new Set<number>()
   const glyphMeta: (GlyphMeta | null)[] = new Array(numChars).fill(null)

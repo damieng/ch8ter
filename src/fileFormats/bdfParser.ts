@@ -1,6 +1,6 @@
 // Parse BDF (Bitmap Distribution Format) font files into our internal format.
 
-import { bpr, setBit } from '../bitUtils'
+import { bpr, setBit, glyphByteSize } from '../bitUtils'
 import type { FontColor } from '../fontColor'
 import { levelsToColor } from './inkLevels'
 
@@ -147,7 +147,7 @@ export function parseBdf(text: string): BdfParseResult {
   const totalGlyphs = maxEnc - minEnc + 1
   if (totalGlyphs > 65536) throw new Error(`BDF encoding range too large (${minEnc}..${maxEnc}, ${totalGlyphs} slots). Maximum is 65536 glyphs.`)
   const rowBytes = bpr(cellW)
-  const bpg = cellH * rowBytes
+  const bpg = glyphByteSize(cellW, cellH)
   const fontData = new Uint8Array(totalGlyphs * bpg)
   const encodings = new Array<number>(totalGlyphs)
   const glyphMetaArr: (GlyphMeta | null)[] = new Array(totalGlyphs).fill(null)

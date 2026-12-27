@@ -22,6 +22,7 @@ import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser
 import { matchCom, type ComFont, type ComMatch } from './fileFormats/comOpener'
 import { detectTiles } from './fileFormats/tiles'
 import { isBmFont } from './fileFormats/bmFontParser'
+import { glyphByteSize } from './bitUtils'
 
 /** A font ready to be added, plus the codepage to remember as the default. */
 export interface FontDescriptor {
@@ -112,7 +113,7 @@ function openFon(name: string, buf: ArrayBuffer): OpenOutcome {
     startChar: f.fnt.startChar,
     width: f.fnt.glyphWidth,
     height: f.fnt.glyphHeight,
-    numChars: f.fnt.fontData.length / (f.fnt.glyphHeight * Math.ceil(f.fnt.glyphWidth / 8)),
+    numChars: f.fnt.fontData.length / glyphByteSize(f.fnt.glyphWidth, f.fnt.glyphHeight),
     fontData: f.fnt.fontData,
     baseline: f.fnt.baseline,
     meta: f.fnt.meta,
@@ -356,8 +357,7 @@ export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome 
 
 /** Adapt a single .com font to the shape the generic font path expects. */
 function comFontToConversionData(result: ComFont, match: ComMatch): FontConversionData {
-  const bpr = Math.ceil(result.glyphWidth / 8)
-  const bpg = result.glyphHeight * bpr
+  const bpg = glyphByteSize(result.glyphWidth, result.glyphHeight)
   return {
     fontData: result.fontData,
     glyphWidth: result.glyphWidth,
@@ -381,8 +381,7 @@ function comFontToConversionData(result: ComFont, match: ComMatch): FontConversi
 
 /** Adapt one TTF sbit strike to the shape the generic font path expects. */
 function sbitStrikeToConversionData(s: SbitStrike, name: string): FontConversionData {
-  const bpr = Math.ceil(s.glyphWidth / 8)
-  const bpg = s.glyphHeight * bpr
+  const bpg = glyphByteSize(s.glyphWidth, s.glyphHeight)
   return {
     fontData: s.fontData,
     glyphWidth: s.glyphWidth,

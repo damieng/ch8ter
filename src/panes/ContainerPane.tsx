@@ -8,7 +8,7 @@ import {
   type FontContainer, type ContainerFont, type ContainerMeta,
 } from '../store'
 import { ContainerPropertiesDialog } from '../dialogs/ContainerPropertiesDialog'
-import { bpr } from '../bitUtils'
+import { bpr, glyphByteSize } from '../bitUtils'
 import { C64_ROM } from '../fileFormats/screenFontParser'
 import { drawGlyphToCtx } from '../drawGlyph'
 
@@ -20,7 +20,7 @@ function FontPreview({ cf }: { cf: ContainerFont }) {
     const ctx = canvas.getContext('2d')!
     const { fontData, width: gw, height: gh, startChar } = cf
     const rowBytes = bpr(gw)
-    const bpg = gh * rowBytes
+    const bpg = glyphByteSize(gw, gh)
     const gc = bpg > 0 ? Math.floor(fontData.length / bpg) : 0
     const text = 'ABCabc'
     canvas.width = text.length * gw

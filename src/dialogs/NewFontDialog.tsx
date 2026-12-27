@@ -3,7 +3,7 @@ import { Button, Choice, ControlGroup } from '../components/Controls'
 import { Select } from '../components/Dropdown'
 import { useId, useState } from 'preact/hooks'
 import { type Charset, openFont } from '../store'
-import { bpr } from '../bitUtils'
+import { glyphByteSize } from '../bitUtils'
 import { starterPalette } from '../palette'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
@@ -62,8 +62,7 @@ export function NewFontDialog({ onClose }: Props) {
 
   function handleCreate() {
     const cp = CODEPAGES.find(c => c.value === codepage)!
-    const rowBytes = bpr(width)
-    const bpg = height * rowBytes
+    const bpg = glyphByteSize(width, height)
     const data = new Uint8Array(cp.glyphCount * bpg)
     openFont(
       data, 'untitled', cp.startChar, width, height,

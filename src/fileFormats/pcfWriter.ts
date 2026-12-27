@@ -1,6 +1,6 @@
 // Write PCF (Portable Compiled Format) font files.
 
-import { bpr } from '../bitUtils'
+import { bpr, glyphByteSize } from '../bitUtils'
 import { isGlyphEmpty } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 
@@ -26,7 +26,7 @@ function pad4(n: number): number { return (n + 3) & ~3 }
 export function writePcf(params: FontWriteData): Uint8Array {
   const { fontData, glyphWidth: w, glyphHeight: h, startChar, glyphCount, baseline, meta, glyphMeta, fontName } = params
   const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
 
   // Collect non-empty glyphs (keep space)
   const included: { srcIdx: number; cp: number }[] = []

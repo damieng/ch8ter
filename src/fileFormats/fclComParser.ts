@@ -4,7 +4,7 @@
 // Layout: docs/formats/HP-FCL-COM.md
 
 import type { Charset } from '../charsets'
-import { bpr } from '../bitUtils'
+import { bpr, glyphByteSize } from '../bitUtils'
 
 export interface FclComParseResult {
   fontData: Uint8Array
@@ -83,7 +83,7 @@ export function parseFclCom(buf: ArrayBuffer): FclComParseResult[] {
       font = fonts.get(key)
       if (!font) {
         font = {
-          fontData: new Uint8Array(GLYPHS * cell.height * bpr(cell.width)),
+          fontData: new Uint8Array(GLYPHS * glyphByteSize(cell.width, cell.height)),
           startChar: 0,
           glyphWidth: cell.width,
           glyphHeight: cell.height,

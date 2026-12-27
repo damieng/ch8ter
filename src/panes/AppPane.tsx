@@ -47,6 +47,7 @@ import { SubMenu } from "../components/SubMenu"
 import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
 import { decodePng } from "../pngDecode"
+import { glyphByteSize } from '../bitUtils'
 
 const APP_VERSION = __APP_VERSION__
 
@@ -333,7 +334,7 @@ export function AppPane() {
 
       if (desc.pages.length === 1) {
         const built = build(desc.pages[0].id)
-        const bpg = built.glyphHeight * Math.ceil(built.glyphWidth / 8)
+        const bpg = glyphByteSize(built.glyphWidth, built.glyphHeight)
         applyLoadResult(name, {
           fontData: built.fontData,
           color: built.color,

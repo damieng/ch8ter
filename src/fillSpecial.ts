@@ -1,4 +1,4 @@
-import { bpg, bpr, getBit, setBit } from './bitUtils'
+import { glyphByteSize, bpr, getBit, setBit } from './bitUtils'
 import { CHARSETS, cpToUnicode, type Charset } from './charsets'
 import { platformGlyph } from './commonGlyphs'
 import { isGlyphEmpty } from './fileFormats/glyphUtils'
@@ -20,7 +20,7 @@ export interface SpecialGlyph {
 // axis if it cannot fit, combining ink so thin strokes don't disappear.
 function fitGlyph(source: Uint8Array, width: number, height: number): Uint8Array {
   if (width === 8 && height === 8) return source
-  const result = new Uint8Array(bpg(width, height))
+  const result = new Uint8Array(glyphByteSize(width, height))
   const stride = bpr(width)
   function position(pixel: number, size: number) {
     return size >= 8 ? pixel + Math.floor((size - 8) / 2) : Math.floor((pixel + 0.5) * size / 8)

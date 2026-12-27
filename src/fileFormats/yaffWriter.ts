@@ -1,6 +1,6 @@
 // Write .yaff (Yet Another Font Format) bitmap font files.
 
-import { bpr, getBit } from '../bitUtils'
+import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import { isGlyphEmpty } from './glyphUtils'
 import { inkLevels } from './inkLevels'
 import type { FontWriteData } from '../fontSave'
@@ -8,7 +8,7 @@ import type { FontWriteData } from '../fontSave'
 export function writeYaff(params: FontWriteData): string {
   const { fontData, glyphWidth: w, glyphHeight: h, startChar, glyphCount, baseline, glyphMeta, fontName: name } = params
   const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
   const lines: string[] = []
   const levels = inkLevels(params.color)
   const max = levels ? 2 ** levels.bits - 1 : 1

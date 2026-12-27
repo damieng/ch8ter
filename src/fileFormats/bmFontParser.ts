@@ -4,7 +4,7 @@
 // and binary. A descriptor references one or more PNG or TGA texture pages
 // that hold the actual glyph pixels.
 
-import { setBit } from '../bitUtils'
+import { setBit, glyphByteSize } from '../bitUtils'
 import type { FontColor } from '../fontColor'
 import { indexColors, isSmoothedInk, TRANSPARENT_BACKGROUND } from './pngImport'
 
@@ -319,7 +319,7 @@ export function buildFontFromPage(
   const cellW = Math.max(1, ...chars.map(c => left(c) + c.width))
   const cellH = Math.max(1, ...chars.map(c => top(c) + c.height))
   const bpr = Math.ceil(cellW / 8)
-  const bpg = cellH * bpr
+  const bpg = glyphByteSize(cellW, cellH)
   const fontData = new Uint8Array(span * bpg)
   const pixels = page && new Uint8Array(span * cellW * cellH)
   const populated = new Set<number>()

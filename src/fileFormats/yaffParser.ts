@@ -4,7 +4,7 @@
 // give a number of levels and put hex digits between the two. Indented key:value
 // lines give the glyph's bearings and its height above the baseline.
 
-import { bpr, setBit } from '../bitUtils'
+import { bpr, setBit, glyphByteSize } from '../bitUtils'
 import type { FontColor } from '../fontColor'
 import type { GlyphMeta } from './bdfParser'
 import { levelsToColor } from './inkLevels'
@@ -137,7 +137,7 @@ export function parseYaff(text: string): YaffParseResult {
   const totalSlots = maxCp - minCp + 1
   if (totalSlots > 65536) throw new Error(`Yaff codepoint range too large (${minCp}..${maxCp}, ${totalSlots} slots). Maximum is 65536 glyphs.`)
   const rowBytes = bpr(glyphWidth)
-  const bpg = glyphHeight * rowBytes
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
   if (totalSlots * bpg > MAX_FONT_BYTES) throw new Error(`YAFF cell too large (${glyphWidth}×${glyphHeight})`)
   const fontData = new Uint8Array(totalSlots * bpg)
   const glyphMeta: (GlyphMeta | null)[] = new Array(totalSlots).fill(null)

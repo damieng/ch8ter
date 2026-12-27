@@ -1,13 +1,13 @@
 // Write .draw bitmap font files.
 
-import { bpr, getBit } from '../bitUtils'
+import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import { isGlyphEmpty } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 
 export function writeDraw(params: FontWriteData): string {
   const { fontData, glyphWidth: w, glyphHeight: h, startChar, glyphCount } = params
   const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
   const lines: string[] = []
 
   for (let i = 0; i < glyphCount; i++) {

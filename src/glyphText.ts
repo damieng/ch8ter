@@ -13,7 +13,7 @@
 // Keeping the colors in the text means they survive a trip through another
 // browser tab, and the shape still reads as a shape in a text editor.
 
-import { setBit, bpr } from './bitUtils'
+import { bpr, setBit, glyphByteSize } from './bitUtils'
 import { type PaletteColor, DEFAULT_INK, cssColor, isFullText, nearestEntry } from './fontColor'
 import { type FontInstance } from './fontModel'
 import { newInkIndex, pixelColor } from './fontOps'
@@ -80,7 +80,7 @@ export function parseGlyphText(font: FontInstance, text: string) {
     }
   }
 
-  const ink = new Uint8Array(h * bpr(w))
+  const ink = new Uint8Array(glyphByteSize(w, h))
   const indices = new Uint8Array(w * h)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
