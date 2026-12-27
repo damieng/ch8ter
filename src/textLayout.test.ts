@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   wrapText, wrapTextProportional, cursorPosition, selectedCells,
-  glyphBounds, propCharAdvance, INVERSE_CHAR,
-} from './textLayout'
+  glyphBounds, propCharAdvance, INVERSE_CHAR, moveCaret, type CaretKey } from './textLayout'
 import { setBit, bpr } from './bitUtils'
 
 describe('wrapText (fixed width)', () => {
@@ -201,5 +200,36 @@ describe('propCharAdvance', () => {
   it('gives unmapped characters a minimum width', () => {
     // A character outside the font's range
     expect(propCharAdvance('\u4e2d', makeData(), 32, 96, 6, 1)).toBe(2)
+  })
+})
+
+describe('moveCaret', () => {
+  const text = 'hello world\n\nab\nabcdefgh'
+  const wrap = wrapText(text, 8)
+  const move = (offset: number, key: CaretKey, goalX?: number) => moveCaret(wrap, offset, text.length, key, goalX)
+
+  it('moves down a drawn line, keeping the column', () => {
+    expect(wrap.lines).toEqual(['hello ', 'world', '', 'ab', 'abcdefgh'])
+    expect(move(2, 'ArrowDown').offset).toBe(8)
+    expect(move(8, 'ArrowUp').offset).toBe(2)
+  })
+
+  it('stops on empty lines and remembers the column past short ones', () => {
+    const empty = move(10, 'ArrowDown')
+    expect(empty).toMatchObject({ offset: 12, row: 2 })
+    expect(cursorPosition(wrap.offsets, 12, text.length, wrap.starts)).toEqual({ row: 2, col: 0 })
+    const short = move(empty.offset, 'ArrowDown', empty.goalX)
+    expect(short.offset).toBe(15)
+    expect(move(short.offset, 'ArrowDown', short.goalX).offset).toBe(20)
+  })
+
+  it('stays on a soft-wrapped line when going to its end', () => {
+    expect(move(0, 'End').offset).toBe(5)
+    expect(move(8, 'Home').offset).toBe(6)
+  })
+
+  it('goes to the start or end of the text beyond the first and last lines', () => {
+    expect(move(3, 'ArrowUp').offset).toBe(0)
+    expect(move(17, 'ArrowDown').offset).toBe(text.length)
   })
 })
