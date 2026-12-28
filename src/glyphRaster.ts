@@ -277,19 +277,29 @@ function fillGradient(r: Raster, step: GradientStep, scale: number, { inks, marg
   const bandAt = bandFinder(own.right - own.left + 1, bottom - top, step.angle, step.bands)
   const bands = bandColors(step.stops, step.bands).map(hex => inks.filled(step.part, hex))
   const { dither } = step
-  return {
-    ...r, px: r.px.map((p, i) => {
-      if (!isPart(p)) return p
-      const x = i % r.w
-      const y = Math.floor(i / r.w)
-      if (!dither) return bands[bandAt(x - own.left, y - top)]
-      // By whole pixels, also on the finer grid, and in step with the cell so that the pattern runs on into the next glyph
-      const column = Math.floor(x / scale)
-      const row = Math.floor(y / scale)
-      const middle = (n: number) => (n + 0.5) * scale - 0.5
-      return bands[bandAt(middle(column) - own.left, middle(row) - top, ditherAt(dither, column - margin.x, row - margin.y))]
-    }),
+  if (!dither) return { ...r, px: r.px.map((p, i) => isPart(p) ? bands[bandAt(i % r.w - own.left, Math.floor(i / r.w) - top)] : p) }
+
+  // By whole pixels, also on the finer grid, and in step with the cell so that the pattern runs on into the next glyph
+  const pixel = (n: number) => Math.floor(n / scale)
+  const middle = (n: number) => (n + 0.5) * scale - 0.5
+  const bandOf = (column: number, row: number, mix?: number) => bandAt(middle(column) - own.left, middle(row) - top, mix)
+  const dithered = (column: number, row: number, shift: number) => bandOf(column, row, ditherAt(dither, column - margin.x, row - margin.y + shift))
+
+  // Bands of an even height can fall on just the rows of the pattern that leave their edges straight. The next row of it mixes them.
+  const [firstRow, lastRow] = [pixel(top), pixel(bottom - 1)]
+  const firstColumn = pixel(own.left)
+  // At least as wide as the pattern, so that narrow letters agree with the rest
+  const lastColumn = Math.max(pixel(own.right), firstColumn + dither - 1)
+  const mixes = (shift: number) => {
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let column = firstColumn; column <= lastColumn; column++) {
+        if (dithered(column, row, shift) !== bandOf(column, row)) return true
+      }
+    }
+    return false
   }
+  const shift = !mixes(0) && mixes(1) ? 1 : 0
+  return { ...r, px: r.px.map((p, i) => isPart(p) ? bands[dithered(pixel(i % r.w), pixel(Math.floor(i / r.w)), shift)] : p) }
 }
 
 /** Rounds halves away from zero, so that opposite directions mirror each other. */

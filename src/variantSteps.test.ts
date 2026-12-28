@@ -95,6 +95,33 @@ describe('gradient', () => {
     expect(drawn(font, { steps: [step, { type: 'shadow', x: 3, y: 1, style: 'copy', color: GREEN }] })).toEqual(rows)
   })
 
+  it('dithers whichever row the letters start on', () => {
+    const step: Step = { type: 'gradient', part: 'letter', stops: RED_BLUE, bands: 2, angle: 180, span: 'glyph', dither: 2 }
+    const blank = '....'
+    const letter = Array.from({ length: 6 }, () => '####')
+    const isMixed = (row: string) => row.includes('r') && row.includes('b')
+    for (const bands of [2, 3]) {
+      for (const antialias of [0, 50]) {
+        for (const above of [0, 1]) {
+          const font = fontOf([...Array(above).fill(blank), ...letter], 4, 8)
+          const stops = bands === 2 ? RED_BLUE : [{ color: RED, at: 0 }, { color: BLUE, at: 50 }, { color: RED, at: 100 }]
+          expect(drawn(font, { steps: [{ ...step, bands, stops }], antialias }).filter(isMixed).length).toBeGreaterThan(1)
+        }
+      }
+    }
+  })
+
+  it('dithers a narrow letter in step with a wide one', () => {
+    const step: Step = { type: 'gradient', part: 'letter', stops: RED_BLUE, bands: 2, angle: 180, span: 'capitals', dither: 2 }
+    const lines = (row: string) => {
+      const font = fontOf(Array.from({ length: 6 }, () => row), 4, 8)
+      font.baseline.value = 6
+      font.capHeight.value = 6
+      return drawn(font, { steps: [step] }).map(r => r[1])
+    }
+    expect(lines('.#..')).toEqual(lines('####'))
+  })
+
   const steps = (part: 'letter' | 'outline', span: 'capitals' | 'glyph' = 'glyph'): Step[] => [
     { type: 'outline', keep: true, color: GREEN },
     { type: 'gradient', part, stops: RED_BLUE, bands: 2, angle: 180, span },
