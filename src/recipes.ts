@@ -159,6 +159,14 @@ export const BUILT_IN_RECIPES: Recipe[] = [
     ],
   },
   {
+    ...EMPTY_RECIPE, name: 'Ember', steps: [
+      { type: 'outline', keep: true, color: '#62615f' },
+      { type: 'shadow', x: 1, y: 1, style: 'solid', color: '#aab5c3' },
+      { type: 'gradient', part: 'letter', stops: [{ color: '#facc15', at: 0 }, { color: '#dc2626', at: 100 }], bands: 8, angle: 309, span: 'capitals', dither: 2 },
+      { type: 'highlight', round: false, size: 1, x: -1, y: -1, color: '#ffffff80' },
+    ],
+  },
+  {
     ...EMPTY_RECIPE, name: 'Bubblegum', steps: [
       { type: 'weight', x: 1, y: 0 },
       {
@@ -174,7 +182,6 @@ export const BUILT_IN_RECIPES: Recipe[] = [
   },
   {
     ...EMPTY_RECIPE, name: 'Slime', steps: [
-      { type: 'weight', x: 1, y: 0 },
       // Before the colors, so that no drip takes its color from the shine
       { type: 'drip', length: 4, width: 1, amount: 50, pattern: 1, color: null },
       {
