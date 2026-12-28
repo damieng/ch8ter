@@ -336,17 +336,19 @@ export function StopsField({ label, stops, selected, open, track, barRef, onSele
   )
 }
 
-export function ColorField({ label, value, disabled, onChange }: {
+export function ColorField({ label, value, showValue, disabled, onChange }: {
   label: string
   value: string
+  /** Has the color code beside it, for a row that has the label already. */
+  showValue?: boolean
   disabled?: boolean
   onChange: (value: string) => void
 }) {
   return (
     <label class="field-option">
-      <input class="field-input" type="color" title={label} value={value}
+      <input class="field-input" type="color" title={label} aria-label={showValue ? label : undefined} value={value}
         disabled={disabled} onInput={e => onChange(e.currentTarget.value)} />
-      {label}
+      {showValue ? <span data-technical>{value}</span> : label}
     </label>
   )
 }

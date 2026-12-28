@@ -266,28 +266,14 @@ textarea.field-input { flex: 1; resize: none; padding: 12px; white-space: pre; }
 .field-input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 
 /* In a labelled row, options start at the same edge as the sliders and buttons in other rows,
-   and a color is a button with a chip in it. */
+   and a color fills its whole swatch, with its code beside it. */
 .field-body > .field-option { padding-inline: 0; }
-.field-body > .field-option:has([type="checkbox"]):hover { background: none; }
-.field-body > .field-option:has([type="color"]) {
-  padding-inline: var(--control-pad);
-  gap: 6px;
-  border: 1px solid var(--field-edge);
-  background: var(--field-face);
-}
-.field-body > .field-option:has([type="color"]:enabled):hover { border-color: var(--control-muted); background: var(--control-hover); }
-.field-body > .field-option > [type="color"] {
-  flex: none;
-  width: 14px;
-  min-width: 0;
-  height: 14px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 2px;
-  overflow: hidden;
-}
+.field-body > .field-option:is(:has([type="checkbox"]), :has([type="color"])):hover { background: none; }
+.field-body > .field-option > [type="color"] { flex: none; width: 40px; height: 24px; min-height: 0; padding: 0; overflow: hidden; }
 .field-body > .field-option > [type="color"]::-webkit-color-swatch { border: 0; border-radius: 0; }
+.field-body > .field-option > [type="color"]::-moz-color-swatch { border: 0; border-radius: 0; }
 .field-body > .field-option > [type="color"]:focus-visible { outline: none; }
+.field-option [data-technical] { font-family: var(--font-mono); font-size: 12px; }
 
 .property-row { display: flex; align-items: center; gap: var(--control-gap); }
 .property-row .field { flex: 1; }

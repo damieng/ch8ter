@@ -44,6 +44,7 @@ export const BUILT_IN_RECIPES: Recipe[] = [
     ...EMPTY_RECIPE, name: 'Arcade Title', steps: [
       { type: 'weight', x: 1, y: 0 },
       { type: 'gradient', part: 'letter', stops: [{ color: '#facc15', at: 0 }, { color: '#dc2626', at: 100 }], bands: 4, angle: 180, span: 'capitals' },
+      { type: 'shine', x: -1, y: -1, inset: 1, size: 1, glow: 40, color: '#ffffff80' },
       { type: 'outline', keep: true, color: '#1e293b' },
       { type: 'shadow', x: 2, y: 2, style: 'solid', color: '#334155' },
     ],

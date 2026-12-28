@@ -177,7 +177,7 @@ function InkRow({ color, fallback, onChange }: { color: string | null; fallback:
   const choose = (next: string) => { setLast(next); onChange(next) }
   return <>
     <Row label="Color">
-      <ColorField label="Custom" value={shown.slice(0, 7)} disabled={color === null} onChange={hex => choose(recolor(shown, hex))} />
+      <ColorField label="Color" showValue value={shown.slice(0, 7)} disabled={color === null} onChange={hex => choose(recolor(shown, hex))} />
       <CheckboxField label="Same as shape" checked={color === null} onChange={same => onChange(same ? null : last)} />
     </Row>
     <OpacityRow color={shown} disabled={color === null} onChange={choose} />
@@ -247,7 +247,7 @@ function GradientFields({ step, onChange }: { step: GradientStep; onChange: (ste
       <AnchoredPopup label={`Color ${selected + 1}`} owner={bar} anchor={() => handleRect(bar.current!, stop.at)} onClose={refocus => close(refocus ? selected : undefined)}>
         <Settings>
           <Row label="Color">
-            <ColorField label="Custom" value={stop.color.slice(0, 7)} onChange={hex => changeStop(selected, { color: recolor(stop.color, hex) })} />
+            <ColorField label="Color" showValue value={stop.color.slice(0, 7)} onChange={hex => changeStop(selected, { color: recolor(stop.color, hex) })} />
             <ControlGroup label="Add or remove">
               <Button icon={<Plus />} label="Add Color" disabled={isFull} onClick={() => addStop(widestGap(stops))} />
               <Button icon={<X />} label="Remove Color" disabled={stops.length <= LIMITS.stops.min} onClick={() => {
@@ -289,7 +289,7 @@ function InnerFields({ step, onChange }: { step: InnerStep; onChange: (step: Ste
         onChange={offset => onChange({ ...step, ...offset })} />
     )}
     <Row label="Color">
-      <ColorField label="Custom" value={color.slice(0, 7)} onChange={hex => onChange({ ...step, color: recolor(color, hex) })} />
+      <ColorField label="Color" showValue value={color.slice(0, 7)} onChange={hex => onChange({ ...step, color: recolor(color, hex) })} />
     </Row>
     <OpacityRow color={color} onChange={next => onChange({ ...step, color: next })} />
   </>
@@ -320,7 +320,7 @@ function ShineFields({ step, onChange }: { step: ShineStep; onChange: (step: Ste
       <RangeField label="Glow" {...LIMITS.glow} step={5} value={glow} formatted={glow ? `${glow}%` : 'Off'} onChange={n => onChange({ ...step, glow: n })} />
     </Row>
     <Row label="Color">
-      <ColorField label="Custom" value={color.slice(0, 7)} onChange={hex => onChange({ ...step, color: recolor(color, hex) })} />
+      <ColorField label="Color" showValue value={color.slice(0, 7)} onChange={hex => onChange({ ...step, color: recolor(color, hex) })} />
     </Row>
     <OpacityRow color={color} onChange={next => onChange({ ...step, color: next })} />
   </>
@@ -367,7 +367,7 @@ function StepFields({ step, fraction, onChange }: { step: Step; fraction: boolea
     case 'fill': return <>
       <PartRow part={step.part} onChange={part => onChange({ ...step, part })} />
       <Row label="Color">
-        <ColorField label="Custom" value={step.color.slice(0, 7)} onChange={hex => onChange({ ...step, color: recolor(step.color, hex) })} />
+        <ColorField label="Color" showValue value={step.color.slice(0, 7)} onChange={hex => onChange({ ...step, color: recolor(step.color, hex) })} />
       </Row>
       <OpacityRow color={step.color} onChange={color => onChange({ ...step, color })} />
     </>
