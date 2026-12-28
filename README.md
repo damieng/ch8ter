@@ -93,7 +93,7 @@ Variable fonts are saved without color. All options use the font's character map
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
 - Paint in color: choose **Color** when creating a font, or **Color** in **Tools → Create Variant...** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Mono** there opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
-- Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Alt+click picks one for that mouse button
+- Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Ctrl+click or Alt+click picks one for that mouse button. Picking a transparent pixel makes the button erase
 - Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. The ZX Spectrum Next has 512 colors, too many to list, so with its palette the sliders snap to the nearest one as you move them. A font holds up to 255 colors
 - **Load Palette...** in the same menu opens GIMP (`.gpl`), JASC and Windows (`.pal`), Photoshop (`.act`), Lospec (`.hex`) and Paint.NET (`.txt`) palettes, and the bare `.pal` files that console emulators use. **Save Palette** writes `.gpl`, `.pal` or `.hex`. These files don't keep opacity
 - Starting on a pixel that already has the button's color erases it. The checkered swatch erases, and so does holding Ctrl+Shift with either button and any tool. Fill replaces one connected color
@@ -177,7 +177,7 @@ Choose **Color → All Colors** to import a color font. This is selected for you
 | Ctrl+Arrow | Navigate between glyphs in the grid |
 | Arrow keys | Shift active glyph pixels in that direction |
 | Delete | Clear active glyph |
-| Alt+Click | Pick a color for that mouse button from a color font in the pixel editor |
+| Ctrl+Click or Alt+Click | Pick a color for that mouse button from a color font in the pixel editor |
 | Ctrl+Shift+Drag | Erase in the pixel editor |
 | Any character | Jump to that glyph in the grid |
 
