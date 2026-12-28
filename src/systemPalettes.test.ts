@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SYSTEM_PALETTES, paletteLayout, samplePalette } from './systemPalettes'
+import { COLOR_SYSTEMS } from './colorSystems'
+import { TRANSPARENT } from './fontColor'
+import { SYSTEM_PALETTES, paletteLayout, samplePalette, snapMixed, snapsMixed } from './systemPalettes'
 
 const system = (name: string) => SYSTEM_PALETTES.find(s => s.name.includes(name))!
 
@@ -33,5 +35,29 @@ describe('palette layout', () => {
     expect(paletteLayout({ name: 'Commodore 64', colors })).toEqual([colors])
     expect(samplePalette({ name: 'Mine', colors }, 8)).toEqual(colors)
     expect(samplePalette(system('Atari'), 8)).toHaveLength(8)
+  })
+})
+
+describe('ZX Spectrum Next palette', () => {
+  const next = system('Next')
+  const color = { pixels: new Uint8Array(), palette: [TRANSPARENT], swatches: next }
+
+  it('has every 9-bit color, and stays out of the preview colors', () => {
+    expect(new Set(next.colors).size).toBe(512)
+    expect(COLOR_SYSTEMS.some(s => s.name === next.name)).toBe(false)
+    expect(samplePalette(next, 8)).toHaveLength(8)
+  })
+
+  it('is the only one that mixed colors snap to', () => {
+    expect(SYSTEM_PALETTES.filter(snapsMixed)).toEqual([next])
+    // A palette from a file lists its colors, however many it has
+    expect(snapsMixed({ name: 'Mine', colors: next.colors })).toBe(false)
+  })
+
+  it('snaps a mixed color and keeps its opacity', () => {
+    expect(snapMixed(color, 0xfe0203ff)).toBe(0xff0000ff)
+    expect(snapMixed(color, 0x6c93b480)).toBe(0x6d92b680)
+    expect(snapMixed({ ...color, swatches: system('Atari') }, 0xfe0203ff)).toBe(0xfe0203ff)
+    expect(snapMixed({ ...color, swatches: undefined }, 0xfe0203ff)).toBe(0xfe0203ff)
   })
 })

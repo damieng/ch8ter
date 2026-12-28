@@ -61,12 +61,13 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | X11 PCF | `.pcf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
 | Yaff | `.yaff` | ✓ | ✓ | Keeps advance widths and the baseline. Reads and writes grayscale at 4, 16 and 256 levels |
 | ZX Spectrum FZX | `.fzx` | ✓ | ✓ | Proportional spacing |
+| [ZX Spectrum Next FoaK](docs/formats/FOK.md) | `.fok` | ✓ | ✓ | 128 8×8 characters in up to 15 colors, with one or more palettes. Several palettes open as a container |
 | ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
 | Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
 
-**Save Container As** (the download icon above a collection) saves every listed font in one file. The menu puts the source format first when available. Depending on the collection, you can choose Windows FON, DOS CPI, Fonts4OS5 PRC, GEOS CVT, Spectrum TAP or a disk image. Opening a row makes an independent copy. Edits to that copy stay in its font window.
+**Save Container As** (the download icon above a collection) saves every listed font in one file. The menu puts the source format first when available. Depending on the collection, you can choose Windows FON, DOS CPI, Fonts4OS5 PRC, GEOS CVT, Spectrum TAP, FoaK or a disk image. Opening a row makes an independent copy. Edits to that copy stay in its font window.
 
 For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original file, including grayscale resources. Use the original PRC when opening a collection for the first time in this version. Older workspace snapshots only contain the monochrome bitmaps.
 
@@ -75,6 +76,8 @@ For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original 
 **Save As → Image** offers **Raw Bitmap** (`.bin`) for any glyph size, **PNG...** for a configurable tile sheet and **BMFont** for an AngelCode descriptor (`.fnt`) and its texture atlas (`.png`). For 8×8 glyphs, **Save As → ZX Spectrum** also offers **ZX Spectrum Bitmap** (`.ch8`).
 
 **Save As → Nintendo** saves **Game Boy Tiles** and **NES Tiles**. They store which of 3 colors each pixel uses, but not the colors, so a font reopens in shades of the text color. To read tiles from any other file, rename it to `.bin` and choose the pixel format in the import window.
+
+For 8×8 glyphs, **Save As → ZX Spectrum** offers **ZX Spectrum Next FoaK**. Colors change to the nearest of the 512 the Next can show. To see them as you draw, choose **ZX Spectrum Next** in the **Palette** menu. A file with several palettes lists the font once for each. Saving any of them also writes the other palettes, unless you have changed that font to another machine's palette.
 
 **Save As → Text → Source Code...** opens the source code dialog for C, C#, Rust, TypeScript, BASIC and assembly.
 
@@ -91,7 +94,7 @@ Variable fonts are saved without color. All options use the font's character map
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
 - Paint in color: choose **Color** when creating a font, or **Tools → Create Color Font** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Tools → Create Monochrome Font** opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
 - Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Alt+click picks one for that mouse button
-- Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. A font holds up to 255 colors
+- Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. The ZX Spectrum Next has 512 colors, too many to list, so with its palette the sliders snap to the nearest one as you move them. A font holds up to 255 colors
 - **Load Palette...** in the same menu opens GIMP (`.gpl`), JASC and Windows (`.pal`), Photoshop (`.act`), Lospec (`.hex`) and Paint.NET (`.txt`) palettes, and the bare `.pal` files that console emulators use. **Save Palette** writes `.gpl`, `.pal` or `.hex`. These files don't keep opacity
 - Starting on a pixel that already has the button's color erases it. The checkered swatch erases, and so does holding Ctrl+Shift with either button and any tool. Fill replaces one connected color
 - Adjustable zoom on both the pixel editor and the character grid
@@ -137,7 +140,7 @@ Variable fonts are saved without color. All options use the font's character map
 
 **Character sets**: ASCII, Amiga (ISO-8859-1), Amstrad CPC, Amstrad CP/M Plus, Atari 8-bit, Atari ST, BBC Micro, Commodore 64, DOS (CP437), DOS (CP850), DOS (CP852), ISO 8859-1 through 8859-16, MSX International, PalmOS 3.3, SAM Coupe, Windows-1252, ZX Spectrum
 
-**Color palettes**: Acorn BBC Micro, Amstrad CPC, Apple II, Atari 8-bit, Commodore 64, Commodore Plus/4, Commodore VIC-20, MSX (TMS9918), Nintendo NES, SEGA Master System, SAM Coupe, Sinclair QL, ZX Spectrum, Custom
+**Color palettes**: Acorn BBC Micro, Amstrad CPC, Apple II, Atari 8-bit, Commodore 64, Commodore Plus/4, Commodore VIC-20, MSX (TMS9918), Nintendo NES, SEGA Master System, SAM Coupe, Sinclair QL, ZX Spectrum, Custom. Fonts can also be drawn from the 512 colors of the ZX Spectrum Next
 
 ### PNG import & export
 
@@ -180,7 +183,7 @@ Batch convert fonts from the command line:
 ch8ter convert <input-file> <format> [output-file] [options]
 ```
 
-Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk`, `bas`, `gb` and `nes`.
+Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk`, `bas`, `gb`, `nes` and `fok`.
 
 Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
 

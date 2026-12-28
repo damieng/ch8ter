@@ -30,6 +30,7 @@ import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseCpcBasic } from './fileFormats/cpcBasicParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { type TileLayout, TILE_NAMES, detectTiles, glyphTileBytes, readTiles, tileStartChar } from './fileFormats/tiles'
+import { type FokPalette, fokPalettes, parseFok } from './fileFormats/fok'
 import { bdfCharsetMap } from './charsets'
 import { bpr, glyphByteSize } from './bitUtils'
 import type { FontColor } from './fontColor'
@@ -58,6 +59,8 @@ export interface FontConversionData {
   xHeight?: number
   capHeight?: number
   c64Rom?: Uint8Array
+  /** Every palette of the FOK file the font came from, so that saving can keep them. */
+  fokPalettes?: FokPalette[]
 }
 
 export type InputFormat = ScreenFormat | 'bin' | TileLayout | ComFormatId
@@ -343,6 +346,12 @@ export function loadFontFile(
       ...parseCpcBasic(new Uint8Array(buf)), glyphWidth: 8, glyphHeight: 8,
       fontName: name, detectedCharset: 'cpc',
     })
+  }
+
+  // The app opens the font in every palette, as a container
+  if (lower.endsWith('.fok')) {
+    const fonts = parseFok(buf)
+    return makeResult({ ...fonts[0], fontName: fonts[0].fontName || name, fokPalettes: fokPalettes(fonts) })
   }
 
   if (lower.endsWith('.bbc')) {

@@ -8,6 +8,11 @@ export interface ColorSystem {
   ramps?: boolean
 }
 
+/** A ZX Spectrum Next color, from its 9 bits of RRRGGGBBB. */
+export function nextColor(value: number): string {
+  return '#' + [6, 3, 0].map(shift => Math.round((value >> shift & 7) * 255 / 7).toString(16).padStart(2, '0')).join('')
+}
+
 export const COLOR_SYSTEMS: ColorSystem[] = [
   {
     name: 'Acorn BBC Micro',
