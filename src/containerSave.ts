@@ -8,10 +8,11 @@ import { writeFonLibrary } from './fileFormats/fonWriter'
 import { writePalmCollection } from './fileFormats/fonts4os5Writer'
 import { writeGeosCollection } from './fileFormats/geosWriter'
 import { writeTap } from './fileFormats/tapWriter'
+import { FOK_FORMAT, fokPalettes, writeFok } from './fileFormats/fok'
 import { C64_ROM } from './fileFormats/screenFontParser'
 import { writeC64Rom } from './fileFormats/screenFontWriter'
 
-export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt' | 'c64rom'
+export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt' | 'c64rom' | 'fok'
 
 // numChars can be the populated count, with gaps between characters.
 function glyphCount(f: ContainerFont) {
@@ -54,6 +55,7 @@ export function containerFormats({ fonts, format }: FontContainer): ContainerFor
   if (fonts.every(f => f.width === 8 && f.height === 8)) {
     if (format === C64_ROM && fonts.length === 2 && fonts.every(f => f.fontData.length === 2048))
       keys.push('c64rom')
+    if (format === FOK_FORMAT) keys.push('fok')
     const diskFonts = fonts.map(toWriter)
     if (canWriteDsk(diskFonts, 'cpc')) keys.push('cpcdsk')
     if (fonts.length <= 31 && fonts.every(f => inRange(f, 32, 255))) keys.push('ssd')
@@ -93,6 +95,8 @@ export function saveContainerFile(key: ContainerFormat, container: FontContainer
       }
       return rom
     }
+    // The entries are one font in several palettes
+    case 'fok': return writeFok({ ...fonts[0], color: entries[0].color ?? undefined, fokPalettes: fokPalettes(entries) })
     case 'fon': return writeFonLibrary(fonts)
     case 'cpi': return writeCpiCollection(fonts.map((font, i) => ({
       ...font, codepage: entries[i].codepage, deviceName: entries[i].deviceName,

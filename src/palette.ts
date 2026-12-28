@@ -132,8 +132,9 @@ export function swapPaint(font: FontInstance) {
 
 /**
  * Draw a color font from a palette, such as a computer's. Colors it has already
- * change to the nearest solid one, joining any that end up the same. Null
- * allows any color and changes none.
+ * change to the nearest solid one, joining any that end up the same. A font
+ * that is already within the palette keeps its entries as they are. Null allows
+ * any color and changes none.
  */
 export function execUseSwatches(font: FontInstance, swatches: Swatches | null) {
   const color = font.color.value
@@ -144,6 +145,11 @@ export function execUseSwatches(font: FontInstance, swatches: Swatches | null) {
     return
   }
   const targets = [TRANSPARENT, ...swatches.colors.map(c => ({ rgba: rgbaFromHex(c) }))]
+  const solid = new Set(targets.map(c => c.rgba))
+  if (color.palette.every((c, i) => i === 0 || c.text || solid.has(c.rgba))) {
+    if (!sameSwatches(swatches, color.swatches)) execPalette(font, name, { palette: color.palette, swatches })
+    return
+  }
   const palette: PaletteColor[] = []
   const byColor = new Map<number, number>()
   const map = color.palette.map((entry, i) => {
@@ -153,9 +159,7 @@ export function execUseSwatches(font: FontInstance, swatches: Swatches | null) {
     byColor.set(target.rgba, known)
     return known
   })
-  const same = palette.length === color.palette.length && palette.every((c, i) => c.rgba === color.palette[i].rgba)
-  if (!same) execPalette(font, name, { palette, map, swatches })
-  else if (!sameSwatches(swatches, color.swatches)) execPalette(font, name, { palette: color.palette, swatches })
+  execPalette(font, name, { palette, map, swatches })
 }
 
 /** What to save as the font's palette: the one it draws from, then its own colors that aren't in there. */

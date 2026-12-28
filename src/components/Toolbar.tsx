@@ -9,6 +9,7 @@ import { PngExportDialog } from '../dialogs/PngExportDialog'
 import { ErrorDialog } from '../dialogs/ErrorDialog'
 import { Dropdown } from './Dropdown'
 import { saveContainerFile, type ContainerFormat } from '../containerSave'
+import { FOK_FORMAT, fokPalettes } from '../fileFormats/fok'
 import { C64_ROM, screenOutputBase } from '../fileFormats/screenFontParser'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
 import { download } from '../download'
@@ -81,6 +82,8 @@ export function SaveBar({ font }: { font: FontInstance }) {
         const data = fontToConversionData(font)
         if (formatKey === 'c64rom' && container && container.format === C64_ROM)
           data.c64Rom = containerBytes('c64rom', container, font)
+        if (formatKey === 'fok' && container && container.format === FOK_FORMAT)
+          data.fokPalettes = fokPalettes(container.fonts)
         const result = await saveFontFileAsync(formatKey, data)
         const blobOpts = TEXT_FORMATS.has(formatKey) ? { type: 'text/plain' } : undefined
         const blobData = typeof result === 'string' ? result : result.buffer as ArrayBuffer

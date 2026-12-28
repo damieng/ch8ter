@@ -9,6 +9,7 @@ import {
 } from '../store'
 import { ContainerPropertiesDialog } from '../dialogs/ContainerPropertiesDialog'
 import { bpr, glyphByteSize } from '../bitUtils'
+import { FOK_FORMAT } from '../fileFormats/fok'
 import { C64_ROM } from '../fileFormats/screenFontParser'
 import { drawGlyphToCtx } from '../drawGlyph'
 
@@ -39,7 +40,7 @@ function FontPreview({ cf }: { cf: ContainerFont }) {
 type SortKey = 'name' | 'weight' | 'codepage' | 'size' | 'device' | 'chars'
 
 function fontName(cf: ContainerFont): string {
-  if (cf.meta?.format === 'Fonts4OS5') return cf.label
+  if (cf.meta?.format === 'Fonts4OS5' || cf.meta?.format === FOK_FORMAT) return cf.label
   return cf.meta?.family || cf.meta?.fontName || ''
 }
 
@@ -69,6 +70,8 @@ export function openContainerFont(container: FontContainer, cf: ContainerFont) {
     ? container.fileName.replace(/\.(bin|rom|64c)$/i, '') + (cf.charsetKey === 'c64' ? '.both.64c' : '.upper.64c')
     : isPalm
     ? container.fileName.replace(/\.prc$/i, '') + ' - ' + cf.label + '.prc'
+    : container.format === FOK_FORMAT
+    ? container.fileName.replace(/\.fok$/i, '') + ' - ' + cf.label + '.fok'
     : container.fileName + ` (${parts.join('-')})`
   const meta = cf.meta ? { ...cf.meta } : { properties: {} as Record<string, string> }
   if (cf.deviceName) meta.properties.CPI_DEVICE = cf.deviceName

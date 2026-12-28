@@ -6,6 +6,7 @@ import { type Oklch, MAX_CHROMA, oklchFromRgba, rgbaFromOklch } from '../oklch'
 import { colorsByUse, swapPaint } from '../palette'
 import { colorLabel } from '../splitFont'
 import { type FontInstance, buttonPaint } from '../store'
+import { snapMixed, snapsMixed } from '../systemPalettes'
 import { Button, ControlGroup, MenuHeading, MenuSeparator } from './Controls'
 import { Dropdown } from './Dropdown'
 import { RangeField } from './Fields'
@@ -47,7 +48,7 @@ function PaintPanel({ font, button, close }: { font: FontInstance; button: Paint
     // Changing the color of an eraser makes it a brush
     const next = { ...value, ...paint === 0 && !('a' in change) ? { a: 1 } : {}, ...change }
     const text = !!entry.text && 'a' in change
-    const rgba = text ? ((entry.rgba & ~255) | Math.round(next.a * 255)) >>> 0 : rgbaFromOklch(next)
+    const rgba = text ? ((entry.rgba & ~255) | Math.round(next.a * 255)) >>> 0 : snapMixed(color, rgbaFromOklch(next))
     choose((rgba & 255) === 0 ? 0 : text ? { rgba, text } : { rgba }, next)
   }
 
@@ -66,7 +67,8 @@ function PaintPanel({ font, button, close }: { font: FontInstance; button: Paint
         <Button label="Pick from a pixel in any pixel editor (Escape cancels)" icon={<Pipette />}
           onClick={() => { picking.value = { font, button }; close() }} />
       </div>
-      {swatches && <>
+      {swatches && snapsMixed(swatches) && <MenuHeading>Mixed colors snap to {swatches.name}</MenuHeading>}
+      {swatches && !snapsMixed(swatches) && <>
         <MenuHeading>{swatches.name}</MenuHeading>
         <PaletteChips swatches={swatches} current={entry.text || (entry.rgba & 255) < 255 ? undefined : cssColor(entry.rgba).slice(0, 7)}
           onPick={hex => { choose({ rgba: rgbaFromHex(hex) }); close() }} />
