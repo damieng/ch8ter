@@ -1,6 +1,6 @@
 # Color font support: research and plan
 
-Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, Game Boy and NES tiles, and color in Glyphs and UFO files are built. Multiple palettes and a palette editor were built and then removed to keep the app simple.
+Status: 26 December 2026. Phases 1 to 4, OpenType SVG export, Aseprite import, grayscale BDF and YAFF, Game Boy and NES tiles, ZX Spectrum Next FOK files, and color in Glyphs and UFO files are built. Multiple palettes and a palette editor were built and then removed to keep the app simple.
 
 ## Summary
 
@@ -52,6 +52,7 @@ App support is less even than browser support:
 | Aseprite | Indexed, grayscale or RGBA, with palette and layers | First frame read in color, layers flattened |
 | BDF and YAFF grayscale | 2, 4, 16 or 256 levels | Read and written |
 | Game Boy and NES tiles | 2 bits per pixel, with no colors stored | Read and written, with values 1 to 3 as shades of the text color |
+| ZX Spectrum Next FOK | 4 bits per pixel, with one or more palettes of 9-bit RGB | Read and written, with each palette opening as a font of its own |
 | Windows FNT v3 | Flags exist, but color fonts are very rare | Not supported |
 | Playdate `.fnt` | 1-bit black and white PNG sheet | Not supported |
 

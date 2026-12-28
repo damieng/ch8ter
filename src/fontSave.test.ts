@@ -66,7 +66,7 @@ describe('saveFontFile: dispatch', () => {
     const supported = [
       'ch8', 'bdf', 'psf', 'yaff', 'draw', 'fzx', 'fnt', 'windows', 'pcf', 'pdb', 'prc',
       'amiga', 'atari8', 'ega', 'bbc', 'com', 'cpi', 'fon', 'geos', '64c', 'tap', 'psf1',
-      'ssd', 'dsk', 'mgt', 'cpcdsk', 'bas', 'ufo', 'glyphs',
+      'ssd', 'dsk', 'mgt', 'cpcdsk', 'bas', 'ufo', 'glyphs', 'fok',
     ]
     for (const ext of supported) {
       expect(() => saveFontFile(ext, sampleFont() as never), ext).not.toThrow()
@@ -89,7 +89,7 @@ describe('saveFontFile: formats with fixed character codes', () => {
       expect(inked.map(i => i + back.startChar)).toEqual([65])
     })
 
-  it.each(['ega', 'com', 'tap', 'mgt', 'dsk', 'psf1', 'bbc', 'ssd', 'bas', 'cpcdsk', 'atari8', 'fzx', 'geos'])(
+  it.each(['ega', 'com', 'tap', 'mgt', 'dsk', 'psf1', 'bbc', 'ssd', 'bas', 'cpcdsk', 'atari8', 'fzx', 'geos', 'fok'])(
     'refuses to write a blank %s file for a font whose characters it cannot hold', format => {
       expect(() => saveFontFile(format, solid(0x410, 0x400) as never)).toThrow(/^No .+ characters in range \d+-\d+$/)
     })

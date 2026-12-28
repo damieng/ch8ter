@@ -60,6 +60,7 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   'msx-bsave': { ext: '.alf', key: 'msxbsave' },
   gb:       { ext: '.2bpp', key: 'gb' },
   nes:      { ext: '.chr',  key: 'nes' },
+  fok:      { ext: '.fok',  key: 'fok' },
   tap:      { ext: '.tap',  key: 'tap' },
   psf1:     { ext: '.psf',  key: 'psf1' },
 }
@@ -90,6 +91,7 @@ C64 ROMs default to uppercase/graphics. MSX International uses 2048-byte .fnt fi
 Use msx-bsave for MSX files with a BSAVE header, such as Graphos III .alf fonts.
 Game Boy (.2bpp) and NES (.chr) tiles hold up to 3 colors besides the background.
 Glyphs larger than 8x8 use several tiles, stored left to right and then down.
+ZX Spectrum Next (.fok) fonts are read in their first palette. Saving them as fok keeps the rest.
 
 Options:
   --width <N>       Glyph width for raw formats (default: 8)

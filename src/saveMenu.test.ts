@@ -39,7 +39,7 @@ describe('Save As menu', () => {
     expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(44)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(45)
     expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
     expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')
@@ -55,7 +55,7 @@ describe('Save As menu', () => {
   it('marks the formats that keep the colors of a color font', () => {
     const marked = menu(true, 'bmfont', true).filter(row => row.shortcut?.startsWith('color '))
     expect(marked.map(row => row.name)).toEqual(
-      ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'UFO', 'Glyphs 3', 'WOFF', 'Amiga Font'])
+      ['BMFont', 'PNG...', 'BMFont', 'TrueType', 'PostScript (CFF)', 'PostScript (CFF2)', 'OpenType SVG for Adobe', 'UFO', 'Glyphs 3', 'WOFF', 'Amiga Font', 'ZX Spectrum Next FoaK'])
     expect(menu(true, undefined, true).filter(row => row.shortcut?.startsWith('3-color ')).map(row => row.name)).toEqual(['Game Boy Tiles', 'NES Tiles'])
     expect(menu().some(row => row.name.includes('SVG'))).toBe(false)
     expect(menu().some(row => row.shortcut?.includes('color'))).toBe(false)
@@ -128,9 +128,9 @@ describe('Save As menu', () => {
     expect(menu(false, 'bin')[0]).toMatchObject({ name: 'Raw Bitmap', group: '' })
   })
 
-  it('only offers C64 and MSX bitmaps for 8x8 fonts', () => {
-    for (const key of ['c64rom', 'c64upper', 'c64mixed', 'msx', 'msxbsave'] as const)
-      expect(menu(false, key).some(row => /^(C64 (Mixed|Uppercase|Character)|MSX )/.test(row.name))).toBe(false)
+  it('only offers C64, MSX and Spectrum Next bitmaps for 8x8 fonts', () => {
+    for (const key of ['c64rom', 'c64upper', 'c64mixed', 'msx', 'msxbsave', 'fok'] as const)
+      expect(menu(false, key).some(row => /^(C64 (Mixed|Uppercase|Character)|MSX |ZX Spectrum Next)/.test(row.name))).toBe(false)
   })
 
   it.each([
@@ -164,6 +164,7 @@ describe('Save As menu', () => {
     ['font.chr', 'iso8859_1', undefined, 'nes'],
     ['font.chr', 'iso8859_1', 'Game Boy Tiles', 'gb'],
     ['game.nes', 'iso8859_1', 'NES Tiles', 'nes'],
+    ['font.FOK', 'zx', 'FoaK', 'fok'],
   ])('selects the right writer for %s (%s, %s)', (name, charset, format, expected) => {
     expect(currentSaveFormat(name, charset, format)).toBe(expected)
   })
