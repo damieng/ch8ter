@@ -1,5 +1,6 @@
-import { useRef, useEffect, useId } from 'preact/hooks'
+import { useRef, useEffect, useId, useLayoutEffect } from 'preact/hooks'
 import { createContext, type ComponentChildren } from 'preact'
+import { closeOpenMenus } from './openMenus'
 
 /** Links the shared title to its dialog and gives its ✕ the same close action as Escape. */
 export const DialogContext = createContext({ titleId: '', onClose: () => {} })
@@ -25,6 +26,9 @@ export function DialogOverlay({ children, onClose, label }: Props) {
   // re-run this effect (re-focusing, re-registering) on every parent render.
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+
+  // Before paint, and before the effect below records which element had focus.
+  useLayoutEffect(closeOpenMenus, [])
 
   useEffect(() => {
     previousFocus.current = document.activeElement

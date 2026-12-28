@@ -4,6 +4,7 @@ import { createPortal } from 'preact/compat'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { POPUP_Z } from '../windowStack'
 import { Button, MenuHeading, MenuItem } from './Controls'
+import { trackOpenMenu } from './openMenus'
 import { popupPosition } from './popupPosition'
 
 interface Selection {
@@ -64,7 +65,13 @@ export function Dropdown({ label, icon, iconOnly, applied, title, align, childre
     initial?.focus({ preventScroll: true })
     if (selection) initial?.scrollIntoView({ block: 'nearest' })
     window.addEventListener('resize', close)
+    const untrack = trackOpenMenu(() => {
+      // The dialog returns focus on closing, so move it off the menu that is about to go.
+      if (panel.contains(document.activeElement)) anchor.focus({ preventScroll: true })
+      setOpen(false)
+    })
     return () => {
+      untrack()
       observer.disconnect()
       window.removeEventListener('resize', close)
     }
