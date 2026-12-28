@@ -4,6 +4,7 @@
 // by relying on hoisted function declarations).
 
 import { signal, type Signal } from '@preact/signals'
+import type { OpenVariant } from './recipes'
 import { bpr as calcBpr, glyphByteSize } from './bitUtils'
 import { type FontColor, type Paint, type PaintButton, DEFAULT_INK, cloneColor, matchInk } from './fontColor'
 import { UndoHistory } from './undoStack'
@@ -65,6 +66,8 @@ export interface FontInstance {
   editorOpen: Signal<boolean>
   /** Window id of the tracking glyph editor. Changes when a double-click spawns a new tracker. */
   trackerId: Signal<string>
+  /** Settings in the Create Variant window, or null while it is closed. */
+  variant: Signal<OpenVariant | null>
   /** Extra glyph editor windows pinned to one glyph each. They stop following the selection. */
   pinnedEditors: Signal<PinnedEditor[]>
   savedSnapshot: Signal<Uint8Array>
@@ -195,6 +198,7 @@ export function createFont(
     editorOpen: signal(false),
     trackerId: signal(`editor-${id}`),
     pinnedEditors: signal<PinnedEditor[]>([]),
+    variant: signal<OpenVariant | null>(null),
     dirty: signal(false),
     savedSnapshot: signal(new Uint8Array(initial)),
     savedColor: signal<FontColor | null>(cloneColor(color)),

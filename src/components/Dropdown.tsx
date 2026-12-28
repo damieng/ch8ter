@@ -4,7 +4,7 @@ import { createPortal } from 'preact/compat'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { POPUP_Z } from '../windowStack'
 import { Button, MenuHeading, MenuItem } from './Controls'
-import { popupPosition } from './popupPosition'
+import { placePopup } from './popupPosition'
 
 interface Selection {
   name: string
@@ -25,7 +25,8 @@ interface Props {
   extra?: ComponentChildren
 }
 
-const focusable = 'button:enabled, input:enabled, textarea:enabled, a[href]'
+/** What can take focus in a popup. */
+export const focusable = 'button:enabled, input:enabled, textarea:enabled, a[href]'
 
 export function Dropdown({ label, icon, iconOnly, applied, title, align, children, extra, selection }: Props) {
   const [open, setOpen] = useState(false)
@@ -47,14 +48,7 @@ export function Dropdown({ label, icon, iconOnly, applied, title, align, childre
     const anchor = button.current
     if (selection) panel.style.minWidth = anchor.offsetWidth + 'px'
     function position() {
-      if (!panel) return
-      const { top, left, maxHeight } = popupPosition(anchor.getBoundingClientRect(),
-        panel.offsetWidth, panel.scrollHeight + 2, window.innerWidth, window.innerHeight, align)
-      panel.style.left = left + 'px'
-      panel.style.top = top + 'px'
-      panel.style.maxHeight = maxHeight + 'px'
-      // Unclipped popups allow a nested flyout to extend past the panel.
-      panel.style.overflowY = panel.scrollHeight > panel.clientHeight ? 'auto' : 'visible'
+      if (panel) placePopup(panel, anchor.getBoundingClientRect(), align)
     }
     position()
     const observer = new ResizeObserver(position)

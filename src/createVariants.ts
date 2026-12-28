@@ -1,11 +1,11 @@
 // Font variant generators — create new fonts derived from an existing one.
 
 import { getBit, bpr as calcBpr, glyphByteSize } from './bitUtils'
-import { type Raster, FULL, Inks, crop, drawCrisp, drawSmooth, inkBounds, marginFor, packInk } from './glyphRaster'
+import { type Raster, FULL, Inks, crop, drawCrisp, drawSmooth, inkBounds, isSoft, marginFor, packInk } from './glyphRaster'
 import { isFixedWidth } from './unicodeRanges'
 import { cpToUnicode } from './charsets'
 import { type FontColor, type PaletteColor, MAX_COLORS, inkIndex, nearestEntry, rgbaFromHex } from './fontColor'
-import { type Step, activeSteps, stepWords, usesColor } from './variantSteps'
+import { type Step, COLOR_WORDS, activeSteps, stepWords, usesColor } from './variantSteps'
 import { starterPalette } from './palette'
 import { type FontInstance, openFont, glyphAdvance, glyphCount, bytesPerGlyph, markDirty } from './store'
 import type { GlyphMeta } from './fileFormats/bdfParser'
@@ -19,8 +19,8 @@ export interface VariantOptions {
   spacing?: { mode: 'proportional' } | { mode: 'monospace'; width: number; align: HorizontalAlign }
   /** Left out, a mono font only turns color when something needs it to. */
   color?: boolean
-  /** Smooth slopes and strokes with translucent pixels, which only a color font has. */
-  antialias?: boolean
+  /** How strongly to smooth slopes and strokes with translucent pixels, from 0 to 100. Only a color font has those. */
+  antialias?: number
   /** Enlarge the cell rather than cut off ink. The width of a proportional font always fits. */
   expand?: boolean
 }
@@ -45,7 +45,7 @@ export function variantSuffix(font: FontInstance, options: VariantOptions): stri
   const color = isColor(font, options)
   const steps = options.steps ?? []
   return [
-    ...stepWords(steps).filter(word => color || word !== 'gradient'),
+    ...stepWords(steps).filter(word => color || !COLOR_WORDS.includes(word)),
     options.spacing?.mode,
     color !== !!font.color.value && (color ? !usesColor(steps) && 'color' : 'mono'),
     isSmooth(font, options) && 'smooth',
@@ -109,19 +109,35 @@ export function renderVariant(font: FontInstance, options: VariantOptions, glyph
   const steps = activeSteps(options.steps ?? [])
   const spacing = change?.mode ?? font.spacing.value
   const staysMono = !change && spacing === 'monospace'
+  const strength = isSmooth(font, options) ? options.antialias! : 0
   const margin = marginFor(steps, h)
+  if (isSoft(strength)) {
+    margin.x++
+    margin.y++
+  }
 
   // Mono ink stays in the text color until it is painted
   let palette = isColor(font, options) ? [...font.color.value?.palette ?? starterPalette()] : null
-  function colorOf(hex: string): number {
+  function find(rgba: number): number {
     if (!palette) return 1
-    const entry = { rgba: rgbaFromHex(hex) }
+    const entry = { rgba }
+    // Nothing to see is no ink
+    if (!(entry.rgba & 255)) return 0
     const known = palette.findIndex((c, i) => i > 0 && !c.text && c.rgba === entry.rgba)
     if (known > 0) return known
     return palette.length <= MAX_COLORS ? palette.push(entry) - 1 : nearestEntry(palette, entry)
   }
-  const inks = new Inks(colorOf)
-  const smooth = isSmooth(font, options)
+  /** A color laid over another, which keeps its opacity. The text color can be any, so it counts as black. */
+  function over(hex: string, below: number): number {
+    if (!palette || !below) return below
+    const { rgba, text } = palette[below]
+    const top = rgbaFromHex(hex)
+    const share = (top & 255) / 255
+    if (!share) return below
+    const mixed = [24, 16, 8].map(shift => Math.round(((top >>> shift) & 255) * share + (text ? 0 : (rgba >>> shift) & 255) * (1 - share)))
+    return find(((mixed[0] << 24) | (mixed[1] << 16) | (mixed[2] << 8) | (rgba & 255)) >>> 0)
+  }
+  const inks = new Inks(hex => find(rgbaFromHex(hex)), over)
   const baseline = font.baseline.value
   const capHeight = font.capHeight.value
   const capitals: [number, number] = capHeight > 0 ? [baseline - capHeight, baseline] : [0, h]
@@ -130,10 +146,10 @@ export function renderVariant(font: FontInstance, options: VariantOptions, glyph
   const sources = glyphs.map(g => readGlyph(font, g))
   const canvases = sources.map(source => {
     const letter = { ...source, px: source.px.map(p => p && inks.number('letter', palette ? p : 1)) }
-    const canvas: Raster & { coverage?: Uint8Array } = smooth ? drawSmooth(letter, draw) : drawCrisp(letter, draw)
+    const canvas: Raster & { coverage?: Uint8Array } = strength ? drawSmooth(letter, draw, strength) : drawCrisp(letter, draw)
     return { ...canvas, px: canvas.px.map(p => inks.get(p).color) }
   })
-  if (palette && smooth) {
+  if (palette && strength) {
     const partial = new Set<number>()
     for (const { px, coverage } of canvases) px.forEach((p, i) => { if (p && coverage![i] < FULL) partial.add(p) })
     const shades = shadePalette(palette, [...partial].sort((a, b) => a - b))
@@ -168,6 +184,8 @@ export function renderVariant(font: FontInstance, options: VariantOptions, glyph
   const placed = drawn.map(({ ink, inkWidth, before, fixed }, i) => {
     if (staysMono) return { from: margin.x + left, keep: right - left, advance: right - left }
     if (change?.mode === 'monospace') {
+      // Box drawing and blocks have to stay where they meet their neighbors
+      if (fixed && ink && ink.left >= margin.x && ink.right < margin.x + right) return { from: margin.x, keep: right, advance: right }
       const spare = right - Math.max(1, inkWidth)
       const dx = change.align === 'left' ? 0 : change.align === 'right' ? spare : Math.floor(spare / 2)
       return { from: (ink?.left ?? 0) - dx, keep: right, advance: right }

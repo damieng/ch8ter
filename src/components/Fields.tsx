@@ -182,6 +182,160 @@ export function RangeField({ label, showLabel, value, min, max, step, formatted,
   )
 }
 
+/** A dial for a direction, in degrees clockwise from straight up. */
+export function AngleField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+
+  function point(e: JSX.TargetedPointerEvent<HTMLDivElement>) {
+    const { left, top, width, height } = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - left - width / 2
+    const y = e.clientY - top - height / 2
+    if (!x && !y) return
+    const angle = Math.round(Math.atan2(x, -y) * 180 / Math.PI)
+    // The straight and diagonal directions are easy to hit
+    const main = Math.round(angle / 45) * 45
+    onChange(((Math.abs(angle - main) <= 5 ? main : angle) + 360) % 360)
+  }
+
+  return (
+    <div class="field-dial" style={{ '--angle': `${value}deg` }} title="Drag to turn"
+      onPointerDown={e => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        input.current?.focus()
+        point(e)
+      }}
+      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e) }}>
+      <input ref={input} type="range" aria-label={label} aria-valuetext={`${value}°`} min={0} max={359} value={value}
+        onInput={e => onChange(e.currentTarget.valueAsNumber)}
+        onKeyDown={e => {
+          const turn = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 15, PageDown: -15 }[e.key]
+          if (!turn) return
+          // A slider would stop at the ends rather than go around
+          e.preventDefault()
+          onChange((value + turn + 360) % 360)
+        }} />
+    </div>
+  )
+}
+
+/** A square pad with a handle to drag from the middle, for a direction and a distance in whole steps at once. */
+export function OffsetField({ label, x, y, max, formatted, onChange }: {
+  label: string
+  x: number
+  y: number
+  /** Farthest step to each side. */
+  max: number
+  formatted: string
+  onChange: (x: number, y: number) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const limit = (n: number) => Math.max(-max, Math.min(max, Math.round(n)))
+  function move(nextX: number, nextY: number) {
+    const [toX, toY] = [limit(nextX), limit(nextY)]
+    if (toX !== x || toY !== y) onChange(toX, toY)
+  }
+
+  function point(e: JSX.TargetedPointerEvent<HTMLDivElement>) {
+    const { left, top, width, height } = e.currentTarget.getBoundingClientRect()
+    const cells = 2 * max + 1
+    move((e.clientX - left - width / 2) / width * cells, (e.clientY - top - height / 2) / height * cells)
+  }
+
+  return (
+    <div class="field-offset" data-dense={max > 4 || undefined} style={{ '--x': x, '--y': y, '--cells': 2 * max + 1 }} title="Drag to a side"
+      onPointerDown={e => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        input.current?.focus()
+        point(e)
+      }}
+      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e) }}>
+      <input ref={input} type="range" aria-label={label} aria-valuetext={formatted} min={-max} max={max} value={x}
+        onInput={e => move(e.currentTarget.valueAsNumber, y)}
+        onKeyDown={e => {
+          const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+          if (!by) return
+          // A slider would use all four keys for the one direction
+          e.preventDefault()
+          move(x + by[0], y + by[1])
+        }} />
+    </div>
+  )
+}
+
+/** Width of a handle on the bar of `StopsField`. */
+const HANDLE = 24
+
+/** Where the handle for a place on the bar is, in the viewport. */
+export function handleRect(bar: HTMLElement, at: number) {
+  const { left, top, bottom, width } = bar.getBoundingClientRect()
+  const start = left + (width - HANDLE) * at / 100
+  return { left: start, right: start + HANDLE, top, bottom }
+}
+
+/** CSS image of bands of color, which change where the handles say they do. */
+export function bandTrack(colors: string[]) {
+  const place = (n: number) => `calc(${HANDLE / 2}px + (100% - ${HANDLE}px) * ${n / colors.length})`
+  // The bar runs on under the handles at both ends
+  return `linear-gradient(90deg, ${colors.map((c, n) =>
+    `${c} ${n ? place(n) : '0%'} ${n < colors.length - 1 ? place(n + 1) : '100%'}`).join(', ')})`
+}
+
+/** A bar with a handle to drag for each color. Clicking a handle opens it, and pressing the bar between them adds one. */
+export function StopsField({ label, stops, selected, open, track, barRef, onSelect, onOpen, onMove, onAdd }: {
+  label: string
+  stops: { color: string; at: number }[]
+  selected: number
+  /** Whether the selected color is open. */
+  open: boolean
+  /** CSS image to draw as the bar, from `bandTrack`. */
+  track: string
+  barRef: Ref<HTMLDivElement>
+  onSelect: (index: number) => void
+  /** `again` when it was the selected one already. */
+  onOpen: (index: number, again: boolean) => void
+  onMove: (index: number, at: number) => void
+  /** Left out when there is no room for more. */
+  onAdd?: (at: number) => void
+}) {
+  // What the last press on a handle did, as a drag ends in a click too
+  const press = useRef({ again: false, moved: false })
+  return (
+    <div ref={barRef} class="field-stops" role="group" aria-label={label} style={{ '--track': track, '--thumb': `${HANDLE}px` }}
+      title={onAdd ? 'Click a color to change it, or between them to add one' : 'Click a color to change it'} data-full={onAdd ? undefined : ''}
+      // Leaves the focus to whatever adding a color opens
+      onMouseDown={e => { if (e.target === e.currentTarget) e.preventDefault() }}
+      onPointerDown={e => {
+        if (e.button !== 0 || e.target !== e.currentTarget || !onAdd) return
+        const { left, width } = e.currentTarget.getBoundingClientRect()
+        onAdd(Math.max(0, Math.min(100, Math.round((e.clientX - left - HANDLE / 2) / (width - HANDLE) * 100))))
+      }}>
+      {stops.map(({ color, at }, i) => (
+        <input key={i} type="range" aria-label={`Position of color ${i + 1}`} aria-valuetext={`${at}%, ${color}`} aria-haspopup="true"
+          data-selected={i === selected || undefined} data-open={(open && i === selected) || undefined} style={{ '--stop': color }} min={0} max={100} value={at}
+          onFocus={() => onSelect(i)}
+          onPointerDown={() => {
+            press.current = { again: i === selected, moved: false }
+            onSelect(i)
+          }}
+          onClick={() => { if (!press.current.moved) onOpen(i, press.current.again) }}
+          onKeyDown={e => {
+            if (e.key !== 'Enter' && e.key !== ' ') return
+            e.preventDefault()
+            onOpen(i, false)
+          }}
+          onInput={e => {
+            press.current.moved = true
+            onMove(i, e.currentTarget.valueAsNumber)
+          }} />
+      ))}
+    </div>
+  )
+}
+
 export function ColorField({ label, value, disabled, onChange }: {
   label: string
   value: string

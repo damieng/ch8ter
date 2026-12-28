@@ -3,8 +3,10 @@
 // measuring how much of every pixel is covered.
 
 import { bpr, setBit } from './bitUtils'
+import { hexOpacity, withOpacity } from './fontColor'
+import { bandColors, bandFinder, ditherAt } from './gradient'
 import { shearMap } from './glyphTransforms'
-import { type Part, type ShadowStep, type Step, type WeightStep } from './variantSteps'
+import { type GradientStep, type InnerStep, type Part, type ShadowStep, type ShineStep, type Step, type WeightStep } from './variantSteps'
 
 /** Pixels hold a number for their color, with 0 for no ink. */
 export interface Raster {
@@ -32,10 +34,13 @@ export class Inks {
   private numbers = new Map<string, number>()
   private entries: { part: Part; color: number }[] = [{ part: 'letter', color: 0 }]
   private colorOf: (hex: string) => number
+  private over: (hex: string, below: number) => number
+  private covered = new Map<string, number>()
 
-  /** `colorOf` gives the palette index for #rrggbb. */
-  constructor(colorOf: (hex: string) => number) {
+  /** `colorOf` gives the palette index for #rrggbb or #rrggbbaa, or 0 for one that is fully transparent. `over` gives the one for a color laid over another. */
+  constructor(colorOf: (hex: string) => number, over: (hex: string, below: number) => number) {
     this.colorOf = colorOf
+    this.over = over
   }
 
   number(part: Part, color: number): number {
@@ -57,7 +62,18 @@ export class Inks {
     return this.number(part, hex === null ? this.entries[beside].color : this.colorOf(hex))
   }
 
-  /** The number for a part in a color that a gradient reaches. */
+  /** The number for the same part with a color laid over its own. */
+  laidOver(n: number, hex: string): number {
+    const key = hex + n
+    let result = this.covered.get(key)
+    if (result === undefined) {
+      const { part, color } = this.entries[n]
+      this.covered.set(key, result = this.number(part, this.over(hex, color)))
+    }
+    return result
+  }
+
+  /** The number for a part in the color it is filled with. */
   filled(part: Part, hex: string): number {
     return this.number(part, this.colorOf(hex))
   }
@@ -174,12 +190,16 @@ function trace({ px, w, h }: Raster, size: number): Raster {
 }
 
 /** Put a copy of the shape behind it, or copies all the way along. */
-function castShadow({ px, w, h }: Raster, { x: dx, y: dy, solid, color }: ShadowStep, scale: number, inks: Inks): Raster {
+function castShadow(r: Raster, step: ShadowStep, scale: number, inks: Inks): Raster {
+  const { x: dx, y: dy, style, color } = step
+  // Across, and then all of that down, fills the whole rectangle between the shape and its shadow
+  if (style === 'block' && dx && dy) return castShadow(castShadow(r, { ...step, y: 0 }, scale, inks), { ...step, x: 0 }, scale, inks)
+  const { px, w, h } = r
   const out = px.slice()
   const shape: number[] = []
   px.forEach((p, i) => { if (p) shape.push(i) })
   const count = Math.round(Math.max(Math.abs(dx), Math.abs(dy)) * scale)
-  for (let n = solid ? 1 : count; n <= count; n++) {
+  for (let n = style === 'copy' ? count : 1; n <= count; n++) {
     const right = Math.round(dx * scale * n / count)
     const down = Math.round(dy * scale * n / count)
     for (const i of shape) {
@@ -191,15 +211,123 @@ function castShadow({ px, w, h }: Raster, { x: dx, y: dy, solid, color }: Shadow
   return { px: out, w, h }
 }
 
-/** #rrggbb part of the way from one color to another. */
-export function blendHex(from: string, to: string, t: number): string {
-  return '#' + [1, 3, 5].map(i => {
-    const [a, b] = [from, to].map(hex => parseInt(hex.slice(i, i + 2), 16))
-    return Math.round(a + (b - a) * t).toString(16).padStart(2, '0')
-  }).join('')
+function fillGradient(r: Raster, step: GradientStep, scale: number, { inks, margin, capitals }: DrawOptions): Raster {
+  const isPart = (p: number) => p > 0 && inks.get(p).part === step.part
+  const own = inkBounds({ ...r, px: r.px.map(p => isPart(p) ? p : 0) })
+  if (!own) return r
+  const [top, bottom] = step.span === 'glyph' ? [own.top, own.bottom + 1] : capitals.map(y => (y + margin.y) * scale)
+  // Descenders and accents take the color at the end they are beyond
+  const bandAt = bandFinder(own.right - own.left + 1, bottom - top, step.angle, step.bands)
+  const bands = bandColors(step.stops, step.bands).map(hex => inks.filled(step.part, hex))
+  const { dither } = step
+  return {
+    ...r, px: r.px.map((p, i) => {
+      if (!isPart(p)) return p
+      const x = i % r.w
+      const y = Math.floor(i / r.w)
+      if (!dither) return bands[bandAt(x - own.left, y - top)]
+      // By whole pixels, also on the finer grid, and in step with the cell so that the pattern runs on into the next glyph
+      const column = Math.floor(x / scale)
+      const row = Math.floor(y / scale)
+      const middle = (n: number) => (n + 0.5) * scale - 0.5
+      return bands[bandAt(middle(column) - own.left, middle(row) - top, ditherAt(dither, column - margin.x, row - margin.y))]
+    }),
+  }
 }
 
-function drawStep(r: Raster, step: Step, scale: number, { inks, margin, capitals }: DrawOptions): Raster {
+/** Rounds halves away from zero, so that opposite directions mirror each other. */
+const roundOut = (n: number) => Math.sign(n) * Math.round(Math.abs(n))
+
+/** Lay a color over the letter where its edge is near, on one side or all round. */
+function lightEdges({ px, w, h }: Raster, { round, size, x: dx, y: dy, color }: InnerStep, scale: number, inks: Inks): Raster {
+  const inLetter = (x: number, y: number) => {
+    const p = x >= 0 && x < w && y >= 0 && y < h ? px[y * w + x] : 0
+    return p > 0 && inks.get(p).part === 'letter'
+  }
+  // How far to look for the edge, nearest first
+  const count = (round ? size : Math.max(Math.abs(dx), Math.abs(dy))) * scale
+  const looks = Array.from({ length: count }, (_, i) => i + 1).flatMap(n => round
+    ? [[n, 0], [-n, 0], [0, n], [0, -n]]
+    : [[roundOut(dx * scale * n / count), roundOut(dy * scale * n / count)]])
+  return {
+    px: px.map((p, i) => {
+      const x = i % w
+      const y = Math.floor(i / w)
+      return inLetter(x, y) && looks.some(([lx, ly]) => !inLetter(x + lx, y + ly)) ? inks.laidOver(p, color) : p
+    }), w, h,
+  }
+}
+
+/**
+ * Lay a spot of light over the letter in from each corner that faces the light.
+ * The small steps of a curve or a diagonal are one corner between them, with the
+ * spot at the one nearest the light. Works in whole pixels on the finer grid too.
+ */
+function shine({ px, w, h }: Raster, { x: dx, y: dy, inset, size, glow, color }: ShineStep, scale: number, inks: Inks): Raster {
+  const isLetter = (p: number) => p > 0 && inks.get(p).part === 'letter'
+  const across = w / scale
+  const down = h / scale
+  const covered = new Uint8Array(across * down)
+  px.forEach((p, i) => { if (isLetter(p)) covered[Math.floor(i / w / scale) * across + Math.floor(i % w / scale)]++ })
+  // As if the light always came from the top left
+  const cell = (u: number, v: number) => (dy < 0 ? v : down - 1 - v) * across + (dx < 0 ? u : across - 1 - u)
+  const has = (u: number, v: number) => u >= 0 && u < across && v >= 0 && v < down && covered[cell(u, v)] * 2 >= scale * scale
+  const isCorner = (u: number, v: number) => has(u, v) && !has(u - 1, v) && !has(u, v - 1)
+
+  /** The next corner up a curve or diagonal, if it is a small step away. */
+  function above([u, v]: number[]): number[] | null {
+    let right = 1
+    while (!has(u + right, v - 1)) if (!has(u + right++, v)) return null
+    let up = 1
+    while (has(u + right, v - up - 1) && !has(u + right - 1, v - up)) up++
+    return Math.min(right, up) <= 1 && isCorner(u + right, v - up) ? [u + right, v - up] : null
+  }
+
+  /** Whether a curve only bends inward, as inside the bowl of a letter, with ink rising at one end and running on at the other. */
+  function isHollow([lowU, lowV]: number[], [highU, highV]: number[]): boolean {
+    let down = 1, right = 1
+    while (has(lowU, lowV + down) && !has(lowU - 1, lowV + down)) down++
+    while (has(highU + right, highV) && !has(highU + right, highV - 1)) right++
+    return has(lowU - 1, lowV + down) && has(highU + right, highV - 1)
+  }
+
+  /** Pixels with light on them, and whether they are in a spot rather than its glow. */
+  const lit = new Map<number, boolean>()
+  const seen = new Set<number>()
+  // From the bottom up, so that every curve is met at its lowest corner
+  for (let v = down - 1; v >= 0; v--) {
+    for (let u = 0; u < across; u++) {
+      if (!isCorner(u, v) || seen.has(cell(u, v))) continue
+      const curve: number[][] = []
+      for (let at: number[] | null = [u, v]; at && !seen.has(cell(at[0], at[1])); at = above(at)) {
+        seen.add(cell(at[0], at[1]))
+        curve.push(at)
+      }
+      if (isHollow(curve[0], curve[curve.length - 1])) continue
+      const nearest = Math.min(...curve.map(([a, b]) => a + b))
+      const best = curve.filter(([a, b]) => a + b === nearest)
+      let [left, top] = best[best.length >> 1]
+      for (let n = 0; n < inset && has(left + 1, top + 1); n++) { left++; top++ }
+      for (let b = -1; b <= size; b++) {
+        for (let a = -1; a <= size; a++) {
+          const beside = Number(a < 0 || a === size) + Number(b < 0 || b === size)
+          // The spot wins where the glow of another one reaches it
+          if (beside < 2 && has(left + a, top + b)) lit.set(cell(left + a, top + b), !beside || !!lit.get(cell(left + a, top + b)))
+        }
+      }
+    }
+  }
+  const faint = withOpacity(color, Math.round(hexOpacity(color) * glow / 100))
+  return {
+    px: px.map((p, i) => {
+      const spot = isLetter(p) ? lit.get(Math.floor(i / w / scale) * across + Math.floor(i % w / scale)) : undefined
+      return spot === undefined || (!spot && !glow) ? p : inks.laidOver(p, spot ? color : faint)
+    }), w, h,
+  }
+}
+
+function drawStep(r: Raster, step: Step, scale: number, options: DrawOptions): Raster {
+  const { inks } = options
   switch (step.type) {
     case 'weight': return changeWeight(r, step, scale)
     case 'slant': {
@@ -215,22 +343,11 @@ function drawStep(r: Raster, step: Step, scale: number, { inks, margin, capitals
       return { ...r, px: ring.px.map((p, i) => p ? inks.drawn('outline', step.color, p) : step.keep ? r.px[i] : 0) }
     }
     case 'shadow': return castShadow(r, step, scale, inks)
-    case 'gradient': {
-      const isPart = (p: number) => p > 0 && inks.get(p).part === step.part
-      const own = step.span === 'glyph' ? inkBounds({ ...r, px: r.px.map(p => isPart(p) ? p : 0) }) : null
-      const top = own ? own.top : (capitals[0] + margin.y) * scale
-      const bottom = own ? own.bottom + 1 : (capitals[1] + margin.y) * scale
-      const bands = Array.from({ length: step.bands }, (_, n) =>
-        inks.filled(step.part, blendHex(step.from, step.to, n / Math.max(1, step.bands - 1))))
-      return {
-        ...r, px: r.px.map((p, i) => {
-          if (!isPart(p)) return p
-          // Descenders and accents take the color at that end
-          const band = Math.floor((Math.floor(i / r.w) - top) / (bottom - top) * step.bands)
-          return bands[Math.max(0, Math.min(step.bands - 1, band))]
-        }),
-      }
-    }
+    case 'fill': return { ...r, px: r.px.map(p => p && inks.get(p).part === step.part ? inks.filled(step.part, step.color) : p) }
+    case 'gradient': return fillGradient(r, step, scale, options)
+    case 'highlight':
+    case 'shade': return lightEdges(r, step, scale, inks)
+    case 'shine': return shine(r, step, scale, inks)
   }
 }
 
@@ -252,7 +369,8 @@ function drawSteps(r: Raster, scale: number, cell: number, options: DrawOptions)
     const move = nudge(whole, cell, options.margin.x) * scale
     if (move) r = slide(r, () => move)
   }
-  return r
+  // Transparent parts count as ink for later steps, so that a letter can be cut out of its outline
+  return { ...r, px: r.px.map(p => options.inks.get(p).color ? p : 0) }
 }
 
 const withMargin = (glyph: Raster, { x, y }: Margin) => crop(glyph, -x, -y, glyph.w + 2 * x, glyph.h + 2 * y)
@@ -267,15 +385,53 @@ const FINE = 4
 /** Coverage of a pixel that is full of ink. */
 export const FULL = FINE * FINE
 
+/** Percent of anti-aliasing where a pixel is as solid as the ink covers it. Less is crisper, more is softer. */
+export const EXACT = 50
+/**
+ * How much the softest pixels see of the finer ones around them, from 0 to 1. A straight edge then puts
+ * only the faintest shade in the pixel beside it. With more, a dark shadow gets a visible border.
+ */
+const SOFTEST = 0.3
+/** Whether edges also fade into the pixels beside them, which takes a margin of one more pixel. */
+export const isSoft = (strength: number) => strength > EXACT
+
+/** How much of each pixel is covered, from 0 to FULL, with edges faded or sharpened by the strength. */
+function measure(r: Raster, w: number, h: number, strength: number): Uint8Array {
+  const coverage = new Uint8Array(w * h)
+  // A soft pixel also sees part of the finer pixels around it
+  const around = isSoft(strength) ? SOFTEST * (strength - EXACT) / (100 - EXACT) : 0
+  const contrast = Math.max(1, EXACT / strength)
+  const weight = (n: number) => n < 0 || n >= FINE ? around : 1
+  const total = (FINE + 2 * around) ** 2
+  const reach = around ? 1 : 0
+  for (let i = 0; i < coverage.length; i++) {
+    const left = (i % w) * FINE
+    const top = Math.floor(i / w) * FINE
+    let sum = 0
+    for (let y = -reach; y < FINE + reach; y++) {
+      for (let x = -reach; x < FINE + reach; x++) {
+        const inside = left + x >= 0 && left + x < r.w && top + y >= 0 && top + y < r.h
+        if (inside && r.px[(top + y) * r.w + left + x]) sum += weight(x) * weight(y)
+      }
+    }
+    const share = (sum / total - 0.5) * contrast + 0.5
+    coverage[i] = Math.round(Math.max(0, Math.min(1, share)) * FULL)
+  }
+  return coverage
+}
+
 const counts = new Uint8Array(65536)
 
-/** Like drawCrisp, with how much of each pixel is covered, from 0 to FULL. A pixel has the ink that covers most of it. */
-export function drawSmooth(glyph: Raster, options: DrawOptions): Raster & { coverage: Uint8Array } {
+/**
+ * Like drawCrisp, with how solid each pixel is, from 0 to FULL, for a strength
+ * of 1 to 100. A pixel has the ink that covers most of it, or else the ink beside it.
+ */
+export function drawSmooth(glyph: Raster, options: DrawOptions, strength: number): Raster & { coverage: Uint8Array } {
   const base = withMargin(glyph, options.margin)
   const r = drawSteps(smoothSteps(base), FINE, glyph.w, options)
   const { w, h } = base
   const px = new Uint16Array(w * h)
-  const coverage = new Uint8Array(w * h)
+  const coverage = measure(r, w, h, strength)
   for (let i = 0; i < px.length; i++) {
     const start = Math.floor(i / w) * FINE * r.w + (i % w) * FINE
     const at = (n: number) => r.px[start + Math.floor(n / FINE) * r.w + n % FINE]
@@ -283,12 +439,13 @@ export function drawSmooth(glyph: Raster, options: DrawOptions): Raster & { cove
     for (let n = 0; n < FULL; n++) {
       const p = at(n)
       if (!p) continue
-      coverage[i]++
       if (++counts[p] > (best && counts[best])) best = p
     }
     for (let n = 0; n < FULL; n++) counts[at(n)] = 0
     px[i] = best
   }
+  const beside = trace({ px, w, h }, 1)
+  px.forEach((p, i) => { px[i] = coverage[i] && (p || beside.px[i]) })
   return { px, w, h, coverage }
 }
 

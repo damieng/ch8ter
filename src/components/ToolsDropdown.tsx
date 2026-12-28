@@ -3,9 +3,8 @@ import { createPortal, lazy, Suspense } from 'preact/compat'
 import { Wrench } from 'lucide-preact'
 import { TransformButtons } from './TransformButtons'
 import { MenuItem, MenuSeparator } from './Controls'
-import { type FontInstance } from '../store'
+import { type FontInstance, openVariantWindow } from '../store'
 import { execTransformSelection, execCopyRange, execClearSelection, execDeleteSelection } from '../undoHistory'
-import { CreateVariantDialog } from '../dialogs/CreateVariantDialog'
 import { FontDiffDialog } from '../dialogs/FontDiffDialog'
 import { CombineFontsDialog } from '../dialogs/CombineFontsDialog'
 import { SplitFontDialog } from '../dialogs/SplitFontDialog'
@@ -17,7 +16,6 @@ import { Dropdown } from './Dropdown'
 const FillSpecialDialog = lazy(() => import('../dialogs/FillSpecialDialog'))
 
 export function ToolsDropdown({ font }: { font: FontInstance }) {
-  const [variantOpen, setVariantOpen] = useState(false)
   const [diffOpen, setDiffOpen] = useState(false)
   const [combineOpen, setCombineOpen] = useState(false)
   const [splitOpen, setSplitOpen] = useState(false)
@@ -36,10 +34,6 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           <Suspense fallback={null}>
             <FillSpecialDialog key={font.id + ':' + font.charset.value} font={font} onClose={() => setFillOpen(false)} />
           </Suspense>,
-          document.body,
-        )}
-        {variantOpen && createPortal(
-          <CreateVariantDialog font={font} onClose={() => setVariantOpen(false)} />,
           document.body,
         )}
         {diffOpen && createPortal(
@@ -78,14 +72,15 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           {menuItem('Copy Upper to Lower', () => execCopyRange(font, 65, 90, 97, 'Copy Upper→Lower'), close)}
           {menuItem('Copy Lower to Upper', () => execCopyRange(font, 97, 122, 65, 'Copy Lower→Upper'), close)}
           <MenuSeparator />
-          {menuItem('Create Variant...', () => setVariantOpen(true), close)}
+          {menuItem('Create Variant...', () => openVariantWindow(font), close)}
           {font.spacing.value === 'proportional' && menuItem('Set Advances...', () => setAdvanceOpen(true), close)}
           <MenuSeparator />
-          {menuItem('Undo History...', () => setHistoryOpen(true), close)}
           {menuItem('Compare Fonts...', () => setDiffOpen(true), close)}
           {menuItem('Combine Fonts...', () => setCombineOpen(true), close)}
           {/* Transparent and one color leave nothing to split */}
           {(font.color.value?.palette.length ?? 0) > 2 && menuItem('Split Font...', () => setSplitOpen(true), close)}
+          <MenuSeparator />
+          {menuItem('Undo History...', () => setHistoryOpen(true), close)}
         </>
       )}
     </Dropdown>

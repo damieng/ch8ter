@@ -29,7 +29,8 @@ export function ControlDivider() {
 
 type NativeButton = JSX.ButtonHTMLAttributes<HTMLButtonElement>
 type ButtonProps = Pick<NativeButton, 'id' | 'role' | 'tabIndex' | 'aria-describedby' | 'aria-invalid' |
-  'aria-selected' | 'aria-current' | 'aria-haspopup' | 'disabled' | 'onClick' | 'onMouseDown' | 'onPointerDown' | 'onKeyDown' | 'type' | 'title'> & {
+  'aria-selected' | 'aria-current' | 'aria-haspopup' | 'disabled' | 'onClick' | 'onMouseDown' | 'onPointerDown' |
+  'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur' | 'onKeyDown' | 'type' | 'title'> & {
   buttonRef?: Ref<HTMLButtonElement>
   grow?: boolean
   intent?: 'neutral' | 'primary' | 'danger' | 'quiet' | 'menu' | 'link' | 'tile' | 'swatch' | 'desktop' | 'handle'
@@ -74,18 +75,33 @@ export function MenuHeading({ children }: { children: ComponentChildren }) {
   return <div class="control-option-group">{children}</div>
 }
 
-export function MenuItem({ children, onSelect, shortcut, selected, label, pressed, title, icon }: {
+/** Menu items side by side, each with a picture. */
+export function MenuTiles({ children }: { children: ComponentChildren }) {
+  return <div class="control-tiles">{children}</div>
+}
+
+export function MenuItem({ children, onSelect, onPoint, shortcut, selected, label, pressed, title, icon, tile }: {
   pressed?: boolean
+  /** Has a picture above its name, for a place in MenuTiles. */
+  tile?: boolean
   title?: string
   icon?: ComponentChildren
   selected?: boolean
   label?: string
   children: ComponentChildren
   onSelect: () => void
+  /** Told when the pointer or keyboard focus arrives, and when it leaves. */
+  onPoint?: (on: boolean) => void
   shortcut?: string
 }) {
   return (
-    <Button intent="menu" onClick={onSelect} label={label} pressed={pressed} title={title} icon={icon}
+    <Button intent={tile ? 'tile' : 'menu'} {...onPoint && {
+      onPointerEnter: () => onPoint(true),
+      onPointerLeave: () => onPoint(false),
+      // Opening a menu with the pointer also focuses its first item, which nobody pointed at
+      onFocus: (e: JSX.TargetedFocusEvent<HTMLButtonElement>) => { if (e.currentTarget.matches(':focus-visible')) onPoint(true) },
+      onBlur: () => onPoint(false),
+    }} onClick={onSelect} label={label} pressed={pressed} title={title} icon={icon}
       role={selected === undefined ? undefined : 'option'}
       tabIndex={selected === undefined ? undefined : -1} aria-selected={selected}>
       {children}

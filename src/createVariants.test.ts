@@ -323,6 +323,13 @@ describe('monospace', () => {
     expect(getPixel(lastFont(), 0, 0, 0)).toBe(true)
   })
 
+  it('leaves blocks where they meet their neighbors', () => {
+    const source = createFont(new Uint8Array(256 * 8), 'base.ch8', 0, 8, 8, { charset: 'cp437' })
+    for (let y = 0; y < 8; y++) setPixel(source, 0xb3, 1, y, true) // │
+    createVariant(source, { spacing: { mode: 'monospace', width: 8, align: 'center' } })
+    expect(getPixel(lastFont(), 0xb3, 1, 0)).toBe(true)
+  })
+
   it('sets monospace spacing', () => {
     createVariant(makeFont(), { spacing: { mode: 'monospace', width: 8, align: 'center' } })
     expect(lastFont().spacing.value).toBe('monospace')
@@ -484,7 +491,7 @@ describe('bold weight', () => {
 describe('anti-aliasing', () => {
   beforeEach(() => { removeAllFonts() })
 
-  const smooth = { color: true, antialias: true } as const
+  const smooth = { color: true, antialias: 50 } as const
 
   function letter(...rows: string[]) {
     const [w, h] = [rows[0].length, rows.length]
@@ -541,21 +548,53 @@ describe('anti-aliasing', () => {
     expect(opacities(createVariant(letter('.#..'), { ...smooth, bold: 1.5 })!)).toEqual(['.##5'])
   })
 
+  it('goes from hard to soft edges with its strength', () => {
+    const at = (antialias: number, ...rows: string[]) => opacities(createVariant(letter(...rows), { ...smooth, antialias })!)
+    const slope = ['#....', '.#...', '..#..', '...#.', '....#']
+    const faint = (rows: string[]) => rows.join('').replace(/[.#]/g, '').length
+    expect(faint(at(10, ...slope))).toBeLessThan(faint(at(50, ...slope)))
+    // Straight strokes stay solid until edges fade into the pixels beside them
+    const stroke = ['.....', '..#..', '..#..', '..#..', '.....']
+    for (const strength of [10, 50]) expect(at(strength, ...stroke)).toEqual(stroke)
+    const levels = [60, 80, 100].map(strength => at(strength, ...stroke)[2])
+    expect(new Set(levels).size).toBe(3)
+    // The stroke stays strong, with only the faintest shade beside it so that shadows get no border
+    expect(levels[2]).toBe('.080.')
+  })
+
+  it('grows the cell for soft edges only when it may', () => {
+    const size = (expand: boolean, antialias: number) => {
+      const v = createVariant(letter('##', '##'), { ...smooth, antialias, expand })!
+      return [v.glyphWidth.value, v.glyphHeight.value]
+    }
+    expect(size(true, 100)).toEqual([4, 4])
+    expect(size(true, 50)).toEqual([2, 2])
+    expect(size(false, 100)).toEqual([2, 2])
+  })
+
+  it('keeps thin outlines and slanted strokes whole at every strength', () => {
+    const rows = Array.from({ length: 8 }, () => '...#....')
+    for (let antialias = 10; antialias <= 100; antialias += 10) {
+      const v = createVariant(letter(...rows), { ...smooth, antialias, oblique: 15, bold: -4 })!
+      opacities(v).forEach(row => expect(row).toMatch(/[4-9#]/))
+    }
+  })
+
   it('can be saved as 4 bit grayscale', () => {
     const v = createVariant(letter('...#....', '...#....', '...#....', '...#....'), { ...smooth, oblique: 20 })!
     expect(inkLevels(v.color.value)).toMatchObject({ bits: 4, exact: true })
   })
 
   it('is ignored in a mono result', () => {
-    expect(createVariant(letter('#.', '.#'), { antialias: true, color: false })).toBeNull()
-    expect(createVariant(letter('#.', '.#'), { antialias: true, color: false, outline: true })!.color.value).toBeNull()
+    expect(createVariant(letter('#.', '.#'), { antialias: 50, color: false })).toBeNull()
+    expect(createVariant(letter('#.', '.#'), { antialias: 50, color: false, outline: true })!.color.value).toBeNull()
   })
 
   it('shades each color of a color font, within the size of a palette', () => {
     const source = letter('#...', '#...', '#...')
     const colors = Array.from({ length: 200 }, (_, i) => ({ rgba: ((i + 1) * 0x10000 + 255) >>> 0 }))
     source.color.value = { palette: [{ rgba: 0 }, ...colors], pixels: Uint8Array.of(5, 0, 0, 0, 9, 0, 0, 0, 5, 0, 0, 0) }
-    const { palette, pixels } = createVariant(source, { antialias: true, bold: 0.5 })!.color.value!
+    const { palette, pixels } = createVariant(source, { antialias: 50, bold: 0.5 })!.color.value!
     expect(palette.length).toBeLessThanOrEqual(256)
     expect(palette.slice(1, 201)).toEqual(colors)
     expect(Array.from(pixels.subarray(0, 2), p => palette[p].rgba >>> 8)).toEqual([colors[4].rgba >>> 8, colors[4].rgba >>> 8])

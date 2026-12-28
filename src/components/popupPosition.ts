@@ -16,6 +16,17 @@ export function popupPosition(
   return { left, top, maxHeight }
 }
 
+/** Moves a fixed panel to its trigger, and lets it scroll only when it has to. */
+export function placePopup(panel: HTMLElement, anchor: Parameters<typeof popupPosition>[0], align?: 'left' | 'right') {
+  const { top, left, maxHeight } = popupPosition(anchor,
+    panel.offsetWidth, panel.scrollHeight + 2, window.innerWidth, window.innerHeight, align)
+  panel.style.left = left + 'px'
+  panel.style.top = top + 'px'
+  panel.style.maxHeight = maxHeight + 'px'
+  // Unclipped popups allow a nested flyout to extend past the panel.
+  panel.style.overflowY = panel.scrollHeight > panel.clientHeight ? 'auto' : 'visible'
+}
+
 /** Overlap the trigger slightly so the pointer can cross into the flyout. */
 export function flyoutPosition(
   anchor: Pick<DOMRect, 'left' | 'right' | 'top'>,

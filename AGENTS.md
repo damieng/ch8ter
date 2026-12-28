@@ -30,7 +30,7 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 ## UI conventions
 
 - Use `Button`, `Choice` and `ControlGroup` from `components/Controls.tsx`. Use `Select` from `components/Dropdown.tsx` for value pickers. It shares its trigger and popup with command menus. Set the surface on the group (workspace, font, preview, glyph-tools, glyph-transforms, title, status, row, dialog or popup). Keep control dimensions, borders and state colors in `src/controls.css`.
-- Give icon-only actions a `label`. Use `pressed` for independent toggles and a unique radio group name for exclusive choices. Use `Dropdown` for panels and command lists, `MenuItem` for commands and `SubMenu` for flyouts. The shared trigger supplies the chevron. Use `Button` for content actions too, with the `tile`, `swatch` or `desktop` intent. `src/controls.test.ts` checks component usage.
+- Give icon-only actions a `label`. Use `pressed` for independent toggles and a unique radio group name for exclusive choices. Use `Dropdown` for panels and command lists, `MenuItem` for commands (with `tile`, inside `MenuTiles`, for ones with a picture) and `SubMenu` for flyouts. The shared trigger supplies the chevron. Use `AnchoredPopup` for a panel that opens from a part of a field instead of a button. Use `Button` for content actions too, with the `tile`, `swatch` or `desktop` intent. `src/controls.test.ts` checks component usage.
 - Use the native field components in `src/components/Fields.tsx`, `SizeField` and `PropertyFields`. Give every input a name. Set `data-surface="row"` on compact groups and keep field styles in `src/fields.css`. Use `submitFields` for forms with validation.
 - Supply the pane kind, title text and optional lower-priority detail to `BasePane`. Use `DialogActions` for footer actions. Use `DialogHeader` or `AlertTitle` inside `DialogOverlay` so the visible heading names the dialog. Theme the shared title bar in `src/titles.css`.
 - Menu labels are Title Case ("Export Workspace…", "Set Advances…", "Compare Fonts...")
@@ -74,7 +74,7 @@ Pure functions (`flipXBytes`, `flipYBytes`, `invertBytes`, `rotateCWBytes`, `rot
 
 ### Variants (`createVariants.ts`)
 
-`renderVariant` draws a list of steps (`variantSteps.ts`) on each glyph with `glyphRaster.ts`, then settles cell size, spacing and palette once at the end. While drawing, a pixel's number stands for a color and the part that drew it (letter, outline or shadow), which gradients select by. Anti-aliasing runs every step on a 4× finer grid. To add a step, extend `Step`, `drawStep`, `marginFor`, `validStep` in `recipes.ts` and `StepFields` in `CreateVariantDialog.tsx`. Recipes are steps plus settings, saved under `ch8ter-recipes`.
+`renderVariant` draws a list of steps (`variantSteps.ts`) on each glyph with `glyphRaster.ts`, then settles cell size, spacing and palette once at the end. While drawing, a pixel's number stands for a color and the part that drew it (letter, outline or shadow), which gradients select by. Anti-aliasing runs every step on a 4× finer grid. Its strength only changes how `drawSmooth` turns that grid into opacity: below `EXACT` it adds contrast, above it edges fade into the pixels beside them. To add a step, extend `Step`, `STEP_LABELS`, `STEP_GROUPS`, `drawStep`, `marginFor`, `validStep` in `recipes.ts` and `StepFields` in `VariantPane.tsx`. Recipes are steps plus settings, saved under `ch8ter-recipes`. Recipe files have their own `app` marker, so that they can't be imported as an empty workspace. Workspace files hold the recipes too, and `addRecipes` merges either into the saved ones.
 
 ### Charsets / codepages (`charsets.ts`)
 
@@ -89,6 +89,7 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 - `GlyphEditor.tsx` — Pixel editor for a single glyph, with `PaintColors.tsx` for the two button colors
 - `PaletteDropdown.tsx` — Font window menu to choose, load and save palettes
 - `PreviewPane.tsx` — Text preview with color system rendering
+- `VariantPane.tsx` — Create Variant window of one font. Its settings live in `font.variant`, which is null while it is closed, and are stored with the font
 - `ContainerPane.tsx` — Multi-font container browser (FON, CPI, TAP, GEOS, TTF strikes, FOK palettes)
 - `ArchivePane.tsx` — LHA/ZIP/RAR file listing; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`
 - `BasePane.tsx` — Draggable/resizable window container shared by all panes

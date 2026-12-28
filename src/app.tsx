@@ -9,11 +9,12 @@ import { BasePane } from './components/BasePane'
 import { editorTitle } from './components/EditorTitle'
 import { AppPane, AppTitleActions } from './panes/AppPane'
 import { FontStatusBar } from './components/FontStatusBar'
-import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, archives, removeArchive, closePinnedEditor, workspaceEpoch } from './store'
+import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, archives, removeArchive, closePinnedEditor, workspaceEpoch, variantWindowId } from './store'
 import { raiseWindow, getZIndex } from './windowStack'
-import { Type, Pencil, Archive, Eye, FolderArchive } from 'lucide-preact'
+import { Type, Pencil, Archive, Eye, FolderArchive, WandSparkles } from 'lucide-preact'
 import { FontIcon } from './components/FontIcon'
 import { PreviewPane } from './panes/PreviewPane'
+import { VariantPane } from './panes/VariantPane'
 import { ContainerPane, ContainerStatusBar } from './panes/ContainerPane'
 import { ArchivePane, ArchiveStatusBar } from './panes/ArchivePane'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
@@ -142,6 +143,24 @@ export function App() {
               <FontPane font={font} />
             </div>
           </BasePane>
+
+          {font.variant.value && (
+            <BasePane
+              kind="variant" title={() => ({ text: 'Create Variant', detail: `— ${font.fileName.value}` })}
+              windowId={variantWindowId(font)}
+              initialX={Math.max(8, Math.min(90 + i * 30, window.innerWidth - 868))}
+              initialY={90 + i * 30}
+              initialW={Math.min(860, window.innerWidth - 16)}
+              initialH={Math.min(580, window.innerHeight - 106)}
+              resizable
+              zIndex={getZIndex(variantWindowId(font))}
+              icon={<WandSparkles size={22} />}
+              onFocus={() => focusFont(variantWindowId(font), font.id)}
+              onClose={() => { font.variant.value = null }}
+            >
+              <VariantPane font={font} />
+            </BasePane>
+          )}
         </Fragment>
       ))}
 

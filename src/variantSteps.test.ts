@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createVariant, renderVariant, variantFileName, variantSuffix, type VariantOptions } from './createVariants'
-import { rgbaFromHex } from './fontColor'
+import { cssColor, hexOpacity, rgbaFromHex, withOpacity } from './fontColor'
 import { createFont } from './fontModel'
 import { setPixel } from './fontOps'
 import { removeAllFonts } from './store'
-import { type Step, activeSteps, describeStep, missingPart, usesColor } from './variantSteps'
+import { type InnerStep, type ShadowStyle, type ShineStep, type Step, activeSteps, describeStep, missingPart, usesColor } from './variantSteps'
 
 const RED = '#ff0000', BLUE = '#0000ff', GREEN = '#00ff00'
+const RED_BLUE = [{ color: RED, at: 0 }, { color: BLUE, at: 100 }]
 
 /** A font with the picture as its letter A, in an 8×8 cell unless a size is given. */
 function fontOf(picture: string[], w = 8, h = 8) {
@@ -49,23 +50,35 @@ describe('outline and shadow', () => {
 
   it('puts a shadow behind, as a copy or solid up to the shape', () => {
     const font = fontOf(['#...'], 4, 4)
-    const shadow = (solid: boolean): Step => ({ type: 'shadow', x: 2, y: 2, solid, color: BLUE })
-    expect(drawn(font, { steps: [shadow(false)] })).toEqual(['#...', '....', '..b.'])
-    expect(drawn(font, { steps: [shadow(true)] })).toEqual(['#...', '.b..', '..b.'])
+    const shadow = (style: ShadowStyle): Step => ({ type: 'shadow', x: 2, y: 2, style, color: BLUE })
+    expect(drawn(font, { steps: [shadow('copy')] })).toEqual(['#...', '....', '..b.'])
+    expect(drawn(font, { steps: [shadow('solid')] })).toEqual(['#...', '.b..', '..b.'])
   })
 
   it('draws in the order of the steps', () => {
     const font = fontOf(['.....', '.#...'], 5, 5)
     const outline: Step = { type: 'outline', keep: true, color: RED }
-    const shadow: Step = { type: 'shadow', x: 1, y: 1, solid: false, color: BLUE }
+    const shadow: Step = { type: 'shadow', x: 1, y: 1, style: 'copy', color: BLUE }
     expect(drawn(font, { steps: [outline, shadow] })).toEqual(['.r...', 'r#r..', '.rbb.', '..b..'])
     expect(drawn(font, { steps: [shadow, outline] })).toEqual(['.r...', 'r#r..', '.rbr.', '..r..'])
+  })
+
+  it('lets a block shadow fall straight across and straight down too', () => {
+    // The letter on the cover of Arcade Game Typography
+    const cover = ['..###b..', '.##b##b.', '##bbb##b', '##b..##b', '#######b', '##bbb##b', '##b..##b', 'bbb..bbb']
+    const font = fontOf(cover.map(row => row.replace(/b/g, '.')))
+    const shadow = (x: number, y: number): Step => ({ type: 'shadow', x, y, style: 'block', color: BLUE })
+    expect(drawn(font, { steps: [shadow(1, 1)] })).toEqual(cover)
+
+    const dot = fontOf(['....', '....', '..#.', '....'], 4, 4)
+    expect(drawn(dot, { steps: [shadow(-2, -1)] })).toEqual(['....', 'bbb.', 'bb#.'])
+    expect(drawn(dot, { steps: [shadow(0, -2)] })).toEqual(['..b.', '..b.', '..#.'])
   })
 
   it('expands the cell for everything the steps add', () => {
     const font = fontOf(['##', '##'], 2, 2)
     const { width, height, baseline } = renderVariant(font, {
-      expand: true, steps: [{ type: 'outline', keep: true, color: RED }, { type: 'shadow', x: 2, y: 1, solid: true, color: BLUE }],
+      expand: true, steps: [{ type: 'outline', keep: true, color: RED }, { type: 'shadow', x: 2, y: 1, style: 'solid', color: BLUE }],
     }, [33])
     expect([width, height]).toEqual([6, 5])
     expect(baseline).toBe(font.baseline.value + 1)
@@ -73,9 +86,18 @@ describe('outline and shadow', () => {
 })
 
 describe('gradient', () => {
+  it('dithers between bands by whole pixels, also with smooth edges or a step that adds a margin', () => {
+    const font = fontOf(Array.from({ length: 8 }, () => '########'))
+    const step: Step = { type: 'gradient', part: 'letter', stops: RED_BLUE, bands: 2, angle: 180, span: 'glyph', dither: 2 }
+    const rows = ['rrrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'brbrbrbr', 'rbrbrbrb', 'bbbbbbbb', 'bbbbbbbb', 'bbbbbbbb']
+    expect(drawn(font, { steps: [step] })).toEqual(rows)
+    expect(drawn(font, { steps: [step], antialias: 50 })).toEqual(rows)
+    expect(drawn(font, { steps: [step, { type: 'shadow', x: 3, y: 1, style: 'copy', color: GREEN }] })).toEqual(rows)
+  })
+
   const steps = (part: 'letter' | 'outline', span: 'capitals' | 'glyph' = 'glyph'): Step[] => [
     { type: 'outline', keep: true, color: GREEN },
-    { type: 'gradient', part, from: RED, to: BLUE, bands: 2, span },
+    { type: 'gradient', part, stops: RED_BLUE, bands: 2, angle: 180, span },
   ]
 
   it('fills one part from top to bottom and leaves the others', () => {
@@ -91,9 +113,185 @@ describe('gradient', () => {
     expect(drawn(font, { steps: steps('letter', 'capitals') })).toEqual(['....', '.g..', 'gbg.', 'gbg.', '.g..'])
   })
 
+  it('runs in any direction over the width of each glyph', () => {
+    const font = fontOf(['.###', '.###', '.###'], 5, 4)
+    const fill = (angle: number, bands: number): VariantOptions =>
+      ({ steps: [{ type: 'gradient', part: 'letter', stops: RED_BLUE, bands, angle, span: 'glyph' }] })
+    expect(drawn(font, fill(90, 2))).toEqual(['.rbb.', '.rbb.', '.rbb.'])
+    expect(drawn(font, fill(270, 3))).toEqual(['.b?r.', '.b?r.', '.b?r.'])
+    expect(drawn(font, fill(135, 3))).toEqual(['.r??.', '.??b.', '.?bb.'])
+    expect(drawn(font, fill(0, 3))).toEqual(['.bbb.', '.???.', '.rrr.'])
+  })
+
   it('leaves a mono result alone', () => {
-    const options: VariantOptions = { color: false, steps: [{ type: 'gradient', part: 'letter', from: RED, to: BLUE, bands: 2, span: 'glyph' }] }
+    const options: VariantOptions = { color: false, steps: [{ type: 'gradient', part: 'letter', stops: RED_BLUE, bands: 2, angle: 180, span: 'glyph' }] }
     expect(variantSuffix(fontOf(['#']), options)).toBe('')
+  })
+})
+
+describe('color fill', () => {
+  const fill = (part: 'letter' | 'outline' | 'shadow', color = BLUE): Step => ({ type: 'fill', part, color })
+
+  it('colors one part and leaves the others', () => {
+    const font = fontOf(['....', '.#..'], 4, 4)
+    const steps: Step[] = [{ type: 'outline', keep: true, color: RED }, { type: 'shadow', x: 0, y: 1, style: 'copy', color: GREEN }]
+    const at = (part: 'letter' | 'outline' | 'shadow') => drawn(font, { steps: [...steps, fill(part)] })
+    expect(at('letter')).toEqual(['.r..', 'rbr.', 'grg.', '.g..'])
+    expect(at('outline')).toEqual(['.b..', 'b#b.', 'gbg.', '.g..'])
+    expect(at('shadow')).toEqual(['.r..', 'r#r.', 'brb.', '.b..'])
+  })
+
+  it('replaces the colors of a color font, and does nothing to a mono result', () => {
+    const font = fontOf(['##'], 2, 1)
+    const colored = createVariant(font, { steps: [{ type: 'gradient', part: 'letter', stops: RED_BLUE, bands: 2, angle: 90, span: 'glyph' }] })!
+    expect(drawn(colored, {})).toEqual(['rb'])
+    expect(drawn(colored, { steps: [fill('letter', GREEN)] })).toEqual(['gg'])
+    expect(variantSuffix(font, { steps: [fill('letter')] })).toBe('fill')
+    expect(variantSuffix(font, { color: false, steps: [fill('letter')] })).toBe('')
+  })
+
+  it('says what it does, and when there is nothing to fill', () => {
+    expect(describeStep(fill('outline', '#0000ff80'))).toBe('Outline, #0000ff, 50% opacity')
+    expect(missingPart([fill('shadow')], 0)).toBe('shadow')
+  })
+})
+
+describe('shine', () => {
+  const shine = (more: Partial<ShineStep> = {}): Step => ({ type: 'shine', x: -1, y: -1, inset: 0, size: 1, glow: 0, color: RED, ...more })
+
+  it('lights each corner that faces the light, and only those', () => {
+    const font = fontOf(['##..##', '##..##', '######', '##..##', '##..##'])
+    expect(drawn(font, { steps: [shine()] }).map(row => row.slice(0, 6))).toEqual(['r#..r#', '##..##', '######', '##..##', '##..##'])
+    expect(drawn(font, { steps: [shine({ x: 1, y: 1 })] }).map(row => row.slice(0, 6))).toEqual(['##..##', '##..##', '######', '##..##', '#r..#r'])
+  })
+
+  it('sees the steps of a curve or a diagonal as one corner', () => {
+    expect(drawn(fontOf(['..####..', '.######.', '###..###', '##....##', '##....##', '###..###', '.######.', '..####..']), { steps: [shine()] })[1]).toBe('.r#####.')
+    const spots = (picture: string[]) => drawn(fontOf(picture), { steps: [shine()] }).join('').match(/r/g)?.length
+    expect(spots(['..####..', '.######.', '###..###', '##....##', '##....##', '###..###', '.######.', '..####..'])).toBe(1)
+    expect(spots(['....#', '...#.', '..#..', '.#...', '#....'])).toBe(1)
+  })
+
+  it('goes in from the corner, but never out of the stroke', () => {
+    const box = fontOf(['####', '####', '####', '####'], 4, 4)
+    expect(drawn(box, { steps: [shine({ inset: 1 })] })).toEqual(['####', '#r##', '####', '####'])
+    expect(drawn(box, { steps: [shine({ inset: 1, size: 2 })] })).toEqual(['####', '#rr#', '#rr#', '####'])
+    expect(drawn(fontOf(['#...', '#...'], 4, 4), { steps: [shine({ inset: 3 })] })).toEqual(['r...', '#...'])
+  })
+
+  it('glows weaker beside the spot, inside the letter', () => {
+    const font = fontOf(['####', '####', '####', '####'], 4, 4)
+    const steps = (inset: number): Step[] => [{ type: 'fill', part: 'letter', color: '#000000' }, shine({ inset, glow: 40 })]
+    const colors = (inset: number) => {
+      const { glyphs: [{ px }], palette } = renderVariant(font, { steps: steps(inset) }, [33])
+      return Array.from(px, p => ({ '#000000': '.', '#ff0000': 'r', '#660000': 'g' })[cssColor(palette![p].rgba).slice(0, 7)] ?? '?').join('').match(/.{4}/g)
+    }
+    expect(colors(1)).toEqual(['.g..', 'grg.', '.g..', '....'])
+    expect(colors(0)).toEqual(['rg..', 'g...', '....', '....'])
+  })
+
+  it('stays on whole pixels with smooth edges', () => {
+    const font = fontOf(['######', '######', '######', '######'])
+    expect(drawn(font, { antialias: 50, steps: [shine({ inset: 1 })] })).toEqual(drawn(font, { steps: [shine({ inset: 1 })] }))
+  })
+
+  it('is described and named', () => {
+    expect(describeStep(shine({ inset: 1, glow: 40 }))).toBe('Top left, 1 px in, 40% glow')
+    expect(variantSuffix(fontOf(['##']), { steps: [shine()] })).toBe('shine')
+    expect(missingPart([{ type: 'outline', keep: false, color: RED }, shine()], 1)).toBe('letter')
+  })
+})
+
+describe('inner highlight and shadow', () => {
+  const box = ['#####', '#####', '#####', '#####']
+  const red: Step = { type: 'gradient', part: 'letter', stops: [{ color: RED, at: 0 }, { color: RED, at: 100 }], bands: 2, angle: 180, span: 'glyph' }
+  const inner = (more: Partial<InnerStep> = {}): Step => ({ type: 'highlight', round: false, size: 1, x: -1, y: -1, color: BLUE, ...more })
+  const draw = (steps: Step[], antialias = 0) => drawn(fontOf(box, 5, 4), { steps: [red, ...steps], antialias })
+
+  it('colors the edges on one side, as deep as the offset', () => {
+    expect(draw([inner()])).toEqual(['bbbbb', 'brrrr', 'brrrr', 'brrrr'])
+    expect(draw([inner({ x: 1, y: 1 })])).toEqual(['rrrrb', 'rrrrb', 'rrrrb', 'bbbbb'])
+    expect(draw([inner({ x: 0, y: 2 })])).toEqual(['rrrrr', 'rrrrr', 'bbbbb', 'bbbbb'])
+    expect(draw([inner({ x: 0, y: 0 })])).toEqual(['rrrrr', 'rrrrr', 'rrrrr', 'rrrrr'])
+  })
+
+  it('goes all the way round, also at full strength of smoothing', () => {
+    const ring = ['bbbbb', 'brrrb', 'brrrb', 'bbbbb']
+    expect(draw([inner({ round: true })])).toEqual(ring)
+    expect(draw([inner({ round: true })], 50)).toEqual(ring)
+  })
+
+  it('follows the letter inside its outline', () => {
+    const outline: Step = { type: 'outline', keep: true, color: GREEN }
+    expect(drawn(fontOf(['.....', '.###.', '.###.', '.###.'], 5, 5), { steps: [red, outline, inner({ round: true })] }))
+      .toEqual(['.ggg.', 'gbbbg', 'gbrbg', 'gbbbg', '.ggg.'])
+  })
+
+  it('mixes with the color below and keeps its opacity', () => {
+    const at = (steps: Step[]) => {
+      const { glyphs: [{ px }], palette } = renderVariant(fontOf(['#'], 1, 1), { steps }, [33])
+      return cssColor(palette![px[0]].rgba)
+    }
+    const white = inner({ round: true, color: '#ffffff80' })
+    expect(at([red, white])).toBe('#ff8080ff')
+    expect(at([{ ...red, stops: [{ color: '#ff000080', at: 0 }, { color: '#ff000080', at: 100 }] } as Step, white])).toBe('#ff808080')
+    // Text can have any color, so it counts as black
+    expect(at([white])).toBe('#808080ff')
+  })
+
+  it('leaves a mono result alone, and says what it does', () => {
+    const font = fontOf(['#'])
+    expect(variantSuffix(font, { color: false, steps: [inner()] })).toBe('')
+    expect(variantSuffix(font, { steps: [inner(), inner({ type: 'shade' })] })).toBe('highlight-shade')
+    expect(describeStep(inner({ x: -2 }))).toBe('2 px left, 1 px top')
+    expect(describeStep(inner({ round: true, size: 2, color: '#ffffff80' }))).toBe('2 px all round, 50% opacity')
+    expect(missingPart([{ type: 'outline', keep: false, color: null }, inner()], 1)).toBe('letter')
+  })
+})
+
+describe('opacity', () => {
+  /** Colors of the A as #rrggbbaa, with an empty text for blank and # for the text color. */
+  function colors(font: ReturnType<typeof fontOf>, options: VariantOptions) {
+    const { glyphs: [{ px, w }], palette } = renderVariant(font, options, [33])
+    return Array.from(px.subarray(0, w), p => !p ? '' : palette![p].text ? '#' : cssColor(palette![p].rgba))
+  }
+
+  it('gives outlines, shadows and gradients translucent colors', () => {
+    const font = fontOf(['.#...'], 5, 1)
+    expect(colors(font, { steps: [{ type: 'shadow', x: 1, y: 0, style: 'copy', color: '#00000066' }] })).toEqual(['', '#', '#00000066', '', ''])
+    expect(colors(font, { steps: [{ type: 'outline', keep: true, color: '#ff000080' }] })).toEqual(['#ff000080', '#', '#ff000080', '', ''])
+    const fade: Step = { type: 'gradient', part: 'letter', stops: [{ color: RED, at: 0 }, { color: '#ff000000', at: 100 }], bands: 3, angle: 90, span: 'glyph' }
+    expect(colors(fontOf(['.###.'], 5, 1), { steps: [fade] })).toEqual(['', '#ff0000ff', '#ff000080', '', ''])
+  })
+
+  it('cuts a transparent letter out of its outline, with soft edges where they are smooth', () => {
+    const clear: Step = { type: 'gradient', part: 'letter', stops: [{ color: '#ff000000', at: 0 }, { color: '#ff000000', at: 100 }], bands: 2, angle: 180, span: 'glyph' }
+    const font = fontOf(['.....', '..#..', '.....'], 5, 3)
+    const steps: Step[] = [clear, { type: 'outline', keep: true, color: GREEN }]
+    expect(drawn(font, { steps })).toEqual(['..g..', '.g.g.', '..g..'])
+    expect(drawn(font, { steps, antialias: 50 })).toEqual(['..g..', '.g.g.', '..g..'])
+  })
+
+  it('fades smoothed edges further', () => {
+    const font = fontOf(['.#...'], 5, 1)
+    expect(colors(font, { steps: [{ type: 'weight', x: 0.5, y: 0 }, { type: 'gradient', part: 'letter', stops: [{ color: '#ff000080', at: 0 }, { color: '#ff000080', at: 100 }], bands: 2, angle: 90, span: 'glyph' }], antialias: 50 }))
+      .toEqual(['', '#ff000080', expect.stringMatching(/^#ff00004[0-9a-f]$/), '', ''])
+  })
+
+  it('is solid in a mono result', () => {
+    const options: VariantOptions = { color: false, steps: [{ type: 'outline', keep: true, color: '#ff000000' }] }
+    expect(drawn(fontOf(['.#.'], 3, 1), options)).toEqual(['###'])
+  })
+
+  it('changes in percent without moving, and leaves opaque colors as they were', () => {
+    for (let n = 0; n <= 100; n++) expect(hexOpacity(withOpacity('#12345678', n))).toBe(n)
+    expect(withOpacity('#12345678', 100)).toBe('#123456')
+  })
+
+  it('is part of the description', () => {
+    expect(describeStep({ type: 'shadow', x: 1, y: 1, style: 'solid', color: '#00000066' })).toBe('+1 × +1 px, solid, 40% opacity')
+    expect(describeStep({ type: 'shadow', x: 1, y: 1, style: 'solid', color: '#000000' })).toBe('+1 × +1 px, solid')
+    expect(describeStep({ type: 'shadow', x: 1, y: 1, style: 'block', color: null })).toBe('+1 × +1 px, block')
   })
 })
 
@@ -117,9 +315,9 @@ describe('color and names', () => {
   it('stays within the palette limit with many colors and shades', () => {
     const font = fontOf(['.#..', '#.#.', '###.', '#.#.'])
     const many: Step[] = Array.from({ length: 20 }, (_, i) => ({
-      type: 'gradient', part: 'letter', from: `#${(i * 12).toString(16).padStart(2, '0')}0000`, to: '#ffffff', bands: 16, span: 'glyph',
+      type: 'gradient', part: 'letter', stops: [{ color: `#${(i * 12).toString(16).padStart(2, '0')}0000`, at: 0 }, { color: '#ffffff', at: 100 }], bands: 16, angle: 180, span: 'glyph',
     }))
-    const { palette, glyphs } = renderVariant(font, { steps: many, antialias: true }, [33])
+    const { palette, glyphs } = renderVariant(font, { steps: many, antialias: 50 }, [33])
     expect(palette!.length).toBeLessThanOrEqual(256)
     expect(Math.max(...glyphs[0].px)).toBeLessThan(palette!.length)
   })
@@ -129,13 +327,19 @@ describe('step lists', () => {
   it('skips hidden steps and steps that do nothing', () => {
     expect(activeSteps([
       { type: 'weight', x: 0, y: 0 }, { type: 'slant', degrees: 0 },
-      { type: 'shadow', x: 0, y: 0, solid: true, color: RED }, { type: 'outline', keep: true, color: RED, hidden: true },
+      { type: 'shadow', x: 0, y: 0, style: 'solid', color: RED }, { type: 'outline', keep: true, color: RED, hidden: true },
     ])).toEqual([])
     expect(usesColor([{ type: 'outline', keep: true, color: RED, hidden: true }])).toBe(false)
   })
 
+  it('says when a gradient is dithered', () => {
+    const step: Step = { type: 'gradient', part: 'letter', stops: RED_BLUE, bands: 2, angle: 180, span: 'glyph' }
+    expect(describeStep(step)).toBe('Letter, 180°, 2 bands')
+    expect(describeStep({ ...step, dither: 2 })).toBe('Letter, 180°, 2 bands, dithered')
+  })
+
   it('says when a gradient has nothing to fill', () => {
-    const fill = (part: 'letter' | 'outline' | 'shadow'): Step => ({ type: 'gradient', part, from: RED, to: BLUE, bands: 2, span: 'glyph' })
+    const fill = (part: 'letter' | 'outline' | 'shadow'): Step => ({ type: 'gradient', part, stops: RED_BLUE, bands: 2, angle: 180, span: 'glyph' })
     const outline: Step = { type: 'outline', keep: false, color: null }
     expect(missingPart([fill('outline'), outline], 0)).toBe('outline')
     expect(missingPart([outline, fill('outline')], 1)).toBeNull()

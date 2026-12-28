@@ -190,7 +190,7 @@ export function FontPane({ font }: Props) {
       // Don't edit a font the user can't see: all its windows are minimized
       if (!fontHasVisibleWindow(font)) return
       const target = e.target as HTMLElement
-      if (e.defaultPrevented || target.closest('[role="dialog"], [role="combobox"], [data-surface="popup"], [data-surface="desktop"]')) return
+      if (e.defaultPrevented || target.closest('[role="dialog"], [role="combobox"], [data-surface="popup"], [data-surface="desktop"], [data-surface="variant"]')) return
       const tag = target.tagName
       if (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return
       const ctrl = e.ctrlKey || e.metaKey
