@@ -6,7 +6,7 @@
 // store.ts, which owns the app's mutable state.
 
 import { batch } from '@preact/signals'
-import { getBit, setBit, clearBit, bpr as calcBpr } from './bitUtils'
+import { getBit, setBit, clearBit, bpr as calcBpr, glyphByteSize } from './bitUtils'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 import {
   calcAllMetrics, calcAscender, calcCapHeight, calcXHeight, calcNumericHeight, calcDescender,
@@ -221,9 +221,9 @@ export function resizeFont(
   if (newW === oldW && newH === oldH) return
 
   const oldBpr = calcBpr(oldW)
-  const oldBpg = oldH * oldBpr
+  const oldBpg = glyphByteSize(oldW, oldH)
   const newBpr = calcBpr(newW)
-  const newBpg = newH * newBpr
+  const newBpg = glyphByteSize(newW, newH)
   const count = glyphCount(font)
   const src = font.fontData.value
   const dst = new Uint8Array(count * newBpg)
@@ -301,8 +301,7 @@ export function fontToConversionData(font: FontInstance): FontConversionData {
   const fontData = new Uint8Array(font.fontData.value)
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpr = calcBpr(w)
-  const bpg = h * bpr
+  const bpg = glyphByteSize(w, h)
   return {
     fontData,
     color: cloneColor(font.color.value) ?? undefined,

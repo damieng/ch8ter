@@ -6,7 +6,7 @@ import type { FontInstance, SavedShape, SpacingMode } from './fontModel'
 import { createFont } from './fontModel'
 import type { FontContainer, ContainerMeta } from './store'
 import { isCharset } from './charsets'
-import { bpr } from './bitUtils'
+import { glyphByteSize } from './bitUtils'
 import { type FontColor, type PaletteColor, type Swatches, indexBits, packIndices, unpackIndices } from './fontColor'
 import { calcAllMetrics, buildGlyphLookup } from './charMetrics'
 
@@ -184,7 +184,7 @@ function toStoredColor(color: FontColor | null): StoredColor | undefined {
 
 function fromStoredColor(s: StoredColor | undefined, dataLength: number, w: number, h: number): FontColor | null {
   if (!s || !Array.isArray(s.palette) || s.palette.length < 2) return null
-  const count = Math.ceil(dataLength / (h * bpr(w)))
+  const count = Math.ceil(dataLength / glyphByteSize(w, h))
   return {
     ...Array.isArray(s.swatches?.colors) ? { swatches: s.swatches } : {},
     pixels: unpackIndices(fromBase64(s.pixels), indexBits(s.palette.length), count * w * h),
@@ -245,7 +245,7 @@ export function fontFromStored(s: StoredFont): FontInstance {
   if (s.ascender == null) {
     const w = s.glyphWidth ?? 8
     const h = s.glyphHeight ?? 8
-    const bpg = h * bpr(w)
+    const bpg = glyphByteSize(w, h)
     const count = bpg > 0 ? Math.floor(data.length / bpg) : 0
     const lookup = buildGlyphLookup(s.startChar, count, font.charset.value)
     const m = calcAllMetrics(data, s.startChar, w, h, lookup)

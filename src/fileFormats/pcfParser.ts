@@ -1,7 +1,7 @@
 // Parse PCF (Portable Compiled Format) font files used by X11.
 
 import type { FontMeta, GlyphMeta } from './bdfParser'
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 
 export interface PcfParseResult {
   glyphWidth: number
@@ -189,7 +189,7 @@ export function parsePcf(buffer: ArrayBuffer): PcfParseResult {
 
   // Build output: map glyphs into a contiguous array
   const outBpr = bpr(cellW)
-  const outBpg = cellH * outBpr
+  const outBpg = glyphByteSize(cellW, cellH)
 
   // Determine encoding range
   let minEnc = 0x7FFFFFFF, maxEnc = -1

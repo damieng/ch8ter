@@ -1,6 +1,6 @@
 // Write PSF2 font files from our internal format.
 
-import { bpr, getBit } from '../bitUtils'
+import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import { isGlyphEmpty, requireCharsInRange } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 
@@ -9,8 +9,7 @@ const PSF2_HAS_UNICODE = 1
 
 export function writePsf(params: FontWriteData): Uint8Array {
   const { fontData, glyphWidth: w, glyphHeight: h, startChar, glyphCount } = params
-  const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
   const headerSize = 32
 
   // Collect non-empty glyphs (keep space even if empty)

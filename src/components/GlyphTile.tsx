@@ -3,7 +3,7 @@ import { useRef, useEffect } from 'preact/hooks'
 import { type FontInstance, charLabel, glyphAdvance } from '../store'
 import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
-import { bpr } from '../bitUtils'
+import { bpr, glyphByteSize } from '../bitUtils'
 
 interface Props {
   font: FontInstance
@@ -21,7 +21,7 @@ export function GlyphTile({ font, index, size, selected, active, muted, onClick 
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
   const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
   const canvasW = Math.round(size * w / Math.max(w, h))
   const canvasH = Math.round(size * h / Math.max(w, h))
 

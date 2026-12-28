@@ -1,6 +1,6 @@
 import { batch, signal } from '@preact/signals'
 import type { FontColor } from './fontColor'
-import { bpr as calcBpr } from './bitUtils'
+import { glyphByteSize } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
 import { cascadePositions, tileRects, TILE_GAP, type ArrangeMode } from './arrangeLayout'
@@ -648,8 +648,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
 
   const oldStart = font.startChar.value
   const oldCount = glyphCount(font)
-  const bpr = calcBpr(font.glyphWidth.value)
-  const bpg = font.glyphHeight.value * bpr
+  const bpg = glyphByteSize(font.glyphWidth.value, font.glyphHeight.value)
   const oldData = font.fontData.value
   const oldGm = font.glyphMeta.value
 

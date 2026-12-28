@@ -7,7 +7,7 @@
 //     from the bitmap width, i.e. for monospaced cells or explicit DWIDTHs)
 //   Font raster data (standard byte access)
 
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
 
 function rightmostPixel(
@@ -35,7 +35,7 @@ export function writeGdosFont(params: FontWriteData): Uint8Array {
   const props = meta?.properties ?? {}
 
   const rowBytes = bpr(glyphWidth)
-  const bpg = glyphHeight * rowBytes
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
 
   const loChar = startChar
   const hiChar = startChar + glyphCount - 1

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bpr, bpg, getBit, setBit, clearBit } from './bitUtils'
+import { bpr, glyphByteSize, getBit, setBit, clearBit } from './bitUtils'
 
 describe('bpr', () => {
   it('returns 1 for widths 1-8', () => {
@@ -15,12 +15,12 @@ describe('bpr', () => {
   })
 })
 
-describe('bpg', () => {
+describe('glyphByteSize', () => {
   it('computes bytes per glyph', () => {
-    expect(bpg(8, 8)).toBe(8)
-    expect(bpg(8, 16)).toBe(16)
-    expect(bpg(16, 16)).toBe(32)
-    expect(bpg(12, 10)).toBe(20) // 2 bytes/row * 10 rows
+    expect(glyphByteSize(8, 8)).toBe(8)
+    expect(glyphByteSize(8, 16)).toBe(16)
+    expect(glyphByteSize(16, 16)).toBe(32)
+    expect(glyphByteSize(12, 10)).toBe(20) // 2 bytes/row * 10 rows
   })
 })
 

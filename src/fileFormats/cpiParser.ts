@@ -10,7 +10,7 @@
 //
 // All multi-byte values are little-endian.
 
-import { bpr } from '../bitUtils'
+import { bpr, glyphByteSize } from '../bitUtils'
 
 export interface CpiScreenFont {
   codepage: number
@@ -188,8 +188,7 @@ function extractDrFont(
   bytes: Uint8Array, dataOffset: number, indexOffset: number,
   numChars: number, width: number, height: number,
 ): Uint8Array {
-  const bytesPerRow = bpr(width)
-  const bytesPerGlyph = height * bytesPerRow
+  const bytesPerGlyph = glyphByteSize(width, height)
   const fontData = new Uint8Array(numChars * bytesPerGlyph)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 
@@ -258,7 +257,7 @@ function columnToRowMajor(
 ): Uint8Array {
   const width = numColumns
   const outBpr = bpr(width)
-  const outBpg = height * outBpr
+  const outBpg = glyphByteSize(width, height)
   const fontData = new Uint8Array(numChars * outBpg)
 
   for (let ch = 0; ch < numChars; ch++) {

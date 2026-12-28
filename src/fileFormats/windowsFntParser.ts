@@ -11,7 +11,7 @@
 // v3 header: 148 bytes, 6-byte char table entries (offsets are UInt32)
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
-import { bpr, setBit } from '../bitUtils'
+import { bpr, setBit, glyphByteSize } from '../bitUtils'
 import type { Charset } from '../charsets'
 
 export interface WindowsFntParseResult {
@@ -135,7 +135,7 @@ export function parseWindowsFnt(buffer: ArrayBuffer): WindowsFntParseResult {
   const cellW = maxWidth
   const cellH = dfPixHeight
   const outBpr = bpr(cellW)
-  const outBpg = cellH * outBpr
+  const outBpg = glyphByteSize(cellW, cellH)
 
   const fontData = new Uint8Array(numChars * outBpg)
   const glyphMetaArr: (GlyphMeta | null)[] = new Array(numChars).fill(null)

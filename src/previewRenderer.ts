@@ -5,7 +5,7 @@ import { glyphAdvance } from './store'
 import { isFixedWidth } from './unicodeRanges'
 import { glyphCodeForChar } from './charsets'
 import { drawGlyphToCtx } from './drawGlyph'
-import { bpr } from './bitUtils'
+import { bpr, glyphByteSize } from './bitUtils'
 
 export interface RenderOptions {
   canvas: HTMLCanvasElement
@@ -23,6 +23,20 @@ export interface RenderOptions {
   lineHeight: number
 }
 
+/** How far a character of the (Unicode) preview text advances, in font pixels. */
+export function charAdvance(font: FontInstance): (ch: string) => number {
+  const gw = font.glyphWidth.value
+  const bpg = glyphByteSize(gw, font.glyphHeight.value)
+  const gc = bpg > 0 ? Math.floor(font.fontData.value.length / bpg) : 0
+  const startChar = font.startChar.value
+  const cs = font.charset.value
+  return ch => {
+    const gi = glyphCodeForChar(ch, cs) - startChar
+    if (gi < 0 || gi >= gc || isFixedWidth(ch.codePointAt(0)!)) return gw
+    return glyphAdvance(font, gi)
+  }
+}
+
 export function renderText({
   canvas, font, lines: rawLines, attrs, scale, cols, fg, bg,
   cursorPos, showCursor, selected, proportional, lineHeight,
@@ -37,7 +51,7 @@ export function renderText({
   const gw = font.glyphWidth.value
   const gh = font.glyphHeight.value
   const rowBytes = bpr(gw)
-  const bpg = gh * rowBytes
+  const bpg = glyphByteSize(gw, gh)
   const gc = bpg > 0 ? Math.floor(data.length / bpg) : 0
   const cellW = gw * scale
   const rowH = lineHeight * scale
@@ -94,13 +108,8 @@ export function renderText({
       ctx.fillRect(cursorPos.col * cellW, cursorPos.row * rowH, scale, rowH)
     }
   } else {
-    // Advance for a character of the (Unicode) preview text
-    function charAdv(ch: string) {
-      const gi = glyphCodeForChar(ch, cs) - startChar
-      if (gi < 0 || gi >= gc) return cellW
-      if (isFixedWidth(ch.codePointAt(0)!)) return cellW
-      return glyphAdvance(font, gi) * scale
-    }
+    const advance = charAdvance(font)
+    const charAdv = (ch: string) => advance(ch) * scale
 
     let maxLineWidth = 0
     for (const line of lines) {

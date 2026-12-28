@@ -1,7 +1,7 @@
 // Parse .draw bitmap font files.
 // Format: hex label (e.g. "00:") followed by tab-indented rows of '#' (set) and '-' (unset) pixels.
 
-import { bpr, setBit } from '../bitUtils'
+import { bpr, setBit, glyphByteSize } from '../bitUtils'
 
 export interface DrawParseResult {
   fontData: Uint8Array
@@ -74,7 +74,7 @@ export function parseDraw(text: string): DrawParseResult {
 
   const totalSlots = maxCp - minCp + 1
   const rowBytes = bpr(glyphWidth)
-  const bpg = glyphHeight * rowBytes
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
   const fontData = new Uint8Array(totalSlots * bpg)
   const populated = new Set<number>()
 

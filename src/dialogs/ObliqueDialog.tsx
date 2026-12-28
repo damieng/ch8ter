@@ -8,7 +8,7 @@ import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
-import { bpr } from '../bitUtils'
+import { bpr, glyphByteSize } from '../bitUtils'
 
 const PREVIEW_GLYPHS = [
   // Show a mix: uppercase, lowercase, digits, symbols
@@ -21,7 +21,7 @@ function PreviewGrid({ font, angle }: { font: FontInstance; angle: number }) {
   const gw = font.glyphWidth.value
   const gh = font.glyphHeight.value
   const rowBytes = bpr(gw)
-  const bpg = gh * rowBytes
+  const bpg = glyphByteSize(gw, gh)
   const count = bpg > 0 ? Math.floor(font.fontData.value.length / bpg) : 0
 
   const indices = PREVIEW_GLYPHS

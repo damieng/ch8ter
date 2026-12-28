@@ -45,7 +45,7 @@
 //                   Missing glyphs: offset=-1 (0xFF), width=0xFF
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 
 export interface PdbFontParseResult {
   fontData: Uint8Array
@@ -164,7 +164,7 @@ export function parsePdbFont(buf: ArrayBuffer): PdbFontParseResult {
 
   // Extract glyphs from single raster into per-glyph format
   const glyphRowBytes = bpr(cellWidth)
-  const bpg = fRectHeight * glyphRowBytes
+  const bpg = glyphByteSize(cellWidth, fRectHeight)
   const fontData = new Uint8Array(numChars * bpg)
   const populated = new Set<number>()
   const glyphMeta: (GlyphMeta | null)[] = new Array(numChars).fill(null)

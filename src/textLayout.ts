@@ -1,6 +1,6 @@
 // Text wrapping, cursor mapping, and glyph measurement for the preview renderer.
 
-import { getBit, bpr } from './bitUtils'
+import { getBit, bpr, glyphByteSize } from './bitUtils'
 
 export const INVERSE_CHAR = '\x01'
 
@@ -240,7 +240,7 @@ export function selectedCells(offsets: number[][], selStart: number, selEnd: num
 // Find the leftmost and rightmost set pixel columns in a glyph.
 export function glyphBounds(data: Uint8Array, glyphIdx: number, w = 8, h = 8): { left: number; width: number } {
   const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
   const offset = glyphIdx * bpg
   let minX = w, maxX = -1
   for (let y = 0; y < h; y++) {

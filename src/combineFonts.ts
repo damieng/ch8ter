@@ -2,7 +2,7 @@
 // than slot number, so fonts with different codepages line up, and placed on a
 // shared baseline.
 
-import { bpr, getBit, setBit } from './bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from './bitUtils'
 import { CHARSETS, buildUnicodeReverse, cpToUnicode } from './charsets'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 import { type FontColor, type PaletteColor, MAX_COLORS, TRANSPARENT, inkIndex } from './fontColor'
@@ -42,7 +42,7 @@ function characterAt(font: FontInstance, index: number): string | null {
 }
 
 function hasInk(font: FontInstance, index: number): boolean {
-  const size = font.glyphHeight.value * bpr(font.glyphWidth.value)
+  const size = glyphByteSize(font.glyphWidth.value, font.glyphHeight.value)
   return font.fontData.value.subarray(index * size, (index + 1) * size).some(b => b !== 0)
 }
 

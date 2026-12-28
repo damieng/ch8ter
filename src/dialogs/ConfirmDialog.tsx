@@ -4,7 +4,7 @@ import { useRef, useEffect, useMemo } from 'preact/hooks'
 import { type FontInstance, bytesPerGlyph } from '../store'
 import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
-import { bpr } from '../bitUtils'
+import { bpr, glyphByteSize } from '../bitUtils'
 import { DialogOverlay } from '../components/DialogOverlay'
 
 interface Props {
@@ -42,7 +42,7 @@ export function ConfirmDialog({ font, onConfirm, onCancel }: Props) {
     const gh = font.glyphHeight.value
     const start = font.startChar.value
     const rowBytes = bpr(gw)
-    const bpg = gh * rowBytes
+    const bpg = glyphByteSize(gw, gh)
     const gc = bpg > 0 ? Math.floor(data.length / bpg) : 0
 
     const text = 'AaBbCc123'

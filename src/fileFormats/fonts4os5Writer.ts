@@ -1,4 +1,4 @@
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
 import { FIRST_STYLE_ID, PALM_STYLES, parseFonts4OS5 } from './fonts4os5Parser'
 import { isGlyphEmpty } from './glyphUtils'
@@ -76,7 +76,7 @@ function prepareStrike(font: FontWriteData) {
   if (startChar < 0 || last > 255 || glyphCount < 1)
     throw new Error('Fonts4OS5 requires character codes in the range 0–255')
   const sourceStride = bpr(glyphWidth)
-  const glyphBytes = glyphHeight * sourceStride
+  const glyphBytes = glyphByteSize(glyphWidth, glyphHeight)
   if (glyphWidth < 1 || glyphWidth > 256 * scale || glyphHeight < 1 || glyphHeight > 256 * scale ||
       baseline < 0 || baseline > glyphHeight || fontData.length !== glyphCount * glyphBytes)
     throw new Error('Invalid Fonts4OS5 bitmap dimensions or baseline')

@@ -8,7 +8,7 @@
 //   Char definitions: variable-length bitmap rows (1 byte/row for width<=8, 2 for 9-16)
 
 import type { GlyphMeta } from './bdfParser'
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 
 export interface FzxParseResult {
   fontData: Uint8Array
@@ -71,7 +71,7 @@ export function parseFzx(buf: ArrayBuffer): FzxParseResult {
 
   // Build font data
   const rowBytes = bpr(maxWidth)
-  const bpg = height * rowBytes
+  const bpg = glyphByteSize(maxWidth, height)
   const fontData = new Uint8Array(numChars * bpg)
   const populated = new Set<number>()
   const glyphMeta: (GlyphMeta | null)[] = new Array(numChars).fill(null)

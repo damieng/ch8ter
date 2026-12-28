@@ -36,6 +36,8 @@
 // References: Bits'N'Picas "GEOS Font Format" (R. Bettencourt),
 // "CVT (ConVerT containers)" (J. Forster/STA), pagetable.com geoWrite #3.
 
+import { glyphByteSize } from '../bitUtils'
+
 export interface GeosFontSet {
   /** Point size (record number), or 0 for mega fonts. */
   size: number
@@ -152,7 +154,7 @@ function parseRecord(
   const cellW = Math.max(1, ...widths)
   const cellH = height
   const outBpr = Math.ceil(cellW / 8)
-  const outBpg = cellH * outBpr
+  const outBpg = glyphByteSize(cellW, cellH)
   const fontData = new Uint8Array(GEOS_NUM_CHARS * outBpg)
   const populated = new Set<number>()
   const glyphMeta: ({ dwidth: [number, number] } | null)[] = new Array(GEOS_NUM_CHARS).fill(null)
@@ -193,7 +195,7 @@ function mergeParts(parts: GeosFontSet[]): GeosFontSet {
   const glyphWidth = Math.max(...parts.map(p => p.glyphWidth))
   const glyphHeight = Math.max(...parts.map(p => p.glyphHeight))
   const outBpr = Math.ceil(glyphWidth / 8)
-  const outBpg = glyphHeight * outBpr
+  const outBpg = glyphByteSize(glyphWidth, glyphHeight)
   const fontData = new Uint8Array(GEOS_NUM_CHARS * outBpg)
   const populated = new Set<number>()
   const glyphMeta: GeosFontSet['glyphMeta'] = new Array(GEOS_NUM_CHARS).fill(null)

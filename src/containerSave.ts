@@ -1,6 +1,6 @@
 import type { ContainerFont, FontContainer } from './store'
 import type { FontWriteData } from './fontSave'
-import { bpr } from './bitUtils'
+import { glyphByteSize } from './bitUtils'
 import { baseName } from './fontLoad'
 import { writeCpiCollection } from './fileFormats/cpiWriter'
 import { canWriteDsk, writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
@@ -15,7 +15,7 @@ export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | '
 
 // numChars can be the populated count, with gaps between characters.
 function glyphCount(f: ContainerFont) {
-  return f.fontData.length / (bpr(f.width) * f.height)
+  return f.fontData.length / glyphByteSize(f.width, f.height)
 }
 
 function pointSize(f: ContainerFont) {
@@ -23,7 +23,7 @@ function pointSize(f: ContainerFont) {
 }
 
 function inRange(f: ContainerFont, first: number, last: number) {
-  const size = f.height * bpr(f.width)
+  const size = glyphByteSize(f.width, f.height)
   if (f.startChar > last || f.startChar + glyphCount(f) <= first) return false
   return !f.fontData.subarray(0, Math.max(0, first - f.startChar) * size).some(Boolean)
     && !f.fontData.subarray((last + 1 - f.startChar) * size).some(Boolean)
@@ -34,7 +34,7 @@ function fitsCpi(fonts: ContainerFont[]) {
   for (const f of fonts) {
     if (f.width > 255 || f.height > 255) return false
     const key = (f.codepage || 437) + ':' + (f.deviceName || 'EGA').slice(0, 8).padEnd(8)
-    const size = (sizes.get(key) ?? 0) + 6 + (f.startChar + glyphCount(f)) * f.height * bpr(f.width)
+    const size = (sizes.get(key) ?? 0) + 6 + (f.startChar + glyphCount(f)) * glyphByteSize(f.width, f.height)
     if (size > 65535) return false
     sizes.set(key, size)
   }
