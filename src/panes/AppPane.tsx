@@ -125,7 +125,7 @@ const HOTKEYS: { key: string; desc: string }[] = [
   { key: 'Delete', desc: 'Delete selected glyphs' },
   { key: '↑ ↓ ← →', desc: '↑ ↓ ← →' },
   { key: 'Ctrl+↑ ↓ ← →', desc: 'Navigate glyph grid' },
-  { key: 'Alt+Click', desc: 'Pick a color for that mouse button in the pixel editor' },
+  { key: 'Ctrl/Alt+Click', desc: 'Pick a color for that mouse button in the pixel editor' },
   { key: 'Ctrl+Shift+Drag', desc: 'Erase in the pixel editor' },
   { key: 'A-Z, 0-9', desc: 'Jump to that glyph' },
 ]

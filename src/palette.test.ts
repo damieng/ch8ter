@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bpr, getBit, setBit } from './bitUtils'
+import { holdsEyedropper, pickPaint } from './components/PaintColors'
 import { execFillSpecial, specialGlyphs } from './fillSpecial'
 import { snapColor } from './fontColor'
 import { floodFill } from './glyphShapes'
@@ -132,6 +133,26 @@ describe('a color for each mouse button', () => {
     expect(buttonPaint(font, 'right')).toBe(2)
     font.paint.right.value = { rgba: PINK }
     expect(buttonPaint(font, 'right')).toEqual({ rgba: PINK })
+  })
+
+  it('picks the color of a pixel for either button, and an eraser from a transparent one', () => {
+    const font = makeFont(ROWS)
+    for (const button of ['left', 'right'] as const) {
+      pickPaint(font, button, font, pixelColor(font, 0, 2, 1))
+      expect(buttonPaint(font, button)).toBe(3)
+      pickPaint(font, button, font, pixelColor(font, 0, 0, 1))
+      expect(execUsePaint(font, button)).toEqual({ ink: 0, added: false })
+    }
+    expect(look(font)).toEqual(ROWS)
+  })
+
+  it('picks with Ctrl or Alt held, but not Ctrl+Shift, which erases', () => {
+    const keys = { ctrlKey: false, shiftKey: false, altKey: false }
+    expect(holdsEyedropper(keys)).toBe(false)
+    expect(holdsEyedropper({ ...keys, shiftKey: true })).toBe(false)
+    expect(holdsEyedropper({ ...keys, ctrlKey: true })).toBe(true)
+    expect(holdsEyedropper({ ...keys, altKey: true })).toBe(true)
+    expect(holdsEyedropper({ ...keys, ctrlKey: true, shiftKey: true })).toBe(false)
   })
 
   it('adds a new color when it is painted, as part of the same undo step', () => {
