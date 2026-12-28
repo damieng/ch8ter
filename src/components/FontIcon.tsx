@@ -3,7 +3,7 @@
 import { useRef, useEffect } from 'preact/hooks'
 import { type FontInstance, glyphCount, glyphAdvance } from '../store'
 import { glyphCodeForChar } from '../charsets'
-import { getBit, bpr } from '../bitUtils'
+import { getBit, bpr, glyphByteSize } from '../bitUtils'
 import { setInk } from '../drawGlyph'
 import { inkIndex } from '../fontColor'
 import { theme } from '../theme'
@@ -23,7 +23,7 @@ function layoutAZ(font: FontInstance): { pixels: [number, number, number][]; w: 
   const gh = font.glyphHeight.value
   const count = glyphCount(font)
   const rowBytes = bpr(gw)
-  const bpg = gh * rowBytes
+  const bpg = glyphByteSize(gw, gh)
 
   // Position and palette entry
   const pixels: [number, number, number][] = []

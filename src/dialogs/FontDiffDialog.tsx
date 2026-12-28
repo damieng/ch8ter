@@ -9,7 +9,7 @@ import { useState, useMemo, useRef, useEffect } from 'preact/hooks'
 import { type FontInstance, glyphCount, fonts as allFonts } from '../store'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
-import { getBit, bpr } from '../bitUtils'
+import { getBit, bpr, glyphByteSize } from '../bitUtils'
 
 interface DiffEntry {
   charCode: number
@@ -24,7 +24,7 @@ function pixelAt(font: FontInstance, idx: number, x: number, y: number): boolean
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
   if (x < 0 || x >= w || y < 0 || y >= h) return false
-  return getBit(font.fontData.value, idx * h * bpr(w) + y * bpr(w), x)
+  return getBit(font.fontData.value, idx * glyphByteSize(w, h) + y * bpr(w), x)
 }
 
 /** Union char range, clamped to keep the pixel scan bounded. */

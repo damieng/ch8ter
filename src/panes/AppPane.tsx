@@ -47,6 +47,7 @@ import { SubMenu } from "../components/SubMenu"
 import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
 import { decodePng } from "../pngDecode"
+import { glyphByteSize } from '../bitUtils'
 
 const APP_VERSION = __APP_VERSION__
 
@@ -110,6 +111,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.bdf .pcf',     name: 'X11' },
   { exts: '.yaff',         name: 'YAFF' },
   { exts: '.ch8 .fzx .tap .dsk .mgt', name: 'ZX Spectrum' },
+  { exts: '.fok',          name: 'ZX Spectrum Next' },
   { exts: '.cvt',          name: 'C64 GEOS' },
   { exts: '.lha .lzh .zip .rar', name: 'Archives (pick files to open)' },
 ]
@@ -333,7 +335,7 @@ export function AppPane() {
 
       if (desc.pages.length === 1) {
         const built = build(desc.pages[0].id)
-        const bpg = built.glyphHeight * Math.ceil(built.glyphWidth / 8)
+        const bpg = glyphByteSize(built.glyphWidth, built.glyphHeight)
         applyLoadResult(name, {
           fontData: built.fontData,
           color: built.color,
@@ -572,7 +574,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.ase,.aseprite,.bin,.raw,.cpi,.cpx,.2bpp,.gb,.gbc,.chr,.nes,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fok,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.ase,.aseprite,.bin,.raw,.cpi,.cpx,.2bpp,.gb,.gbc,.chr,.nes,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
   }
 
   function handleCloseAllFonts() {

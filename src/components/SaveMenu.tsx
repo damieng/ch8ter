@@ -50,6 +50,7 @@ const formats = {
   prc: ['Fonts4OS5', '.prc'],
   ch8: ['ZX Spectrum Bitmap', '.ch8'],
   fzx: ['ZX Spectrum FZX', '.fzx'],
+  fok: ['ZX Spectrum Next FoaK', '.fok'],
   tap: ['ZX Spectrum Tape', '.tap'],
   dsk: ['ZX Spectrum +3 Disk', '.dsk'],
   mgt: ['ZX Spectrum MGT Disk', '.mgt'],
@@ -139,8 +140,8 @@ export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, clos
 
   return (
     <>
-      {color && <MenuHeading>{gray ? 'Text, Image, Outline and Amiga can keep shades' : 'Image, Outline and Amiga can keep color'}</MenuHeading>}
-      {current && (is8x8 || !['ch8', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
+      {color && <MenuHeading>{gray ? 'Text, Image, Outline, Amiga and Spectrum can keep shades' : 'Image, Outline, Amiga and Spectrum can keep color'}</MenuHeading>}
+      {current && (is8x8 || !['ch8', 'fok', 'msx', 'msxbsave', 'c64mixed', 'c64upper', 'c64rom'].includes(current)) && <>
         {item(current)}
         <MenuSeparator />
       </>}
@@ -218,6 +219,7 @@ export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, clos
         {item('dsk')}
         {is8x8 && item('ch8')}
         {item('fzx')}
+        {is8x8 && item('fok')}
         {item('mgt')}
         {item('tap')}
         {item('com')}

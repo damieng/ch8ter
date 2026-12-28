@@ -1,8 +1,8 @@
 // The palettes of computers and consoles, arranged for people to choose from.
 // COLOR_SYSTEMS lists them in the order of the hardware's color numbers.
 
-import { COLOR_SYSTEMS } from './colorSystems'
-import { type Swatches, rgbaFromHex } from './fontColor'
+import { COLOR_SYSTEMS, nextColor } from './colorSystems'
+import { type FontColor, type Swatches, rgbaFromHex, snapColor } from './fontColor'
 import { oklchFromRgba } from './oklch'
 
 /** Palettes with more colors than this get a column for each hue. */
@@ -10,6 +10,8 @@ const MAX_WRAPPED = 16
 /** Tints weaker than this sit with the grays. */
 const MIN_CHROMA = 0.03
 const HUES = 12
+/** Palettes with more colors than this are too large to list, so mixed colors snap to them. */
+const MAX_LISTED = 256
 
 interface Color {
   hex: string
@@ -70,9 +72,12 @@ function arrange(palette: string[], ramps?: boolean): string[][] {
   return colors.length > MAX_WRAPPED ? groups : [groups.flat()]
 }
 
-const layouts = new Map(COLOR_SYSTEMS.flatMap(({ name, palette, ramps }) => palette ? [[name, arrange(palette, ramps)]] : []))
+// The Next is not a color system, as those list every color to pick one for the preview
+const systems = [...COLOR_SYSTEMS, { name: 'ZX Spectrum Next', palette: Array.from({ length: 512 }, (_, i) => nextColor(i)), ramps: false }]
 
-export const SYSTEM_PALETTES: Swatches[] = COLOR_SYSTEMS.flatMap(({ name, palette }) =>
+const layouts = new Map(systems.flatMap(({ name, palette, ramps }) => palette ? [[name, arrange(palette, ramps)]] : []))
+
+export const SYSTEM_PALETTES: Swatches[] = systems.flatMap(({ name, palette }) =>
   palette ? [{ name, colors: [...new Set(palette)] }] : [])
 
 export function sameSwatches(a: Swatches, b: Swatches | undefined): boolean {
@@ -81,6 +86,17 @@ export function sameSwatches(a: Swatches, b: Swatches | undefined): boolean {
 
 export function isSystemPalette(swatches: Swatches): boolean {
   return SYSTEM_PALETTES.some(system => sameSwatches(system, swatches))
+}
+
+/** Whether a machine has so many colors that mixing one and snapping it is easier than finding it in a list. */
+export function snapsMixed(swatches: Swatches): boolean {
+  return swatches.colors.length > MAX_LISTED && isSystemPalette(swatches)
+}
+
+/** What a mixed color becomes in the font's palette, at the same opacity. */
+export function snapMixed(color: FontColor, rgba: number): number {
+  const snapped = color.swatches && snapsMixed(color.swatches) ? snapColor(color, { rgba }) : null
+  return snapped ? ((snapped.rgba & ~255) | (rgba & 255)) >>> 0 : rgba
 }
 
 /**

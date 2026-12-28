@@ -20,8 +20,10 @@ import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { parseSbit, isSbitFont, type SbitStrike } from './fileFormats/sbitParser'
 import { matchCom, type ComFont, type ComMatch } from './fileFormats/comOpener'
+import { FOK_FORMAT, parseFok } from './fileFormats/fok'
 import { detectTiles } from './fileFormats/tiles'
 import { isBmFont } from './fileFormats/bmFontParser'
+import { glyphByteSize } from './bitUtils'
 
 /** A font ready to be added, plus the codepage to remember as the default. */
 export interface FontDescriptor {
@@ -112,7 +114,7 @@ function openFon(name: string, buf: ArrayBuffer): OpenOutcome {
     startChar: f.fnt.startChar,
     width: f.fnt.glyphWidth,
     height: f.fnt.glyphHeight,
-    numChars: f.fnt.fontData.length / (f.fnt.glyphHeight * Math.ceil(f.fnt.glyphWidth / 8)),
+    numChars: f.fnt.fontData.length / glyphByteSize(f.fnt.glyphWidth, f.fnt.glyphHeight),
     fontData: f.fnt.fontData,
     baseline: f.fnt.baseline,
     meta: f.fnt.meta,
@@ -224,6 +226,26 @@ function openTap(name: string, buf: ArrayBuffer): OpenOutcome {
   return container(name, 'ZX Spectrum TAP', fonts)
 }
 
+/** .fok: ZX Spectrum Next fonts, one entry for each palette. */
+function openFok(name: string, buf: ArrayBuffer): OpenOutcome {
+  const fonts = parseFok(buf)
+  if (fonts.length === 1) return { kind: 'font', descriptor: { name, result: loadFontFile(name, buf) } }
+  return container(name, FOK_FORMAT, fonts.map(f => ({
+    ...EMPTY_DEVICE,
+    label: f.label,
+    codepage: 0,
+    startChar: f.startChar,
+    width: f.glyphWidth,
+    height: f.glyphHeight,
+    numChars: f.glyphCount,
+    fontData: f.fontData,
+    color: f.color,
+    baseline: f.baseline,
+    meta: f.meta,
+    charsetKey: f.detectedCharset,
+  })))
+}
+
 /** .cvt: C64 GEOS fonts, one point size per VLIR record. */
 function openCvt(name: string, buf: ArrayBuffer): OpenOutcome {
   const sets = parseGeosCvt(new Uint8Array(buf))
@@ -322,6 +344,7 @@ const ROUTES: FormatRoute[] = [
   { errorLabel: 'Failed to decompress CPX', matches: n => n.endsWith('.cpx'), open: openCpx },
   { errorLabel: 'Failed to open CPI', matches: n => n.endsWith('.cpi'), open: openCpi },
   { errorLabel: 'Failed to open TAP', matches: n => n.endsWith('.tap'), open: openTap },
+  { errorLabel: 'Failed to open FOK', matches: n => n.endsWith('.fok'), open: openFok },
   // CVT files usually come off a GEOS disk without an extension
   { errorLabel: 'Failed to open GEOS font', matches: (n, buf) => n.endsWith('.cvt') || isGeosCvt(new Uint8Array(buf)), open: openCvt },
   { errorLabel: 'Failed to open TTF', matches: n => n.endsWith('.ttf') || n.endsWith('.otf'), open: openTtf },
@@ -356,8 +379,7 @@ export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome 
 
 /** Adapt a single .com font to the shape the generic font path expects. */
 function comFontToConversionData(result: ComFont, match: ComMatch): FontConversionData {
-  const bpr = Math.ceil(result.glyphWidth / 8)
-  const bpg = result.glyphHeight * bpr
+  const bpg = glyphByteSize(result.glyphWidth, result.glyphHeight)
   return {
     fontData: result.fontData,
     glyphWidth: result.glyphWidth,
@@ -381,8 +403,7 @@ function comFontToConversionData(result: ComFont, match: ComMatch): FontConversi
 
 /** Adapt one TTF sbit strike to the shape the generic font path expects. */
 function sbitStrikeToConversionData(s: SbitStrike, name: string): FontConversionData {
-  const bpr = Math.ceil(s.glyphWidth / 8)
-  const bpg = s.glyphHeight * bpr
+  const bpg = glyphByteSize(s.glyphWidth, s.glyphHeight)
   return {
     fontData: s.fontData,
     glyphWidth: s.glyphWidth,

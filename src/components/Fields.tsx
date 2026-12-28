@@ -203,15 +203,16 @@ export function CodeArea({ label, value }: { label: string; value: string }) {
 }
 
 // The canvas owns the visuals. The textarea provides native selection, paste and IME.
-export function CanvasTextInput({ label, inputRef, onInput, onFocus, onBlur }: {
+export function CanvasTextInput({ label, inputRef, onInput, onKeyDown, onFocus, onBlur }: {
   label: string
   inputRef: Ref<HTMLTextAreaElement>
   onInput: () => void
+  onKeyDown?: (e: KeyboardEvent) => void
   onFocus: () => void
   onBlur: () => void
 }) {
   return <textarea ref={inputRef} class="canvas-text-input" aria-label={label}
-    onInput={onInput} onFocus={onFocus} onBlur={onBlur} />
+    onInput={onInput} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur} />
 }
 
 // A fresh file input lets the user pick the same file again after cancelling or editing.

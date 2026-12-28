@@ -1,6 +1,6 @@
 import type { ContainerFont, FontContainer } from './store'
 import type { FontWriteData } from './fontSave'
-import { bpr } from './bitUtils'
+import { glyphByteSize } from './bitUtils'
 import { baseName } from './fontLoad'
 import { writeCpiCollection } from './fileFormats/cpiWriter'
 import { canWriteDsk, writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
@@ -8,14 +8,15 @@ import { writeFonLibrary } from './fileFormats/fonWriter'
 import { writePalmCollection } from './fileFormats/fonts4os5Writer'
 import { writeGeosCollection } from './fileFormats/geosWriter'
 import { writeTap } from './fileFormats/tapWriter'
+import { FOK_FORMAT, fokPalettes, writeFok } from './fileFormats/fok'
 import { C64_ROM } from './fileFormats/screenFontParser'
 import { writeC64Rom } from './fileFormats/screenFontWriter'
 
-export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt' | 'c64rom'
+export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt' | 'c64rom' | 'fok'
 
 // numChars can be the populated count, with gaps between characters.
 function glyphCount(f: ContainerFont) {
-  return f.fontData.length / (bpr(f.width) * f.height)
+  return f.fontData.length / glyphByteSize(f.width, f.height)
 }
 
 function pointSize(f: ContainerFont) {
@@ -23,7 +24,7 @@ function pointSize(f: ContainerFont) {
 }
 
 function inRange(f: ContainerFont, first: number, last: number) {
-  const size = f.height * bpr(f.width)
+  const size = glyphByteSize(f.width, f.height)
   if (f.startChar > last || f.startChar + glyphCount(f) <= first) return false
   return !f.fontData.subarray(0, Math.max(0, first - f.startChar) * size).some(Boolean)
     && !f.fontData.subarray((last + 1 - f.startChar) * size).some(Boolean)
@@ -34,7 +35,7 @@ function fitsCpi(fonts: ContainerFont[]) {
   for (const f of fonts) {
     if (f.width > 255 || f.height > 255) return false
     const key = (f.codepage || 437) + ':' + (f.deviceName || 'EGA').slice(0, 8).padEnd(8)
-    const size = (sizes.get(key) ?? 0) + 6 + (f.startChar + glyphCount(f)) * f.height * bpr(f.width)
+    const size = (sizes.get(key) ?? 0) + 6 + (f.startChar + glyphCount(f)) * glyphByteSize(f.width, f.height)
     if (size > 65535) return false
     sizes.set(key, size)
   }
@@ -54,6 +55,7 @@ export function containerFormats({ fonts, format }: FontContainer): ContainerFor
   if (fonts.every(f => f.width === 8 && f.height === 8)) {
     if (format === C64_ROM && fonts.length === 2 && fonts.every(f => f.fontData.length === 2048))
       keys.push('c64rom')
+    if (format === FOK_FORMAT) keys.push('fok')
     const diskFonts = fonts.map(toWriter)
     if (canWriteDsk(diskFonts, 'cpc')) keys.push('cpcdsk')
     if (fonts.length <= 31 && fonts.every(f => inRange(f, 32, 255))) keys.push('ssd')
@@ -93,6 +95,8 @@ export function saveContainerFile(key: ContainerFormat, container: FontContainer
       }
       return rom
     }
+    // The entries are one font in several palettes
+    case 'fok': return writeFok({ ...fonts[0], color: entries[0].color ?? undefined, fokPalettes: fokPalettes(entries) })
     case 'fon': return writeFonLibrary(fonts)
     case 'cpi': return writeCpiCollection(fonts.map((font, i) => ({
       ...font, codepage: entries[i].codepage, deviceName: entries[i].deviceName,

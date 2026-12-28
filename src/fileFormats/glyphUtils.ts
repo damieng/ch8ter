@@ -1,4 +1,4 @@
-import { bpr } from '../bitUtils'
+import { glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
 
 /** Returns true if every byte in the glyph at the given offset is zero. */
@@ -16,7 +16,7 @@ export function isGlyphEmpty(data: Uint8Array, offset: number, bytesPerGlyph: nu
  */
 export function requireCharsInRange(font: FontWriteData, first: number, last: number, format: string) {
   const { fontData, glyphWidth, glyphHeight, startChar, glyphCount } = font
-  const size = glyphHeight * bpr(glyphWidth)
+  const size = glyphByteSize(glyphWidth, glyphHeight)
   let inRange = false, inkOutside = false
   for (let i = 0; i < glyphCount; i++) {
     const code = startChar + i
@@ -32,7 +32,7 @@ export function requireCharsInRange(font: FontWriteData, first: number, last: nu
 
 /** The glyphs of codes 0 to 255, each at its own code. Codes the font lacks are blank. */
 export function glyphsByCode({ fontData, glyphWidth, glyphHeight, startChar, glyphCount }: FontWriteData): Uint8Array {
-  const size = glyphHeight * bpr(glyphWidth)
+  const size = glyphByteSize(glyphWidth, glyphHeight)
   const out = new Uint8Array(256 * size)
   for (let code = Math.max(0, startChar); code < Math.min(256, startChar + glyphCount); code++) {
     const src = (code - startChar) * size

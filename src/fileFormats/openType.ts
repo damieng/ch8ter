@@ -1,4 +1,4 @@
-import { bpr, getBit } from '../bitUtils'
+import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import { cpToUnicode, isCharset } from '../charsets'
 import type { FontConversionData } from '../fontLoad'
 import { BinaryWriter, buildCmap, buildName, buildPost, assembleTtf } from './ttfUtils'
@@ -155,7 +155,7 @@ function emptyGlyph(advanceWidth: number): OutlineGlyph {
 
 /** Outline of one glyph of packed pixels, in font coordinates. */
 function traceGlyph(data: Uint8Array, gi: number, w: number, h: number, scale: number, ascent: number) {
-  return traceGlyphContours(data, gi, w, h, bpr(w), bpr(w) * h)
+  return traceGlyphContours(data, gi, w, h, bpr(w), glyphByteSize(w, h))
     .map(c => c.map(p => ({ x: p.x * scale, y: ascent - p.y * scale })))
 }
 

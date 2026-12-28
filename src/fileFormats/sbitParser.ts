@@ -3,7 +3,7 @@
 // bitmap strikes from the EBLC index and EBDT data tables.
 
 import type { FontMeta, GlyphMeta } from './bdfParser'
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 
 export interface SbitStrike {
   fontData: Uint8Array
@@ -543,7 +543,7 @@ function layoutStrike(
   const startChar = minCp
   const totalSlots = maxCp - minCp + 1
   const outBpr = bpr(cellW)
-  const outBpg = cellH * outBpr
+  const outBpg = glyphByteSize(cellW, cellH)
   // Refuse an implausible allocation rather than attempting it
   if (totalSlots * outBpg > MAX_STRIKE_BYTES) return null
   const fontData = new Uint8Array(totalSlots * outBpg)

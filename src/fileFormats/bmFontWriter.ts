@@ -6,7 +6,7 @@
 
 import type { FontWriteData } from '../fontSave'
 import type { IndexedImage } from '../pngEncode'
-import { bpr, getBit } from '../bitUtils'
+import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import { type FontColor, entryRgba, inkIndex } from '../fontColor'
 
 export interface GlyphPlacement {
@@ -32,7 +32,7 @@ export interface BmFontAtlas {
 /** Tight pixel bounds of a glyph (all-zero for empty glyphs). */
 function glyphRect(data: Uint8Array, idx: number, w: number, h: number): { x: number; y: number; w: number; h: number } {
   const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
   const base = idx * bpg
   let minX = w, maxX = -1, minY = h, maxY = -1
   for (let y = 0; y < h; y++) {
@@ -154,7 +154,7 @@ export function renderAtlas(data: FontWriteData & { color?: FontColor }, atlas: 
   const pixels = new Uint16Array(atlas.scaleW * atlas.scaleH)
   const palette = color ? color.palette.map(c => entryRgba(c, WHITE)) : [0, WHITE]
   const rowBytes = bpr(glyphWidth)
-  const bpg = glyphHeight * rowBytes
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
 
   for (const p of atlas.placements) {
     if (p.width === 0) continue

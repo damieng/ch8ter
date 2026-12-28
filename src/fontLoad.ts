@@ -30,8 +30,9 @@ import { isFontDisk, parseFontDisk } from './fileFormats/diskParser'
 import { parseCpcBasic } from './fileFormats/cpcBasicParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { type TileLayout, TILE_NAMES, detectTiles, glyphTileBytes, readTiles, tileStartChar } from './fileFormats/tiles'
+import { type FokPalette, fokPalettes, parseFok } from './fileFormats/fok'
 import { bdfCharsetMap } from './charsets'
-import { bpr } from './bitUtils'
+import { bpr, glyphByteSize } from './bitUtils'
 import type { FontColor } from './fontColor'
 
 export interface FontConversionData {
@@ -58,6 +59,8 @@ export interface FontConversionData {
   xHeight?: number
   capHeight?: number
   c64Rom?: Uint8Array
+  /** Every palette of the FOK file the font came from, so that saving can keep them. */
+  fokPalettes?: FokPalette[]
 }
 
 export type InputFormat = ScreenFormat | 'bin' | TileLayout | ComFormatId
@@ -85,8 +88,7 @@ function layoutPsfGlyphs(psf: PsfParseResult): {
   startChar: number
   populated: Set<number> | null
 } {
-  const rowBytes = bpr(psf.glyphWidth)
-  const bpg = psf.glyphHeight * rowBytes
+  const bpg = glyphByteSize(psf.glyphWidth, psf.glyphHeight)
 
   if (psf.unicodeMap && psf.unicodeMap.size > 0) {
     let minCp = 0x7fffffff, maxCp = 0
@@ -138,8 +140,7 @@ function detectBdfCharset(meta: FontMeta | null): string {
 function makeResult(
   fields: Partial<FontConversionData> & Pick<FontConversionData, 'fontData' | 'glyphWidth' | 'glyphHeight' | 'startChar' | 'fontName'>,
 ): FontConversionData {
-  const rowBytes = bpr(fields.glyphWidth)
-  const bpg = fields.glyphHeight * rowBytes
+  const bpg = glyphByteSize(fields.glyphWidth, fields.glyphHeight)
   return {
     glyphCount: bpg > 0 ? Math.floor(fields.fontData.length / bpg) : 0,
     baseline: fields.glyphHeight - 1,
@@ -199,7 +200,7 @@ export function loadFontFile(
   if (input === 'msx') return makeResult({ ...parseMsxFont(buf), fontName: name })
   if (input === 'bin' || lower.endsWith('.bin')) {
     return makeResult({
-      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
+      fontData: parseCh8(buf, glyphByteSize(w, h)), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 0, fontName: name,
     })
   }
@@ -347,6 +348,12 @@ export function loadFontFile(
     })
   }
 
+  // The app opens the font in every palette, as a container
+  if (lower.endsWith('.fok')) {
+    const fonts = parseFok(buf)
+    return makeResult({ ...fonts[0], fontName: fonts[0].fontName || name, fokPalettes: fokPalettes(fonts) })
+  }
+
   if (lower.endsWith('.bbc')) {
     const result = parseBbc(buf)
     return makeResult({
@@ -405,7 +412,7 @@ export function loadFontFile(
   // Raw .ch8 format
   if (lower.endsWith('.ch8')) {
     return makeResult({
-      fontData: parseCh8(buf, bpr(w) * h), glyphWidth: w, glyphHeight: h,
+      fontData: parseCh8(buf, glyphByteSize(w, h)), glyphWidth: w, glyphHeight: h,
       startChar: options?.startChar ?? 32, fontName: name,
       detectedCharset: 'zx',
     })

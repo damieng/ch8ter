@@ -12,7 +12,7 @@
 // lists the offsets.
 
 import type { FontWriteData } from '../fontSave'
-import { bpr, getBit } from '../bitUtils'
+import { getBit, bpr, glyphByteSize } from '../bitUtils'
 import { requireCharsInRange } from './glyphUtils'
 
 const BLOCK_SIZE = 254
@@ -83,7 +83,7 @@ function writeRecord(data: FontWriteData) {
     if (idx >= 0 && idx < glyphCount && copyW > 0) {
       for (let y = 0; y < glyphHeight; y++) {
         for (let px = 0; px < copyW; px++) {
-          if (getBit(fontData, idx * glyphHeight * bpr(glyphWidth) + y * bpr(glyphWidth), px)) {
+          if (getBit(fontData, idx * glyphByteSize(glyphWidth, glyphHeight) + y * bpr(glyphWidth), px)) {
             const gx = x + px
             record[bitmapOff + y * rowLength + (gx >> 3)] |= 0x80 >> (gx & 7)
           }
@@ -91,7 +91,7 @@ function writeRecord(data: FontWriteData) {
         // GEOS stores exactly `advance` columns per character; ink beyond
         // the advance cannot be represented, so refuse rather than lose it
         for (let px = copyW; px < glyphWidth; px++) {
-          if (getBit(fontData, idx * glyphHeight * bpr(glyphWidth) + y * bpr(glyphWidth), px)) {
+          if (getBit(fontData, idx * glyphByteSize(glyphWidth, glyphHeight) + y * bpr(glyphWidth), px)) {
             throw new Error(`GEOS character ${FIRST_CHAR + i} has pixels beyond its advance width (${widths[i]})`)
           }
         }

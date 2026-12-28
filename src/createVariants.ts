@@ -1,6 +1,6 @@
 // Font variant generators — create new fonts derived from an existing one.
 
-import { getBit, bpr as calcBpr } from './bitUtils'
+import { getBit, bpr as calcBpr, glyphByteSize } from './bitUtils'
 import { type Raster, FULL, Inks, crop, drawCrisp, drawSmooth, inkBounds, marginFor, packInk } from './glyphRaster'
 import { isFixedWidth } from './unicodeRanges'
 import { cpToUnicode } from './charsets'
@@ -209,7 +209,7 @@ export function createVariant(font: FontInstance, options: VariantOptions, name 
 
   const count = glyphCount(font)
   const { width, height, baseline, spacing, palette, glyphs } = renderVariant(font, options, Array.from({ length: count }, (_, g) => g))
-  const size = height * calcBpr(width)
+  const size = glyphByteSize(width, height)
   const data = new Uint8Array(count * size)
   const pixels = new Uint8Array(palette ? count * width * height : 0)
   glyphs.forEach((glyph, g) => {

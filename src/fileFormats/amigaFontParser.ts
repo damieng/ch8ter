@@ -50,7 +50,7 @@
 //   [+4..+7]:   cfc_ColorTable (offset to cfc_Count 0x0RGB words, from colour 0)
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 import { type FontColor, type PaletteColor, TRANSPARENT } from '../fontColor'
 
 export interface AmigaFontParseResult {
@@ -226,7 +226,7 @@ export function parseAmigaFont(buf: ArrayBuffer): AmigaFontParseResult {
 
   // Extract glyphs
   const rowBytes = bpr(maxWidth)
-  const bpg = ySize * rowBytes
+  const bpg = glyphByteSize(maxWidth, ySize)
   const fontData = new Uint8Array(numChars * bpg)
   const pixels = isColor ? new Uint8Array(numChars * ySize * maxWidth) : null
   let highest = 0

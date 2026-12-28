@@ -1,6 +1,6 @@
 // PNG bitmap font import — detection and glyph extraction
 
-import { bpr, setBit } from '../bitUtils'
+import { bpr, setBit, glyphByteSize } from '../bitUtils'
 import { type FontColor, type PaletteColor, MAX_COLORS, TRANSPARENT } from '../fontColor'
 
 export interface PngImportSettings {
@@ -707,7 +707,7 @@ export function extractGlyphs(
   const { cols, rows, total } = calcGridSize(data.width, data.height, settings)
 
   const rowBytes = bpr(glyphWidth)
-  const bpg = glyphHeight * rowBytes
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
   const fontData = new Uint8Array(total * bpg)
   const populated = new Set<number>()
 

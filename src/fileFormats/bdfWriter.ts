@@ -1,6 +1,6 @@
 // Write BDF (Bitmap Distribution Format) font files from our internal format.
 
-import { bpr, getBit } from '../bitUtils'
+import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import { isGlyphEmpty } from './glyphUtils'
 import { inkLevels } from './inkLevels'
 import { packIndices } from '../fontColor'
@@ -22,7 +22,7 @@ const NUMERIC_PROPS = new Set([
 export function writeBdf(params: FontWriteData): string {
   const { fontData, glyphWidth: w, glyphHeight: h, startChar, glyphCount, baseline, meta, glyphMeta, fontName: paramFontName } = params
   const rowBytes = bpr(w)
-  const bpg = h * rowBytes
+  const bpg = glyphByteSize(w, h)
   const lines: string[] = []
   const levels = inkLevels(params.color)
 

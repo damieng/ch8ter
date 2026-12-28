@@ -3,16 +3,14 @@ import { Button, ControlGroup } from '../components/Controls'
 import { Select } from '../components/Dropdown'
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks'
 import { Download, TextQuote, Type } from 'lucide-preact'
-import { fonts, storedPreviews, updatePreviewSettings, glyphAdvance } from '../store'
-import { isFixedWidth } from '../unicodeRanges'
-import { glyphCodeForChar } from '../charsets'
+import { fonts, storedPreviews, updatePreviewSettings } from '../store'
 import { sampleTexts } from '../sampleTexts'
 import { COLOR_SYSTEMS } from '../colorSystems'
-import { wrapText, wrapTextProportional, cursorPosition, selectedCells, offsetAtPoint, wordBounds as wordBoundsIn } from '../textLayout'
-import { renderText } from '../previewRenderer'
-import { bpr } from '../bitUtils'
+import { wrapText, wrapTextProportional, cursorPosition, selectedCells, offsetAtPoint, moveCaret, type CaretKey, wordBounds as wordBoundsIn } from '../textLayout'
+import { renderText, charAdvance } from '../previewRenderer'
 import { ColorSwatch } from '../components/ColorSwatch'
 import { ZoomControl } from '../components/ZoomControl'
+import { download } from '../download'
 
 const sampleOptions = sampleTexts.flatMap((group, gi) => group.items.map((item, ii) => ({
   group: group.items.length === 1 && group.group === item.name ? undefined : group.group,
@@ -46,6 +44,8 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
   const dragAnchor = useRef(0)
   const clickCount = useRef(0)
   const lastClickTime = useRef(0)
+  /** Column to hold across consecutive up/down presses, valid while the caret stays at `offset`. */
+  const goal = useRef<{ offset: number; x: number }>()
 
   const allFonts = fonts.value
   const font = allFonts.find(f => f.id === selectedFontId) ?? allFonts[0]
@@ -127,22 +127,11 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
     if (!proportional || !font) {
       return wrapText(text, cols)
     }
-    const start = font.startChar.value
-    const cs = font.charset.value
-    const rowBytes = bpr(gw)
-    const bpg = gh * rowBytes
-    const data = font.fontData.value
-    const gc = data && bpg > 0 ? Math.floor(data.length / bpg) : 0
-    const maxPixelWidth = cols * gw
-    return wrapTextProportional(text, maxPixelWidth, (ch) => {
-      const gi = glyphCodeForChar(ch, cs) - start
-      if (isFixedWidth(ch.codePointAt(0)!)) return gw
-      return (gi >= 0 && gi < gc) ? glyphAdvance(font, gi) : gw
-    })
+    return wrapTextProportional(text, cols * gw, charAdvance(font))
   }, [text, cols, proportional, font?.fontData.value, font?.glyphMeta.value, font?.startChar.value, gw, gh, activeCharset])
 
-  const { lines: wrappedLines, offsets, attrs } = wrapResult
-  const cursorPos = focused ? cursorPosition(offsets, selStart, text.length) : null
+  const { lines: wrappedLines, offsets, attrs, starts } = wrapResult
+  const cursorPos = focused ? cursorPosition(offsets, selStart, text.length, starts) : null
   const selected = focused ? selectedCells(offsets, selStart, selEnd) : new Set<string>()
 
   const renderCanvas = useCallback(() => {
@@ -167,26 +156,15 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
   // Normal reactive render
   useEffect(renderCanvas, [renderCanvas])
 
+  // Proportional fonts advance per glyph, so measure each character there;
+  // monospace uses the fixed cell width and needs no measuring function
+  function proportionalAdvance() {
+    return proportional && font ? charAdvance(font) : undefined
+  }
+
   function hitTest(clientX: number, clientY: number): number {
     if (!canvasRef.current) return 0
     const rect = canvasRef.current.getBoundingClientRect()
-
-    // Proportional fonts advance per glyph, so measure each character there;
-    // monospace uses the fixed cell width and needs no measuring function.
-    let advanceOf: ((ch: string) => number) | undefined
-    if (proportional) {
-      const start = font?.startChar.value ?? 32
-      const rowBytes = bpr(gw)
-      const bpg = gh * rowBytes
-      const data = font?.fontData.value
-      const gc = data && bpg > 0 ? Math.floor(data.length / bpg) : 0
-      const cs = font?.charset.value ?? 'zx'
-      advanceOf = (ch: string) => {
-        if (isFixedWidth(ch.codePointAt(0)!)) return gw
-        const gi = glyphCodeForChar(ch, cs) - start
-        return (font && gi >= 0 && gi < gc) ? glyphAdvance(font, gi) : gw
-      }
-    }
 
     return offsetAtPoint({
       x: clientX - rect.left,
@@ -196,9 +174,42 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
       glyphWidth: gw,
       zoom,
       lineHeight: gh,
-      advanceOf,
+      advanceOf: proportionalAdvance(),
       text,
+      starts,
     })
+  }
+
+  // The textarea is 1px wide, so its own idea of a "line" is a single character:
+  // move by the lines drawn on the canvas instead
+  function handleKeyDown(e: KeyboardEvent) {
+    const ta = textareaRef.current
+    const key = e.key
+    if (!ta || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+    if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'Home' && key !== 'End') return
+    e.preventDefault()
+
+    const backward = ta.selectionDirection === 'backward'
+    const caret = backward ? ta.selectionStart : ta.selectionEnd
+    const anchor = backward ? ta.selectionEnd : ta.selectionStart
+    const goalX = goal.current?.offset === caret ? goal.current.x : undefined
+    const next = moveCaret(wrapResult, caret, text.length, key as CaretKey, goalX, proportionalAdvance())
+    goal.current = { offset: next.offset, x: next.goalX }
+
+    const from = e.shiftKey ? anchor : next.offset
+    ta.setSelectionRange(Math.min(from, next.offset), Math.max(from, next.offset),
+      next.offset < from ? 'backward' : 'forward')
+
+    // Keep the caret's line in view
+    const box = containerRef.current
+    const canvas = canvasRef.current
+    if (box && canvas) {
+      const top = canvas.offsetTop + next.row * gh * zoom
+      const bottom = top + gh * zoom
+      if (top < box.scrollTop) box.scrollTop = top
+      else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
+    }
+    resetBlink()
   }
 
   function wordBounds(offset: number): [number, number] {
@@ -290,12 +301,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
     })
     canvas.toBlob(blob => {
       if (blob) {
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '') + '-preview.png'
-        a.click()
-        URL.revokeObjectURL(url)
+        download(blob, font.fileName.value.replace(/\.[a-zA-Z0-9]+$/i, '') + '-preview.png')
       }
       renderCanvas()
     }, 'image/png')
@@ -361,6 +367,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
         />
         <CanvasTextInput label="Preview text" inputRef={textareaRef}
           onInput={handleTextareaInput}
+          onKeyDown={handleKeyDown}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />

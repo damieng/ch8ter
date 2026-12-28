@@ -15,6 +15,7 @@ import { parsePcf } from './pcfParser'
 import { parsePsf } from './psfParser'
 import { parseBbc } from './bbcParser'
 import { parseFzx } from './fzxParser'
+import { parseFok } from './fok'
 import { parseGeosCvt } from './geosParser'
 import { parseFon } from './fonParser'
 import { parseCh8 } from './ch8Format'
@@ -82,6 +83,10 @@ describe('binary parsers survive truncation without internal crashes', () => {
     sweep(await makeFile('fzx'), b => parseFzx(b), 'fzx')
   })
 
+  it('FOK', async () => {
+    sweep(await makeFile('fok'), b => parseFok(b), 'fok')
+  })
+
   it('FON', async () => {
     sweep(await makeFile('fon'), b => parseFon(b), 'fon')
   })
@@ -115,6 +120,7 @@ describe('parsers reject obvious garbage with a described error', () => {
       ['pdb', () => parsePdbFont(garbage.buffer)],
       ['bbc', () => parseBbc(garbage.buffer)],
       ['fzx', () => parseFzx(garbage.buffer)],
+      ['fok', () => parseFok(garbage.buffer)],
       ['fon', () => parseFon(garbage.buffer)],
       ['cpi', () => parseCpi(garbage.buffer)],
       ['cvt', () => parseGeosCvt(garbage)],

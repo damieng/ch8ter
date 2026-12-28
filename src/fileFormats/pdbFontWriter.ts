@@ -3,7 +3,7 @@
 // Produces a PDB with type/creator 'Font'/'Font' containing a single
 // NFNT font record. See pdbFontParser.ts for format details.
 
-import { bpr, getBit, setBit } from '../bitUtils'
+import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 import { isGlyphEmpty } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 
@@ -14,7 +14,7 @@ export function writePdbFont(params: FontWriteData): Uint8Array {
   } = params
 
   const glyphRowBytes = bpr(glyphWidth)
-  const bpg = glyphHeight * glyphRowBytes
+  const bpg = glyphByteSize(glyphWidth, glyphHeight)
   const firstChar = startChar
   const lastChar = startChar + glyphCount - 1
   const numChars = glyphCount

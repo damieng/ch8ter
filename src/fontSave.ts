@@ -5,6 +5,7 @@ import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import type { FontConversionData } from './fontLoad'
 import type { FontColor } from './fontColor'
 import { inkLevels } from './fileFormats/inkLevels'
+import { type FokPalette, writeFok } from './fileFormats/fok'
 
 /** Shared parameter interface accepted by all font format writers. */
 export interface FontWriteData {
@@ -24,6 +25,7 @@ export interface FontWriteData {
   encodings?: number[] | null
   c64Rom?: Uint8Array
   color?: FontColor
+  fokPalettes?: FokPalette[]
 }
 
 import { writeBdf } from './fileFormats/bdfWriter'
@@ -61,7 +63,7 @@ import { buildAmigaFontDirectory } from './fileFormats/amigaFontWriter'
 export const TEXT_FORMATS = new Set(['bdf', 'yaff', 'draw', 'bas', 'glyphs'])
 
 /** Writers that keep a font's colors. The rest write its shape alone. */
-export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff', 'ufo', 'ufoz', 'glyphs'])
+export const COLOR_FORMATS = new Set(['bmfont', 'amiga', 'fok', 'ttf', 'otf', 'cff', 'cff2', 'otsvg', 'woff', 'ufo', 'ufoz', 'glyphs'])
 
 /** Writers that keep the shades of a single ink, and no other color. */
 export const GRAY_FORMATS = new Set(['bdf', 'yaff'])
@@ -140,6 +142,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'msxbsave': return writeMsxBsave(data)
     case 'gb':
     case 'nes':   return writeTiles(data, e)
+    case 'fok':   return writeFok(data)
     case 'tap':   return writeTap(data)
     case 'psf1':  return writePsf1(data)
     default:
