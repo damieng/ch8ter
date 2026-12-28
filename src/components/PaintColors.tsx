@@ -125,7 +125,12 @@ export function PaintColors({ font }: { font: FontInstance }) {
   )
 }
 
-/** Give a mouse button the color of a pixel, which can be in another font. */
+/** Whether the keys held make a click pick a color. Ctrl+Shift erases instead. */
+export function holdsEyedropper(e: Pick<MouseEvent, 'ctrlKey' | 'shiftKey' | 'altKey'>): boolean {
+  return e.altKey || e.ctrlKey && !e.shiftKey
+}
+
+/** Give a mouse button the color of a pixel, which can be in another font. A transparent pixel makes it erase. */
 export function pickPaint(font: FontInstance, button: PaintButton, source: FontInstance, index: number) {
   font.paint[button].value = font === source || index === 0 ? index
     : source.color.value?.palette[index] ?? { rgba: 0xff, text: true }

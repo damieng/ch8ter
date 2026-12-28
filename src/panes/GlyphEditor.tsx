@@ -1,6 +1,6 @@
 import { TransformButtons } from '../components/TransformButtons'
 import { Button, Choice, ControlDivider, ControlGroup } from '../components/Controls'
-import { PaintColors, pickPaint, picking } from '../components/PaintColors'
+import { PaintColors, holdsEyedropper, pickPaint, picking } from '../components/PaintColors'
 import { useId, useRef, useEffect, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { Pencil, Slash, Square, Circle, PaintBucket, Info } from 'lucide-preact'
@@ -50,6 +50,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
   const toolRef = useRef(tool)
   toolRef.current = tool
   const [infoOpen, setInfoOpen] = useState(false)
+  const [eyedropper, setEyedropper] = useState(false)
   // Shape drag state: start cell, current end cell, and the pixels being
   // previewed (applied to the font only on mouseup, as one undo step)
   const shapeStart = useRef<{ x: number; y: number } | null>(null)
@@ -107,7 +108,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     if (target) {
       pickPaint(target.font, target.button, font, pixelColor(font, idx, x, y))
       picking.value = null
-    } else if (color && e.altKey) {
+    } else if (color && holdsEyedropper(e)) {
       pickPaint(font, PAINT_BUTTONS[e.button as 0 | 2], font, pixelColor(font, idx, x, y))
     } else handleCell(x, y, e)
   }
@@ -144,7 +145,14 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
   }
 
   useEffect(() => {
+    // A stroke keeps drawing whatever keys are pressed during it
+    function trackEyedropper(e: MouseEvent | KeyboardEvent) {
+      setEyedropper(painting.current === null && holdsEyedropper(e))
+    }
+
     function onMouseMove(e: MouseEvent) {
+      // The keys can change while another window has the focus
+      trackEyedropper(e)
       if (!draggingGuide.current) return
       const grid = gridRef.current
       if (!grid) return
@@ -185,6 +193,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
       shapeEnd.current = null
       previewPixels.current = new Set()
       setPreview(null)
+      trackEyedropper(e)
     }
 
     // Any later press is free to open the menu again
@@ -194,11 +203,15 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
       blockMenu.current = false
     }
 
+    document.addEventListener('keydown', trackEyedropper)
+    document.addEventListener('keyup', trackEyedropper)
     document.addEventListener('mousemove', onMouseMove)
     document.addEventListener('mouseup', onMouseUp)
     document.addEventListener('mousedown', onMouseDown, { capture: true })
     document.addEventListener('contextmenu', onContextMenu)
     return () => {
+      document.removeEventListener('keydown', trackEyedropper)
+      document.removeEventListener('keyup', trackEyedropper)
       document.removeEventListener('mousedown', onMouseDown, { capture: true })
       document.removeEventListener('contextmenu', onContextMenu)
       document.removeEventListener('mousemove', onMouseMove)
@@ -313,7 +326,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
         style={{ minHeight: Math.max(64, h * (gap + 1) + gap), minWidth: w * (gap + 1) + gap }}>
         <div
           ref={gridRef}
-          class={`relative grid select-none ${picking.value ? 'cursor-eyedropper' : 'cursor-crosshair'}`}
+          class={`relative grid select-none ${picking.value || color && eyedropper ? 'cursor-eyedropper' : 'cursor-crosshair'}`}
           style={{
             width: `${gridW}px`,
             height: `${gridH}px`,
