@@ -84,15 +84,29 @@ export interface ShineStep {
   color: string
 }
 
+/** Drips of uneven length that hang from the shape. */
+export interface DripStep {
+  type: 'drip'
+  /** Of the longest drip. */
+  length: number
+  width: number
+  /** How much of the shape drips, in percent. */
+  amount: number
+  /** Picks where the drips are and how long each is. */
+  pattern: number
+  /** Null for the color each one hangs from. */
+  color: string | null
+}
+
 export type StepType = Step['type']
-export type Step = (WeightStep | SlantStep | OutlineStep | ShadowStep | FillStep | GradientStep | InnerStep | ShineStep) & { hidden?: boolean }
+export type Step = (WeightStep | SlantStep | OutlineStep | ShadowStep | FillStep | GradientStep | InnerStep | ShineStep | DripStep) & { hidden?: boolean }
 
 export const STEP_LABELS: Record<StepType, string> = {
-  weight: 'Weight', slant: 'Slant', outline: 'Outline', shadow: 'Drop Shadow', fill: 'Color Fill', gradient: 'Gradient Fill',
+  weight: 'Weight', slant: 'Slant', drip: 'Drip', outline: 'Outline', shadow: 'Drop Shadow', fill: 'Color Fill', gradient: 'Gradient Fill',
   highlight: 'Inner Highlight', shade: 'Inner Shadow', shine: 'Shine',
 }
 /** Steps of a kind together, in the order to offer them: shape, surroundings, color and light. */
-export const STEP_GROUPS: StepType[][] = [['weight', 'slant'], ['outline', 'shadow'], ['fill', 'gradient'], ['highlight', 'shade', 'shine']]
+export const STEP_GROUPS: StepType[][] = [['weight', 'slant', 'drip'], ['outline', 'shadow'], ['fill', 'gradient'], ['highlight', 'shade', 'shine']]
 export const STEP_TYPES = STEP_GROUPS.flat()
 
 export const LIMITS = {
@@ -103,6 +117,10 @@ export const LIMITS = {
   innerSize: { min: 1, max: 4 },
   inset: { min: 0, max: 4 },
   glow: { min: 0, max: 100 },
+  dripLength: { min: 1, max: 12 },
+  dripWidth: { min: 1, max: 4 },
+  amount: { min: 10, max: 100 },
+  pattern: { min: 1, max: 20 },
   bands: { min: 2, max: 16 },
   stops: { min: 2, max: 8 },
   at: { min: 0, max: 100 },
@@ -115,6 +133,7 @@ export function newStep(type: StepType): Step {
   switch (type) {
     case 'weight': return { type, x: 1, y: 0 }
     case 'slant': return { type, degrees: 15 }
+    case 'drip': return { type, length: 3, width: 1, amount: 40, pattern: 1, color: null }
     case 'outline': return { type, keep: true, color: '#000000' }
     case 'shadow': return { type, x: 1, y: 1, style: 'solid', color: '#64748b' }
     case 'fill': return { type, part: 'letter', color: '#dc2626' }
@@ -185,6 +204,7 @@ export function describeStep(step: Step): string {
   switch (step.type) {
     case 'weight': return `${signed(step.x)} × ${signed(step.y)} px`
     case 'slant': return `${step.degrees}°`
+    case 'drip': return `Up to ${step.length} px, ${step.amount}%${opacity(step.color)}`
     case 'outline': return (step.keep ? 'Around the shape' : 'Outline only') + opacity(step.color)
     case 'shadow': return `${signed(step.x)} × ${signed(step.y)} px${step.style === 'copy' ? '' : `, ${step.style}`}${opacity(step.color)}`
     case 'highlight':

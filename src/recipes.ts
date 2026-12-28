@@ -3,6 +3,7 @@
 import type { HorizontalAlign, VariantOptions } from './createVariants'
 import type { FontInstance } from './fontModel'
 import { EXACT } from './glyphRaster'
+import type { UndoCommand } from './undoStack'
 import { type Step, LIMITS, SHADOW_STYLES, STEP_LABELS, activeSteps, describeStep } from './variantSteps'
 
 const storageKey = 'ch8ter-recipes'
@@ -172,6 +173,20 @@ export const BUILT_IN_RECIPES: Recipe[] = [
     ],
   },
   {
+    ...EMPTY_RECIPE, name: 'Slime', steps: [
+      { type: 'weight', x: 1, y: 0 },
+      // Before the colors, so that no drip takes its color from the shine
+      { type: 'drip', length: 4, width: 1, amount: 50, pattern: 1, color: null },
+      {
+        type: 'gradient', part: 'letter', bands: 4, angle: 180, span: 'capitals', stops: [
+          { color: '#e5ff8a', at: 0 }, { color: '#b4f02c', at: 33 }, { color: '#7ccf12', at: 67 }, { color: '#4f9d0c', at: 100 },
+        ],
+      },
+      { type: 'shine', x: -1, y: -1, inset: 1, size: 1, glow: 40, color: '#ffffff' },
+      { type: 'outline', keep: true, color: '#1a2e05' },
+    ],
+  },
+  {
     ...EMPTY_RECIPE, name: 'Candy Cane', steps: [
       {
         type: 'gradient', part: 'letter', bands: 7, angle: 135, span: 'glyph', stops: [
@@ -236,6 +251,8 @@ function validStep(step: Step): boolean {
   switch (step.type) {
     case 'weight': return [step.x, step.y].every(n => isIn(n, LIMITS.weight) && Number.isInteger(n * 4))
     case 'slant': return isIn(step.degrees, LIMITS.degrees)
+    case 'drip': return isWhole(step.length, LIMITS.dripLength) && isWhole(step.width, LIMITS.dripWidth) &&
+      isWhole(step.amount, LIMITS.amount) && isWhole(step.pattern, LIMITS.pattern) && (step.color === null || isHex(step.color))
     case 'outline': return isBool(step.keep) && (step.color === null || isHex(step.color))
     case 'shadow': return [step.x, step.y].every(n => isWhole(n, LIMITS.offset)) &&
       SHADOW_STYLES.includes(step.style) && (step.color === null || isHex(step.color))
@@ -344,6 +361,26 @@ export function saveRecipe(name: string, settings: RecipeSettings): Recipe[] {
 
 export function deleteRecipe(name: string): Recipe[] {
   return store(loadRecipes().filter(r => r.name !== name))
+}
+
+/** Delete a saved recipe as a step in the undo history of the font it was deleted from. */
+export function execDeleteRecipe(font: FontInstance, name: string): void {
+  const deleted = loadRecipes().find(r => r.name === name)
+  if (!deleted) return
+  const isSame = (r: Recipe) => r.name === name && contentOf(r) === contentOf(deleted)
+  const cmd: UndoCommand = {
+    name: `Delete recipe “${name}”`,
+    onRecipes: true,
+    // Not another one that was saved with the name since
+    execute() { store(loadRecipes().filter(r => !isSame(r))) },
+    undo() {
+      const saved = loadRecipes()
+      if (saved.some(r => r.name.toLowerCase() === name.toLowerCase())) addRecipes([deleted])
+      else store([...saved, deleted])
+    },
+  }
+  cmd.execute()
+  font.undoHistory.push(cmd)
 }
 
 // --- Recipe files ---

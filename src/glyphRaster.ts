@@ -6,7 +6,7 @@ import { bpr, setBit } from './bitUtils'
 import { hexOpacity, withOpacity } from './fontColor'
 import { bandColors, bandFinder, ditherAt } from './gradient'
 import { shearMap } from './glyphTransforms'
-import { type GradientStep, type InnerStep, type Part, type ShadowStep, type ShineStep, type Step, type WeightStep } from './variantSteps'
+import { type DripStep, type GradientStep, type InnerStep, type Part, type ShadowStep, type ShineStep, type Step, type WeightStep } from './variantSteps'
 
 /** Pixels hold a number for their color, with 0 for no ink. */
 export interface Raster {
@@ -123,6 +123,7 @@ export function marginFor(steps: Step[], h: number): Margin {
   for (const step of steps) {
     if (step.type === 'weight' || step.type === 'shadow') y += Math.ceil(Math.abs(step.y))
     else if (step.type === 'outline') y++
+    else if (step.type === 'drip') y += step.length
   }
   for (const step of steps) {
     if (step.type === 'weight' || step.type === 'shadow') x += Math.ceil(Math.abs(step.x))
@@ -209,6 +210,62 @@ function castShadow(r: Raster, step: ShadowStep, scale: number, inks: Inks): Ras
     }
   }
   return { px: out, w, h }
+}
+
+/** A number from 0 to 1 that looks random, but is always the same for the same input. */
+function chance(...input: number[]): number {
+  let hash = 0x811c9dc5
+  for (const n of input) {
+    hash = Math.imul(hash ^ n, 0x01000193)
+    hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d)
+  }
+  return ((hash ^ (hash >>> 13)) >>> 0) / 2 ** 32
+}
+
+/**
+ * Hang drips from the lowest ink of some columns, so that they never close a hole
+ * in a letter. Each shape drips in its own way, and always has the longest drip once.
+ */
+function drip(r: Raster, { length, width, amount, pattern, color }: DripStep, scale: number, inks: Inks): Raster {
+  const { px, w, h } = r
+  /** The row under the lowest ink of a column, or 0 without any. */
+  const under = Array.from({ length: w }, (_, x) => {
+    let y = h
+    while (y > 0 && !px[(y - 1) * w + x]) y--
+    return y
+  })
+  // Placed by whole pixels, also on the finer grid
+  const columns = Array.from({ length: w / scale }, (_, c) => c).filter(c => under[c * scale + (scale >> 1)])
+  if (!columns.length) return r
+  const first = columns[0]
+  const shape = columns.reduce((sum, c) => sum * 31 + (c - first) * 64 + Math.round((h - under[c * scale + (scale >> 1)]) / scale) | 0, 7)
+  const luck = (c: number, use: number) => chance(pattern, shape, c - first, use)
+
+  const picked: number[] = []
+  for (const c of [...columns].sort((a, b) => luck(a, 0) - luck(b, 0))) {
+    // Apart, so that they don't run into one thick drip
+    if (picked.every(other => Math.abs(other - c) > width)) picked.push(c)
+  }
+  const drips = picked.slice(0, Math.max(1, Math.round(picked.length * amount / 100)))
+  const out = px.slice()
+  drips.forEach((c, n) => {
+    const long = (n ? Math.max(1, Math.ceil(luck(c, 1) * length)) : length) * scale
+    const left = (c - (width - 1 >> 1)) * scale
+    const across = Array.from({ length: width * scale }, (_, i) => left + i).filter(x => x >= 0 && x < w && under[x])
+    const tip = Math.max(...across.map(x => under[x])) + long
+    const half = width * scale / 2
+    for (const x of across) {
+      const above = px[(under[x] - 1) * w + x]
+      const ink = color === null ? above : inks.filled(inks.get(above).part, color)
+      for (let y = under[x]; y < Math.min(h, tip); y++) {
+        // Round at the tip
+        const fromTip = Math.max(0, half - (tip - y - 0.5))
+        const fromMiddle = x + 0.5 - left - half
+        if (fromTip ** 2 + fromMiddle ** 2 <= half ** 2 * 0.8 || !fromTip) out[y * w + x] = ink
+      }
+    }
+  })
+  return { ...r, px: out }
 }
 
 function fillGradient(r: Raster, step: GradientStep, scale: number, { inks, margin, capitals }: DrawOptions): Raster {
@@ -338,6 +395,7 @@ function drawStep(r: Raster, step: Step, scale: number, options: DrawOptions): R
       const { from } = shearMap(packInk(r), step.degrees, r.w, r.h)
       return { ...r, px: Uint16Array.from(from, src => src >= 0 ? r.px[src] : 0) }
     }
+    case 'drip': return drip(r, step, scale, inks)
     case 'outline': {
       const ring = trace(r, scale)
       return { ...r, px: ring.px.map((p, i) => p ? inks.drawn('outline', step.color, p) : step.keep ? r.px[i] : 0) }

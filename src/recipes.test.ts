@@ -4,7 +4,7 @@ import { cssColor } from './fontColor'
 import { createFont } from './fontModel'
 import { setPixel } from './fontOps'
 import {
-  type Recipe, BUILT_IN_RECIPES, EMPTY_RECIPE, addRecipes, deleteRecipe, describeImport, describeRecipe, loadRecipes, loadUnsavedRecipes,
+  type Recipe, BUILT_IN_RECIPES, EMPTY_RECIPE, addRecipes, deleteRecipe, describeImport, describeRecipe, execDeleteRecipe, loadRecipes, loadUnsavedRecipes,
   parseRecipeFile, recipeFile, recipeOptions, recipeSettings, rememberRecipe, saveRecipe,
 } from './recipes'
 import { parseWorkspaceFile } from './persistence'
@@ -139,6 +139,37 @@ describe('recipes', () => {
       saveRecipe('Mine', weight(3))
       expect(recent()).toEqual([['Deleted', 2], ['', 1]])
     })
+  })
+
+  it('can undo and redo deleting one', () => {
+    const font = fontA()
+    const thick = (x: number) => ({ ...EMPTY_RECIPE, steps: [{ type: 'weight' as const, x, y: 0 }] })
+    const names = () => loadRecipes().map(r => r.name)
+    saveRecipe('Keep', thick(1))
+    saveRecipe('Gone', thick(2))
+    const before = loadRecipes()
+    execDeleteRecipe(font, 'Gone')
+    expect(names()).toEqual(['Keep'])
+    expect(font.undoHistory.next('undo')).toMatchObject({ name: 'Delete recipe “Gone”', onRecipes: true })
+    font.undoHistory.undo()
+    expect(loadRecipes()).toEqual(before)
+    font.undoHistory.redo()
+    expect(names()).toEqual(['Keep'])
+    // Also one that is built in as well
+    saveRecipe('Inkwell', thick(4))
+    execDeleteRecipe(font, 'Inkwell')
+    font.undoHistory.undo()
+    expect(names()).toEqual(['Inkwell', 'Keep'])
+    deleteRecipe('Inkwell')
+    font.undoHistory.clear()
+    saveRecipe('Gone', thick(2))
+    execDeleteRecipe(font, 'Gone')
+    // Another one has the name by now, so both are kept
+    saveRecipe('Gone', thick(3))
+    font.undoHistory.undo()
+    expect(names()).toHaveLength(3)
+    font.undoHistory.redo()
+    expect(loadRecipes()).toContainEqual({ ...thick(3), name: 'Gone' })
   })
 
   it('describes a recipe without a name', () => {

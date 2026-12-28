@@ -23,7 +23,7 @@ interface Props<T extends { name: string }> {
   builtIn?: T[]
   load: () => T[]
   save: (name: string) => T[]
-  remove: (name: string) => T[]
+  remove: (name: string) => void
   onApply: (preset: T) => void
   onSaved?: (preset: T) => void
   /** Told which one to show while it is pointed at in the menu, and null after. */
@@ -36,6 +36,8 @@ interface Props<T extends { name: string }> {
   detail?: (preset: T) => string
   /** Shows the presets as tiles, with this above the name, and the commands in a menu of their own. */
   picture?: (preset: T) => ComponentChildren
+  /** Adds a command to start again with nothing. */
+  onNew?: () => void
   /** Adds commands to share saved ones as files. */
   onImport?: () => void
   onExport?: (presets: T[]) => void
@@ -53,7 +55,7 @@ function OnClose({ run }: { run: () => void }) {
 
 /** A menu of named settings, with dialogs to save and delete them. */
 export function PresetMenu<T extends { name: string }>({
-  label, noun, title: longNoun = noun, align, builtIn = [], load, save, remove, onApply, onSaved, onTry, edited, recent, recentTitle, detail, picture, onImport, onExport, hint, deleteFrom,
+  label, noun, title: longNoun = noun, align, builtIn = [], load, save, remove, onApply, onSaved, onTry, edited, recent, recentTitle, detail, picture, onNew, onImport, onExport, hint, deleteFrom,
 }: Props<T>) {
   const host = useRef<HTMLDivElement>(null)
   const [action, setAction] = useState<'save' | 'delete' | null>(null)
@@ -145,6 +147,7 @@ export function PresetMenu<T extends { name: string }>({
     const presets = load()
     const original = edited ? find(presets, edited) : undefined
     return <>
+      {onNew && <MenuItem title="Clears the current settings" onSelect={() => { close(); onNew() }}>{`New ${noun}`}</MenuItem>}
       {original && <MenuItem title="Replaces it with the current settings" onSelect={() => { close(); if (checkForm()) saveOver(original.name) }}>
         <span class="max-w-60 truncate leading-normal">Save “{original.name}”</span>
       </MenuItem>}
@@ -154,16 +157,17 @@ export function PresetMenu<T extends { name: string }>({
         setName('')
         setAction('save')
       }}>{original ? `Save ${noun} As...` : `Save ${noun}...`}</MenuItem>
-      {presets.length > 0 && <SubMenu label={`Delete ${noun}`}>
-        {items(presets, close, p => { setName(p.name); setAction('delete') })}
-      </SubMenu>}
       {onImport && <MenuItem onSelect={() => { close(); onImport() }}>{`Import ${label}...`}</MenuItem>}
+      {presets.length > 0 && <MenuSeparator />}
       {onExport && presets.length > 0 && <SubMenu label={`Export ${label}`}>
         {presets.length > 1 && <>
           <MenuItem onSelect={() => { close(); onExport(presets) }}>All Saved</MenuItem>
           <MenuSeparator />
         </>}
         {items(presets, close, p => onExport([p]))}
+      </SubMenu>}
+      {presets.length > 0 && <SubMenu label={`Delete ${noun}`}>
+        {items(presets, close, p => { setName(p.name); setAction('delete') })}
       </SubMenu>}
     </>
   }

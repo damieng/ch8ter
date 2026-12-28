@@ -1,4 +1,4 @@
-import { type ComponentChildren, Fragment } from 'preact'
+import { type ComponentChildren, type JSX, Fragment } from 'preact'
 import { createPortal } from 'preact/compat'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Eye, EyeOff, GripVertical, Plus, X } from 'lucide-preact'
@@ -22,7 +22,7 @@ import { useFontVersion } from '../hooks/useFontVersion'
 import { useRowOrder } from '../hooks/useRowOrder'
 import {
   type Recipe, type RecipeSettings, BUILT_IN_RECIPES, EMPTY_RECIPE, MAX_RECIPE_STEPS,
-  MAX_RECENT, addRecipes, deleteRecipe, describeImport, describeRecipe, loadRecipes, loadUnsavedRecipes, parseRecipeFile, recipeFile, recipeOptions,
+  MAX_RECENT, addRecipes, describeImport, describeRecipe, execDeleteRecipe, loadRecipes, loadUnsavedRecipes, parseRecipeFile, recipeFile, recipeOptions,
   recipeSettings, rememberRecipe, saveRecipe,
 } from '../recipes'
 import { type FontInstance, glyphCount } from '../store'
@@ -349,6 +349,21 @@ function StepFields({ step, fraction, onChange }: { step: Step; fraction: boolea
           onChange={degrees => onChange({ ...step, degrees })} />
       </Row>
     )
+    case 'drip': return <>
+      <Row label="Length">
+        <RangeField label="Length" {...LIMITS.dripLength} value={step.length} formatted={`${step.length} px`} onChange={length => onChange({ ...step, length })} />
+      </Row>
+      <Row label="Width">
+        <RangeField label="Width" {...LIMITS.dripWidth} value={step.width} formatted={`${step.width} px`} onChange={width => onChange({ ...step, width })} />
+      </Row>
+      <Row label="Amount">
+        <RangeField label="Amount" {...LIMITS.amount} step={5} value={step.amount} formatted={`${step.amount}%`} onChange={amount => onChange({ ...step, amount })} />
+      </Row>
+      <Row label="Pattern">
+        <RangeField label="Pattern" {...LIMITS.pattern} value={step.pattern} formatted={String(step.pattern)} onChange={pattern => onChange({ ...step, pattern })} />
+      </Row>
+      <InkRow color={step.color} fallback="#65a30d" onChange={color => onChange({ ...step, color })} />
+    </>
     case 'outline': return <>
       <Row label="Shape">
         <Choices label="Shape" value={step.keep} onChange={keep => onChange({ ...step, keep })}
@@ -474,6 +489,16 @@ export function VariantPane({ font }: { font: FontInstance }) {
     }
   }
 
+  /** Only takes back what was done to the recipes here. Edits to the font are for its own windows to undo. */
+  function undoOnRecipes(e: JSX.TargetedKeyboardEvent<HTMLFormElement>) {
+    const direction = !(e.ctrlKey || e.metaKey) ? null : e.key.toLowerCase() === 'z' ? 'undo' : e.key.toLowerCase() === 'y' ? 'redo' : null
+    // Number fields undo their own typing
+    if (!direction || (e.target instanceof HTMLInputElement && e.target.type === 'number')) return
+    if (!font.undoHistory.next(direction)?.onRecipes) return
+    e.preventDefault()
+    font.undoHistory[direction]()
+  }
+
   function handleCreate() {
     // The font can have changed since the preview was drawn
     if (!createVariant(font, recipeOptions(font, settings), name)) return
@@ -488,6 +513,7 @@ export function VariantPane({ font }: { font: FontInstance }) {
       onKeyDown={e => {
         // Enter finishes a field here, as in the glyph windows, instead of creating the font
         if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault()
+        undoOnRecipes(e)
       }}>
       {/* Side by side the steps scroll on their own, so that the preview stays in view */}
       <div class="@container flex-1 min-h-0">
@@ -495,9 +521,10 @@ export function VariantPane({ font }: { font: FontInstance }) {
           <div class="flex flex-col gap-3 min-w-0 shrink-0 p-4 @[720px]:flex-1 @[720px]:overflow-auto">
             <div class="flex flex-wrap justify-between gap-2">
               <PresetMenu label="Recipes" noun="Recipe" builtIn={BUILT_IN_RECIPES}
-                load={loadRecipes} save={title => saveRecipe(title, settings)} remove={deleteRecipe}
+                load={loadRecipes} save={title => saveRecipe(title, settings)} remove={title => execDeleteRecipe(font, title)}
                 onApply={applyRecipe} onTry={setTried} onSaved={setRecipe} edited={name ? '' : from}
                 recent={recentItems} recentTitle={`Last ${MAX_RECENT} Unsaved`} picture={recipe => <RecipePicture font={font} recipe={recipe} />}
+                onNew={() => applyRecipe({ ...EMPTY_RECIPE, name: '' })}
                 onImport={() => pickFile('.json,application/json', importRecipes)} onExport={exportRecipes}
                 hint="Keeps these steps and settings in this browser, for use with any font." deleteFrom="your saved recipes" />
               {rows.length < MAX_RECIPE_STEPS && (

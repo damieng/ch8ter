@@ -4,7 +4,7 @@ import { cssColor, hexOpacity, rgbaFromHex, withOpacity } from './fontColor'
 import { createFont } from './fontModel'
 import { setPixel } from './fontOps'
 import { removeAllFonts } from './store'
-import { type InnerStep, type ShadowStyle, type ShineStep, type Step, activeSteps, describeStep, missingPart, usesColor } from './variantSteps'
+import { type DripStep, type InnerStep, type ShadowStyle, type ShineStep, type Step, activeSteps, describeStep, missingPart, newStep, usesColor } from './variantSteps'
 
 const RED = '#ff0000', BLUE = '#0000ff', GREEN = '#00ff00'
 const RED_BLUE = [{ color: RED, at: 0 }, { color: BLUE, at: 100 }]
@@ -153,6 +153,55 @@ describe('color fill', () => {
   it('says what it does, and when there is nothing to fill', () => {
     expect(describeStep(fill('outline', '#0000ff80'))).toBe('Outline, #0000ff, 50% opacity')
     expect(missingPart([fill('shadow')], 0)).toBe('shadow')
+  })
+})
+
+describe('drip', () => {
+  const drip = (more: Partial<DripStep> = {}): Step => ({ ...newStep('drip') as DripStep, ...more })
+  const font = fontOf(['########', '#......#', '########'])
+  const below = (options: VariantOptions, from = font) => drawn(from, options).slice(3)
+
+  it('hangs from the lowest ink, up to the longest length, and keeps holes open', () => {
+    for (const pattern of [1, 2, 3, 4, 5]) {
+      const rows = drawn(font, { steps: [drip({ pattern, length: 4, amount: 100 })] })
+      expect(rows.slice(0, 3)).toEqual(['########', '#......#', '########'])
+      expect(rows).toHaveLength(7)
+      // Nothing hangs in the air, and drips stay apart
+      rows.slice(3).forEach((row, y) => Array.from(row, (c, x) => { if (c !== '.') expect(rows[y + 2][x]).not.toBe('.') }))
+      expect(rows[3]).not.toMatch(/##/)
+    }
+  })
+
+  it('is the same every time, but not for every pattern', () => {
+    const all = [1, 2, 3, 4, 5].map(pattern => below({ steps: [drip({ pattern })] }).join('/'))
+    expect(new Set(all).size).toBeGreaterThan(1)
+    expect(below({ steps: [drip({ pattern: 3 })] }).join('/')).toBe(all[2])
+  })
+
+  it('has at least one drip on every shape, and more with a larger amount', () => {
+    const count = (amount: number) => below({ steps: [drip({ amount })] })[0].match(/#/g)!.length
+    expect(count(10)).toBe(1)
+    expect(count(100)).toBeGreaterThan(count(10))
+    expect(drawn(fontOf(['...#']), { steps: [drip({ amount: 10, length: 2 })] })).toEqual(['...#....', '...#....', '...#....'])
+  })
+
+  it('has the color it hangs from, or its own', () => {
+    const fill: Step = { type: 'fill', part: 'letter', color: BLUE }
+    expect(below({ steps: [fill, drip()] }).join('')).toMatch(/^[.b]+$/)
+    expect(below({ steps: [fill, drip({ color: RED })] }).join('')).toMatch(/^[.r]+$/)
+    // As a part of the letter, so that later steps cover it
+    expect(below({ steps: [drip({ color: RED }), fill] }).join('')).toMatch(/^[.b]+$/)
+  })
+
+  it('makes the cell taller only as necessary', () => {
+    const full = fontOf(['....', '....', '....', '.#..'], 4, 4)
+    expect(renderVariant(full, { expand: true, steps: [drip({ length: 3 })] }, [33]).height).toBe(7)
+    expect(renderVariant(full, { expand: false, steps: [drip({ length: 3 })] }, [33]).height).toBe(4)
+  })
+
+  it('is described and named', () => {
+    expect(describeStep(drip())).toBe('Up to 3 px, 40%')
+    expect(variantSuffix(font, { steps: [drip()] })).toBe('drip')
   })
 })
 
