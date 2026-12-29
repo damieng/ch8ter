@@ -127,21 +127,24 @@ export function writePcf(params: FontWriteData): Uint8Array {
   }
 
   // Serialize properties table
-  const propStringParts: string[] = []
+  // Offsets count bytes, and characters outside ASCII take several
+  const encoder = new TextEncoder()
+  const propStringParts: Uint8Array[] = []
   const propStringOffsets: number[] = []
   let propStringPos = 0
   for (const p of props) {
     propStringOffsets.push(propStringPos)
-    propStringParts.push(p.name)
-    propStringPos += p.name.length + 1 // +1 for null terminator
+    const name = encoder.encode(p.name)
+    propStringParts.push(name)
+    propStringPos += name.length + 1 // +1 for null terminator
   }
   const propValueStringOffsets: number[] = []
   for (const p of props) {
     if (p.isString) {
       propValueStringOffsets.push(propStringPos)
-      const s = String(p.value)
-      propStringParts.push(s)
-      propStringPos += s.length + 1
+      const value = encoder.encode(String(p.value))
+      propStringParts.push(value)
+      propStringPos += value.length + 1
     } else {
       propValueStringOffsets.push(0)
     }
@@ -149,10 +152,9 @@ export function writePcf(params: FontWriteData): Uint8Array {
   const propStringTotal = propStringPos
   const propStringBuf = new Uint8Array(propStringTotal)
   let spos = 0
-  for (const s of propStringParts) {
-    const encoded = new TextEncoder().encode(s)
-    propStringBuf.set(encoded, spos)
-    spos += encoded.length + 1 // null terminator (already 0)
+  for (const bytes of propStringParts) {
+    propStringBuf.set(bytes, spos)
+    spos += bytes.length + 1 // null terminator (already 0)
   }
 
   // Properties table binary

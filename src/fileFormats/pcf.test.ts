@@ -167,3 +167,16 @@ describe('parsePcf table sizes', () => {
     expect(() => parsePcf(bytes.buffer)).toThrow('PCF table extends past the end of the file')
   })
 })
+
+describe('writePcf strings outside ASCII', () => {
+  it.each(['Café', 'Größe Ä', '日本'])('keeps the name %s and every property after it', family => {
+    const file = writePcf({
+      fontData: new Uint8Array(8).fill(0x18), glyphWidth: 8, glyphHeight: 8, startChar: 65, glyphCount: 1, baseline: 7,
+      meta: { family, foundry: 'Fünf', weight: 'Bold', slant: 'I', copyright: '© Me', properties: { NOTE: 'naïve' } },
+      glyphMeta: null, fontName: family,
+    })
+    const { meta } = parsePcf(file.buffer as ArrayBuffer)
+    expect(meta).toMatchObject({ family, foundry: 'Fünf', weight: 'Bold', slant: 'I' })
+    expect(meta.properties).toMatchObject({ CHARSET_REGISTRY: 'ISO10646', COPYRIGHT: '© Me', NOTE: 'naïve' })
+  })
+})
