@@ -188,6 +188,22 @@ describe('UndoHistory list and jump', () => {
     expect(counter.value).toBe(0)
   })
 
+  it('numbers redoable steps by how far away they are', () => {
+    const history = new UndoHistory()
+    const counter = { value: 0 }
+    for (const [name, amount] of [['a', 1], ['b', 10], ['c', 100]] as const) {
+      const cmd = makeCmd(counter, amount, name)
+      cmd.execute()
+      history.push(cmd)
+    }
+    history.jump(2, 'undo')
+    const future = history.list().filter(e => e.state === 'future')
+    expect(future.map(e => `${e.name}:${e.steps}`)).toEqual(['b:1', 'c:2'])
+
+    history.jump(future.find(e => e.name === 'c')!.steps, 'redo')
+    expect(counter.value).toBe(111)
+  })
+
   it('caps history at 100 entries for listing too', () => {
     const history = new UndoHistory()
     const counter = { value: 0 }

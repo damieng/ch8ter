@@ -68,8 +68,9 @@ export class UndoHistory {
     for (let i = this.undoStack.length - 1; i >= 0; i--) {
       entries.push({ name: this.undoStack[i].name, state: 'past', steps: this.undoStack.length - i })
     }
-    for (let i = 0; i < this.redoStack.length; i++) {
-      entries.push({ name: this.redoStack[i].name, state: 'future', steps: i + 1 })
+    // The next one to redo is at the top of its stack too
+    for (let i = this.redoStack.length - 1; i >= 0; i--) {
+      entries.push({ name: this.redoStack[i].name, state: 'future', steps: this.redoStack.length - i })
     }
     return entries
   }
