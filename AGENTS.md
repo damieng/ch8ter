@@ -96,7 +96,7 @@ LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Am
 
 ### Persistence (`persistence.ts`)
 
-Fonts and window layouts auto-save to localStorage. The active charset persists separately under `ch8ter-charset`.
+Fonts and window layouts auto-save to localStorage. Write through `store()`, which stops saving once a newer tab has taken over, and read lists through `restoreAll()`, which sets damaged items aside instead of losing the whole list. The active charset persists separately under `ch8ter-charset`.
 
 ## Key patterns
 
