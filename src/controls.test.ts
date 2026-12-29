@@ -138,9 +138,9 @@ it('routes standard controls and popup indicators through shared components', ()
     TitleBar: ['./components/BasePane.tsx', './components/DialogHeader.tsx'],
   }
   const shared = new Set([
-    'Button', 'Choice', 'ControlGroup', 'ControlDivider', 'MenuItem', 'MenuHeading', 'MenuSeparator',
-    'ExternalLink', 'Dropdown', 'SubMenu', 'Select', 'Field', 'TextField', 'NumberField', 'SizeField',
-    'CheckboxField', 'RadioGroup', 'RangeField', 'ColorField', 'CodeArea', 'CanvasTextInput',
+    'Button', 'Choice', 'ControlGroup', 'ControlDivider', 'MenuItem', 'MenuTiles', 'MenuHeading', 'MenuSeparator',
+    'ExternalLink', 'Dropdown', 'AnchoredPopup', 'SubMenu', 'Select', 'Field', 'TextField', 'NumberField', 'SizeField',
+    'CheckboxField', 'RadioGroup', 'RangeField', 'ColorField', 'AngleField', 'OffsetField', 'StopsField', 'CodeArea', 'CanvasTextInput',
     'SortHeader', 'DataRow', 'TitleBar', 'DialogHeader', 'DialogActions', 'AlertTitle',
   ])
   const violations: string[] = []
@@ -152,7 +152,7 @@ it('routes standard controls and popup indicators through shared components', ()
         const attrs = node.attributes.properties.filter(ts.isJsxAttribute)
         const names = attrs.map(a => a.name.getText(tree))
         const role = attrs.find(a => a.name.getText(tree) === 'role')?.initializer?.getText(tree)
-        const rawAction = /^[a-z]/.test(tag) && !['button', 'textarea'].includes(tag) &&
+        const rawAction = /^[a-z]/.test(tag) && !['button', 'input', 'textarea'].includes(tag) &&
           (names.some(name => /^on(dbl)?click$/i.test(name)) || role === '"button"')
         if ((owners[tag] && !owners[tag].includes(file)) || rawAction ||
             (names.includes('data-title-kind') && file !== './components/TitleBar.tsx') ||

@@ -11,7 +11,7 @@ Try it now at https://damieng.github.io/ch8ter/
 - Open and edit multiple fonts simultaneously in floating, draggable windows
 - Variable glyph dimensions from 1x1 up to 32x32 pixels
 - Auto-save to browser localStorage with dirty-state tracking, and a warning when the open fonts are too large to save
-- Workspace export/import: save all open fonts, containers, previews and layout as one JSON file
+- Workspace export/import: save all open fonts, containers, previews, layout and saved recipes as one JSON file
 - Warns before closing the browser with unsaved fonts
 - Light and dark UI themes
 - Monospace and proportional spacing modes
@@ -92,7 +92,7 @@ Variable fonts are saved without color. All options use the font's character map
 
 - Interactive pixel editor opens on glyph click, follows selection, closable
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
-- Paint in color: choose **Color** when creating a font, or **Tools → Create Color Font** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Tools → Create Monochrome Font** opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
+- Paint in color: choose **Color** when creating a font, or **Color** in **Tools → Create Variant...** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Mono** there opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
 - Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Ctrl+click or Alt+click picks one for that mouse button. Picking a transparent pixel makes the button erase
 - Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. The ZX Spectrum Next has 512 colors, too many to list, so with its palette the sliders snap to the nearest one as you move them. A font holds up to 255 colors
 - **Load Palette...** in the same menu opens GIMP (`.gpl`), JASC and Windows (`.pal`), Photoshop (`.act`), Lospec (`.hex`) and Paint.NET (`.txt`) palettes, and the bare `.pal` files that console emulators use. **Save Palette** writes `.gpl`, `.pal` or `.hex`. These files don't keep opacity
@@ -111,11 +111,22 @@ Variable fonts are saved without color. All options use the font's character map
 
 ### Font-wide transforms
 
-- Generate **bold** variant (pixel expansion)
-- Generate **outline** variant (border detection)
-- Generate **oblique** variant with adjustable shear angle
-- Generate **proportional** variant: shifts each glyph to the pixel edge and sets per-character advance widths
-- Generate **monospace** variant from a proportional font: choose target width and pixel alignment (left/center/right)
+- **Tools → Create Variant...** opens a window beside the font to make changed copies of it, with a live preview that follows your edits. **Create** closes it and leaves the new font in front. Until then it returns with its settings when you reload. Add steps, which are drawn in order, and drag to reorder them:
+  - **Weight** thickens strokes across and up by the pixels you choose, or thins them without erasing any
+  - **Slant** leans to either side by an adjustable angle
+  - **Drip** hangs drips of uneven length from the bottom of every letter, in its color or one of their own. Move **Pattern** to change where they are
+  - **Outline** traces the shape so far, around it or in place of it
+  - **Drop Shadow** falls to where you drag the pad, up to 8 pixels away, as a copy, solid up to the shape, or a block that also falls straight across and straight down
+  - **Color Fill** gives the letter, its outline or its shadow one color
+  - **Gradient Fill** colors the letter, its outline or its shadow with 2 to 8 colors in up to 16 bands. Drag the colors along the bar, click one to change its color, position and opacity, or click between them to add another. Turn the dial to run it in any direction. It lines up over the height of capital letters, or can **Fit each glyph**. **Dither** mixes neighboring bands in a 2 × 2 or 4 × 4 pattern, for more shades from few colors
+  - **Inner Highlight** and **Inner Shadow** lay light or shade over the edges inside the letter. Drag the pad to the side and depth you want, or go all the way round like classic toolbar icons. Use both for a bevel
+  - **Shine** puts a small spot of light in each corner that faces the light, such as the top left. Set how far in it sits, its size, and how much it glows onto the pixels beside it
+  - **Opacity** makes the color of a fill, an outline, a shadow or each color of a gradient translucent, so that a gradient can fade out. At 0% nothing is drawn. Translucent parts show the page behind the text, and don’t blend with the rest of the letter
+- Settings for the whole variant are under **Spacing** and **Colors** above the preview, which fills its space with the letters of the font:
+  - **Spacing** can stay, become proportional, or become monospace at a chosen width, aligned left, center or right. **Monospace** also places every glyph again in a font that already is, which makes room for a shadow
+  - **Expand as necessary** makes the cell wide and tall enough for every changed glyph. Without it a monospace cell keeps its size and cuts off what doesn’t fit
+  - **Colors** are chosen by what the steps need, or set to **Mono** or **Color**. **Anti-alias** smooths slopes and strokes with translucent shades, from crisp at 10% to soft at 100%, and allows weight in quarter pixels. Above 50% straight edges soften a little too. Shades of the text color save as 4 bit grayscale BDF and YAFF
+- **Recipes** keep the steps and settings in the browser to use on other fonts, and name the variant. Arcade Title, Racer, Fighter, Chrome, Starship, Steel, Blue Steel, Goblin, Neon Sign, Inkwell, Comic Book, Ember, Bubblegum, Slime, Candy Cane, Frost and Sunset are built in. The menu shows “Az” from the font as every recipe draws it, and the preview shows the one you point at. Yours come after the built-in ones. The last 8 you created a variant with that aren't saved are below them. The disk icon beside the menu has the commands for them. After changing one of yours, save over it there, or save it as another. **New Recipe** clears the steps and settings. Ctrl+Z brings back a recipe you just deleted, and the undo history of the font lists it. **Export Recipes** saves one or all of yours as a file to share, and **Import Recipes...** adds those in a recipe or workspace file. It never replaces one you have: a different recipe of the same name gets a number
 - Resize all glyphs with configurable anchor (top/center/bottom, left/center/right)
 - Copy character ranges (e.g. uppercase to lowercase)
 

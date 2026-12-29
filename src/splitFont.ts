@@ -3,7 +3,7 @@
 import { batch } from '@preact/signals'
 import { bpr, setBit } from './bitUtils'
 import { type FontColor, TRANSPARENT, cssColor } from './fontColor'
-import { openRecolored } from './createVariants'
+import { openRecolored, variantName } from './createVariants'
 import { type FontInstance, glyphCount } from './store'
 
 export interface UsedColor {
@@ -55,6 +55,6 @@ export function splitFont(font: FontInstance, indices: number[]): FontInstance[]
     const { rgba, text } = color.palette[index]
     const solid = (rgba & 255) === 255
     const suffix = text ? 'text' + (solid ? '' : cssColor(rgba).slice(7)) : cssColor(rgba).slice(1, solid ? 7 : 9)
-    return openRecolored(font, suffix, { pixels, palette: [TRANSPARENT, color.palette[index]] }, ink)
+    return openRecolored(font, variantName(font, suffix), { pixels, palette: [TRANSPARENT, color.palette[index]] }, ink)
   }))
 }

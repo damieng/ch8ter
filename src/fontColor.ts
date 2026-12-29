@@ -127,9 +127,19 @@ export function cssColor(rgba: number): string {
   return '#' + (rgba >>> 0).toString(16).padStart(8, '0')
 }
 
-/** Opaque color from a color input's #rrggbb value. */
+/** Color from #rrggbb, or #rrggbbaa when it is translucent. */
 export function rgbaFromHex(hex: string): number {
-  return (parseInt(hex.slice(1), 16) * 256 + 255) >>> 0
+  const value = parseInt(hex.slice(1), 16)
+  return (hex.length > 7 ? value : value * 256 + 255) >>> 0
+}
+
+/** Opacity of #rrggbb or #rrggbbaa in percent. */
+export const hexOpacity = (hex: string) => Math.round((rgbaFromHex(hex) & 255) / 2.55)
+
+/** The same color at another opacity. An opaque one is always #rrggbb, so that equal colors have equal text. */
+export function withOpacity(hex: string, percent: number): string {
+  const alpha = Math.round(percent * 2.55)
+  return hex.slice(0, 7) + (alpha < 255 ? alpha.toString(16).padStart(2, '0') : '')
 }
 
 const styles = new WeakMap<FontColor, (string | null)[]>()

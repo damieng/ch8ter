@@ -3,6 +3,7 @@ import type { FontColor } from './fontColor'
 import { glyphByteSize } from './bitUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
+import { EMPTY_RECIPE, addRecipes, loadRecipes } from './recipes'
 import { cascadePositions, tileRects, TILE_GAP, type ArrangeMode } from './arrangeLayout'
 export type { ArrangeMode } from './arrangeLayout'
 import {
@@ -52,9 +53,11 @@ function dropWindowLayouts(match: (key: string) => boolean) {
   windowLayouts.value = next
 }
 
-/** Layout keys of a font's grid window, tracking editor and extra glyph editors. */
+export const variantWindowId = (font: { id: string }) => `variant-${font.id}`
+
+/** Layout keys of a font's grid window, tracking editor, extra glyph editors and Create Variant window. */
 function isFontWindowKey(fontId: string, key: string): boolean {
-  return key === `grid-${fontId}` || key === `editor-${fontId}` || key.startsWith(`editor-${fontId}-`)
+  return key === `grid-${fontId}` || key === variantWindowId({ id: fontId }) || key === `editor-${fontId}` || key.startsWith(`editor-${fontId}-`)
 }
 
 // Minimized windows collapse to icons on the desktop, Program Manager style.
@@ -99,7 +102,7 @@ export function minimizeWindow(id: string) {
 
 /**
  * Windows that belong to the font whose grid window is `gridId`: its tracking
- * editor (while open), pinned editors and previews showing it. Empty for any
+ * editor and Create Variant window (while open), pinned editors and previews showing it. Empty for any
  * other window id.
  */
 function fontChildWindowIds(gridId: string): string[] {
@@ -108,6 +111,7 @@ function fontChildWindowIds(gridId: string): string[] {
   if (!font) return []
   const ids = font.pinnedEditors.value.map(e => e.id)
   if (font.editorOpen.value) ids.push(font.trackerId.value)
+  if (font.variant.value) ids.push(variantWindowId(font))
   for (const p of previews.value) {
     const shown = storedPreviews.value.find(s => s.id === p.id)?.selectedFontId ?? p.fontId
     if (shown === font.id) ids.push(p.id)
@@ -238,6 +242,16 @@ export function openGlyphEditor(font: FontInstance) {
   restoreWindow(font.trackerId.value)
   storedFocusedId.value = font.trackerId.value
   raiseWindow(font.trackerId.value)
+}
+
+/** Open the Create Variant window of a font, or bring it to the front. */
+export function openVariantWindow(font: FontInstance) {
+  const id = variantWindowId(font)
+  font.variant.value ??= { ...EMPTY_RECIPE, name: '' }
+  restoreWindow(id)
+  activeFontId.value = font.id
+  storedFocusedId.value = id
+  raiseWindow(id)
 }
 
 let nextEditorId = 1
@@ -468,6 +482,7 @@ export function arrangeWindows(mode: ArrangeMode = 'cascade') {
     ids.push(`grid-${f.id}`)
     for (const e of f.pinnedEditors.value) ids.push(e.id)
     if (f.editorOpen.value) ids.push(f.trackerId.value)
+    if (f.variant.value) ids.push(variantWindowId(f))
   }
   for (const p of previews.value) ids.push(p.id)
   const layouts = windowLayouts.value
@@ -542,7 +557,7 @@ setupContainerAutoSave(() => containers.value)
 
 // --- Project export/import ---
 
-/** Serialize all current state (fonts, containers, layout) to a workspace JSON string. */
+/** Serialize all current state (fonts, containers, layout) and the saved recipes to a workspace JSON string. */
 export function exportWorkspace(): string {
   return JSON.stringify(buildWorkspaceFile(
     fonts.value,
@@ -551,6 +566,7 @@ export function exportWorkspace(): string {
     previews.value,
     storedPreviews.value,
     storedFocusedId.value,
+    loadRecipes(),
     // Each font carries its own codepage now; this is only for older builds
     defaultCharset.value,
   ), null, 2)
@@ -563,7 +579,8 @@ export function exportWorkspace(): string {
 /** Bumped on every workspace import so the UI can remount its windows. */
 export const workspaceEpoch = signal(0)
 
-export function importWorkspace(json: string): void {
+/** Recipes belong to the browser rather than the workspace, so those in the file are added. False when they don't fit in its storage. */
+export function importWorkspace(json: string): boolean {
   const file = parseWorkspaceFile(json)
 
   // The workspace codepage seeds fonts that don't record their own (files
@@ -616,6 +633,13 @@ export function importWorkspace(json: string): void {
     const n = parseInt(p.id.replace('preview-', ''))
     return isNaN(n) ? max : Math.max(max, n)
   }, 0)
+
+  try {
+    addRecipes(file.recipes)
+    return true
+  } catch {
+    return false
+  }
 }
 
 // --- Charset (re-exported from charsets.ts) ---

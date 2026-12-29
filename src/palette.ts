@@ -39,7 +39,7 @@ export function paletteRoom(color: FontColor): number {
   return MAX_COLORS - (color.palette.length - 1)
 }
 
-/** For color fonts only. Mono ones stay mono: createColorVariant opens a color copy. */
+/** For color fonts only. Mono ones stay mono: createVariant opens a color copy. */
 function execPalette(font: FontInstance, name: string, edit: Edit) {
   const before = picksOf(font)
   const after = { ...before }

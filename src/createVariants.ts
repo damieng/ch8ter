@@ -1,74 +1,274 @@
 // Font variant generators — create new fonts derived from an existing one.
 
 import { getBit, bpr as calcBpr, glyphByteSize } from './bitUtils'
-import { type PixelMap, mapFrom, mapIndices, mapInk, shearMap } from './glyphTransforms'
+import { type Raster, FULL, Inks, crop, drawCrisp, drawSmooth, inkBounds, isSoft, marginFor, packInk } from './glyphRaster'
 import { isFixedWidth } from './unicodeRanges'
 import { cpToUnicode } from './charsets'
-import { type FontColor, matchInk } from './fontColor'
+import { type FontColor, type PaletteColor, MAX_COLORS, inkIndex, nearestEntry, rgbaFromHex } from './fontColor'
+import { type Step, COLOR_WORDS, activeSteps, stepWords, usesColor } from './variantSteps'
 import { starterPalette } from './palette'
-import { type FontInstance, openFont, glyphCount, bytesPerGlyph, markDirty } from './store'
-import type { OpenFontSpec } from './store'
+import { type FontInstance, openFont, glyphAdvance, glyphCount, bytesPerGlyph, markDirty } from './store'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 
-const NOWHERE: [number, number] = [-1, 0]
+export type HorizontalAlign = 'left' | 'center' | 'right'
 
-/** One glyph's ink, reading as blank outside the cell. */
-interface Glyph {
-  ink: Uint8Array
-  isSet: (x: number, y: number) => boolean
-  /** First and last inked columns, or null for a blank glyph. */
-  bounds: { left: number; right: number } | null
+/** What a variant changes. Anything left out stays as it is in the source font. */
+export interface VariantOptions {
+  /** What to draw, in order. */
+  steps?: Step[]
+  spacing?: { mode: 'proportional' } | { mode: 'monospace'; width: number; align: HorizontalAlign }
+  /** Left out, a mono font only turns color when something needs it to. */
+  color?: boolean
+  /** How strongly to smooth slopes and strokes with translucent pixels, from 0 to 100. Only a color font has those. */
+  antialias?: number
+  /** Enlarge the cell rather than cut off ink. The width of a proportional font always fits. */
+  expand?: boolean
 }
 
-function readGlyph(ink: Uint8Array, w: number, h: number): Glyph {
-  const stride = calcBpr(w)
-  const isSet = (x: number, y: number) => x >= 0 && x < w && y >= 0 && y < h && getBit(ink, y * stride, x)
-  let left = w, right = -1
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (isSet(x, y)) {
-        left = Math.min(left, x)
-        right = Math.max(right, x)
-      }
-  return { ink, isSet, bounds: right < 0 ? null : { left, right } }
+export interface RenderedVariant {
+  width: number
+  height: number
+  baseline: number
+  spacing: 'monospace' | 'proportional'
+  /** Null for a mono result. */
+  palette: PaletteColor[] | null
+  /** Pixels hold palette indices, or 1 for the ink of a mono result. */
+  glyphs: { px: Uint8Array; w: number; h: number; advance: number }[]
+}
+
+const isColor = (font: FontInstance, { color, steps = [], antialias }: VariantOptions) =>
+  color ?? (!!font.color.value || !!antialias || usesColor(steps))
+const isSmooth = (font: FontInstance, options: VariantOptions) => !!options.antialias && isColor(font, options)
+
+/** Names the changes for the file name. Empty when nothing would change. */
+export function variantSuffix(font: FontInstance, options: VariantOptions): string {
+  const color = isColor(font, options)
+  const steps = options.steps ?? []
+  return [
+    ...stepWords(steps).filter(word => color || !COLOR_WORDS.includes(word)),
+    options.spacing?.mode,
+    color !== !!font.color.value && (color ? !usesColor(steps) && 'color' : 'mono'),
+    isSmooth(font, options) && 'smooth',
+  ].filter(Boolean).join('-')
+}
+
+export const variantName = (font: FontInstance, suffix: string) => font.fileName.value.replace(/(\.\w+)?$/, `-${suffix}$1`)
+
+/** The file name of a variant, after `name` or else after its changes. */
+export function variantFileName(font: FontInstance, options: VariantOptions, name = ''): string {
+  const words = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+  return variantName(font, words || variantSuffix(font, options))
+}
+
+/** A glyph with palette indices for pixels, or 1 for mono ink. */
+function readGlyph(font: FontInstance, g: number): Raster {
+  const w = font.glyphWidth.value
+  const h = font.glyphHeight.value
+  const color = font.color.value
+  const start = g * bytesPerGlyph(font)
+  const px = new Uint16Array(w * h)
+  for (let i = 0; i < px.length; i++) {
+    if (getBit(font.fontData.value, start + Math.floor(i / w) * calcBpr(w), i % w)) {
+      px[i] = color ? inkIndex(color, g * w * h + i) : 1
+    }
+  }
+  return { px, w, h }
+}
+
+/** Opacity steps that 4 bit grayscale formats can hold. */
+const SHADES = 15
+
+/** Add lighter shades of the given colors, and find the one for a color and its coverage. */
+function shadePalette(palette: PaletteColor[], used: number[]) {
+  const shades = Math.min(SHADES, 1 + Math.floor((MAX_COLORS + 1 - palette.length) / Math.max(1, used.length)))
+  const all = [...palette]
+  const first = new Map<number, number>()
+  for (const index of used) {
+    const { rgba, text } = palette[index]
+    first.set(index, all.length)
+    for (let level = 1; level < shades; level++) {
+      const shade = ((rgba & 0xffffff00) | Math.round((rgba & 255) * level / shades)) >>> 0
+      all.push(text ? { rgba: shade, text } : { rgba: shade })
+    }
+  }
+  function shadeOf(index: number, coverage: number) {
+    const level = Math.round(coverage * shades / FULL)
+    return level === 0 ? 0 : level === shades ? index : first.get(index)! + level - 1
+  }
+  return { palette: all, shadeOf }
 }
 
 /**
- * Open a new font whose glyphs take each pixel from somewhere in the source
- * glyph, so that a pixel brings its color along. `map` gives cells `width` wide.
+ * Draw every step on the given glyphs, then find their place in the cell.
+ * An expanded cell is only as large as these glyphs need.
  */
-function openVariant(
-  font: FontInstance, suffix: string, width: number, map: (glyph: Glyph, index: number) => PixelMap, spec: OpenFontSpec = {},
-) {
+export function renderVariant(font: FontInstance, options: VariantOptions, glyphs: number[]): RenderedVariant {
+  const { spacing: change, expand } = options
   const w = font.glyphWidth.value
   const h = font.glyphHeight.value
-  const bpg = bytesPerGlyph(font)
-  const count = glyphCount(font)
-  const source = font.color.value
-  const data = new Uint8Array(count * glyphByteSize(width, h))
-  const pixels = new Uint8Array(source ? count * h * width : 0)
-  for (let g = 0; g < count; g++) {
-    const ink = font.fontData.value.subarray(g * bpg, (g + 1) * bpg)
-    const from = map(readGlyph(ink, w, h), g)
-    data.set(mapInk(from, ink, w), g * glyphByteSize(width, h))
-    if (source) pixels.set(mapIndices(from, source.pixels.subarray(g * w * h, (g + 1) * w * h)), g * h * width)
+  const steps = activeSteps(options.steps ?? [])
+  const spacing = change?.mode ?? font.spacing.value
+  const staysMono = !change && spacing === 'monospace'
+  const strength = isSmooth(font, options) ? options.antialias! : 0
+  const margin = marginFor(steps, h)
+  if (isSoft(strength)) {
+    margin.x++
+    margin.y++
   }
-  openFont(data, font.fileName.value.replace(/(\.\w+)$/, `-${suffix}$1`), font.startChar.value, width, h, {
-    charset: font.charset.value,
-    color: source && { ...source, pixels },
-    // Rows stay where they were, but detection could take an outline or a shadow for the baseline
-    baseline: font.baseline.value,
-    useCalcMissing: true,
-    ...spec,
+
+  // Mono ink stays in the text color until it is painted
+  let palette = isColor(font, options) ? [...font.color.value?.palette ?? starterPalette()] : null
+  function find(rgba: number): number {
+    if (!palette) return 1
+    const entry = { rgba }
+    // Nothing to see is no ink
+    if (!(entry.rgba & 255)) return 0
+    const known = palette.findIndex((c, i) => i > 0 && !c.text && c.rgba === entry.rgba)
+    if (known > 0) return known
+    return palette.length <= MAX_COLORS ? palette.push(entry) - 1 : nearestEntry(palette, entry)
+  }
+  /** A color laid over another, which keeps its opacity. The text color can be any, so it counts as black. */
+  function over(hex: string, below: number): number {
+    if (!palette || !below) return below
+    const { rgba, text } = palette[below]
+    const top = rgbaFromHex(hex)
+    const share = (top & 255) / 255
+    if (!share) return below
+    const mixed = [24, 16, 8].map(shift => Math.round(((top >>> shift) & 255) * share + (text ? 0 : (rgba >>> shift) & 255) * (1 - share)))
+    return find(((mixed[0] << 24) | (mixed[1] << 16) | (mixed[2] << 8) | (rgba & 255)) >>> 0)
+  }
+  const inks = new Inks(hex => find(rgbaFromHex(hex)), over)
+  const baseline = font.baseline.value
+  const capHeight = font.capHeight.value
+  const capitals: [number, number] = capHeight > 0 ? [baseline - capHeight, baseline] : [0, h]
+  const draw = { steps, inks, margin, fit: staysMono, capitals }
+
+  const sources = glyphs.map(g => readGlyph(font, g))
+  const canvases = sources.map(source => {
+    const letter = { ...source, px: source.px.map(p => p && inks.number('letter', palette ? p : 1)) }
+    const canvas: Raster & { coverage?: Uint8Array } = strength ? drawSmooth(letter, draw, strength) : drawCrisp(letter, draw)
+    return { ...canvas, px: canvas.px.map(p => inks.get(p).color) }
   })
+  if (palette && strength) {
+    const partial = new Set<number>()
+    for (const { px, coverage } of canvases) px.forEach((p, i) => { if (p && coverage![i] < FULL) partial.add(p) })
+    const shades = shadePalette(palette, [...partial].sort((a, b) => a - b))
+    palette = shades.palette
+    for (const { px, coverage } of canvases) px.forEach((p, i) => { if (p) px[i] = shades.shadeOf(p, coverage![i]) })
+  }
+
+  const drawn = canvases.map((canvas, i) => {
+    const source = sources[i]
+    // isFixedWidth tests Unicode codepoints; the glyph slot is a byte offset
+    // into the font's codepage, so map it through that codepage first
+    const fixed = isFixedWidth(cpToUnicode(font.startChar.value + glyphs[i], font.charset.value).codePointAt(0)!)
+    const ink = inkBounds(canvas)
+    return { canvas, ink, inkWidth: ink ? ink.right - ink.left + 1 : 0, before: inkBounds(source), fixed }
+  })
+
+  // The part of the canvas to keep, relative to the source cell
+  let left = 0, right = w, top = 0, bottom = h
+  for (const { ink } of expand ? drawn : []) {
+    if (!ink) continue
+    top = Math.min(top, ink.top - margin.y)
+    bottom = Math.max(bottom, ink.bottom - margin.y + 1)
+    if (!staysMono) continue
+    left = Math.min(left, ink.left - margin.x)
+    right = Math.max(right, ink.right - margin.x + 1)
+  }
+  if (change?.mode === 'monospace') {
+    right = drawn.reduce((widest, { inkWidth }) => Math.max(widest, expand ? inkWidth : 0), change.width)
+  }
+
+  /** Where each glyph starts on its canvas, how much of it to keep and how far it advances. */
+  const placed = drawn.map(({ ink, inkWidth, before, fixed }, i) => {
+    if (staysMono) return { from: margin.x + left, keep: right - left, advance: right - left }
+    if (change?.mode === 'monospace') {
+      // Box drawing and blocks have to stay where they meet their neighbors
+      if (fixed && ink && ink.left >= margin.x && ink.right < margin.x + right) return { from: margin.x, keep: right, advance: right }
+      const spare = right - Math.max(1, inkWidth)
+      const dx = change.align === 'left' ? 0 : change.align === 'right' ? spare : Math.floor(spare / 2)
+      return { from: (ink?.left ?? 0) - dx, keep: right, advance: right }
+    }
+    const oldAdvance = change ? null : glyphAdvance(font, glyphs[i])
+    // A blank glyph (space etc.) becomes half a cell wide
+    if (fixed || !before || !ink) {
+      return { from: margin.x, keep: w, advance: oldAdvance ?? (fixed ? w : Math.max(1, Math.round(w / 2))) }
+    }
+    // A new proportional glyph starts at the edge and leaves a 1px gap. One that
+    // already was proportional keeps the space it had on either side.
+    const lead = change ? 0 : before.left
+    const advance = oldAdvance === null ? inkWidth + 1 : oldAdvance + inkWidth - (before.right - before.left + 1)
+    return { from: ink.left - lead, keep: lead + inkWidth, advance: Math.max(1, advance) }
+  })
+
+  const width = placed.reduce((widest, { keep }) => Math.max(widest, keep), staysMono ? 0 : right)
+  const height = bottom - top
+  return {
+    width, height, spacing, palette,
+    // Rows stay where they were, but detection could take an outline or a shadow for the baseline
+    baseline: baseline - top,
+    glyphs: drawn.map(({ canvas }, i) => {
+      const { from, keep, advance } = placed[i]
+      const cell = crop(canvas, from, top + margin.y, keep, height)
+      const { px } = keep === width ? cell : crop(cell, 0, 0, width, height)
+      return { px: Uint8Array.from(px), w: width, h: height, advance }
+    }),
+  }
+}
+
+/** Open a new font with all the given changes, named after them or `name`. Null when they change nothing. */
+export function createVariant(font: FontInstance, options: VariantOptions, name = ''): FontInstance | null {
+  const suffix = variantSuffix(font, options)
+  if (!suffix) return null
+  const fileName = variantFileName(font, options, name)
+  if (suffix === 'mono') return openRecolored(font, fileName, null)
+  if (suffix === 'color') return openRecolored(font, fileName, { palette: starterPalette(), pixels: new Uint8Array(0) })
+
+  const count = glyphCount(font)
+  const { width, height, baseline, spacing, palette, glyphs } = renderVariant(font, options, Array.from({ length: count }, (_, g) => g))
+  const size = glyphByteSize(width, height)
+  const data = new Uint8Array(count * size)
+  const pixels = new Uint8Array(palette ? count * width * height : 0)
+  glyphs.forEach((glyph, g) => {
+    data.set(packInk(glyph), g * size)
+    if (palette) pixels.set(glyph.px, g * width * height)
+  })
+
+  const oldMeta = font.glyphMeta.value
+  // Boxes and scalable widths described the old shapes
+  const glyphMeta = glyphs.map(({ advance }, g): GlyphMeta | null => {
+    const name = oldMeta?.[g]?.name
+    if (spacing === 'monospace' && name === undefined) return null
+    return { ...(name !== undefined && { name }), ...(spacing === 'proportional' && { dwidth: [advance, 0] as [number, number] }) }
+  })
+  return openUnsaved(openFont(data, fileName, font.startChar.value, width, height, {
+    charset: font.charset.value,
+    encodings: font.encodings.value?.slice(),
+    populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
+    color: palette && { ...font.color.value, palette, pixels },
+    glyphMeta: glyphMeta.some(Boolean) ? glyphMeta : undefined,
+    spacing,
+    tracking: options.spacing ? 0 : font.tracking.value,
+    baseline,
+    useCalcMissing: true,
+  }))
+}
+
+/** Compare a new copy against a blank font, so that closing it asks to save. */
+function openUnsaved(copy: FontInstance): FontInstance {
+  copy.savedSnapshot.value = new Uint8Array(copy.fontData.value.length)
+  copy.savedColor.value = null
+  markDirty(copy)
+  return copy
 }
 
 /**
  * Open a copy of a font in other colors, which can also have other ink. It
  * keeps the cell, metrics and glyph slots, and asks before closing unsaved.
  */
-export function openRecolored(font: FontInstance, suffix: string, color: FontColor | null, ink = font.fontData.value.slice()): FontInstance {
-  const copy = openFont(ink, font.fileName.value.replace(/(\.\w+)?$/, `-${suffix}$1`), font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, {
+export function openRecolored(font: FontInstance, fileName: string, color: FontColor | null, ink = font.fontData.value.slice()): FontInstance {
+  const copy = openFont(ink, fileName, font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, {
     color,
     meta: structuredClone(font.meta.value) ?? undefined,
     encodings: font.encodings.value?.slice(),
@@ -83,83 +283,5 @@ export function openRecolored(font: FontInstance, suffix: string, color: FontCol
   for (const metric of ['baseline', 'ascender', 'capHeight', 'xHeight', 'numericHeight', 'descender'] as const) {
     copy[metric].value = font[metric].value
   }
-  copy.savedSnapshot.value = new Uint8Array(ink.length)
-  copy.savedColor.value = null
-  markDirty(copy)
-  return copy
-}
-
-/** Color variant of a mono font. Its ink stays in the text color until it is painted. */
-export function createColorVariant(font: FontInstance) {
-  openRecolored(font, 'color', matchInk({ palette: starterPalette(), pixels: new Uint8Array(0) }, font.fontData.value,
-    font.glyphWidth.value, font.glyphHeight.value, glyphCount(font)))
-}
-
-/** Mono variant of a color font, with ink wherever that has any color. */
-export function createMonochromeVariant(font: FontInstance) {
-  openRecolored(font, 'mono', null)
-}
-
-// Create bold variant — each pixel also fills its right neighbour
-export function createBoldVariant(font: FontInstance) {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  openVariant(font, 'bold', w, ({ isSet, bounds }) => {
-    // Make room on the right when there is space to spare on the left
-    const shift = bounds && bounds.right === w - 1 && bounds.left > 0 ? 1 : 0
-    return mapFrom(w, h, w, (x, y) => [isSet(x + shift, y) ? x + shift : x + shift - 1, y])
-  })
-}
-
-// Outline variant — the blank pixels bordering the original shape, in the color they touch
-export function createOutlineVariant(font: FontInstance) {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  openVariant(font, 'outline', w, ({ isSet }) => mapFrom(w, h, w, (x, y) => {
-    if (isSet(x, y)) return NOWHERE
-    const neighbours: [number, number][] = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
-    return neighbours.find(([nx, ny]) => isSet(nx, ny)) ?? NOWHERE
-  }))
-}
-
-export function createObliqueVariant(font: FontInstance, angleDegrees: number) {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  openVariant(font, 'oblique', w, ({ ink }) => shearMap(ink, angleDegrees, w, h))
-}
-
-// Proportional variant — shift each non-fixed-width glyph left to the pixel edge,
-// set advance = tight pixel width + 1px gap. Fixed-width glyphs keep full cell advance.
-export function createProportionalVariant(font: FontInstance) {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  const glyphMeta: (GlyphMeta | null)[] = []
-  openVariant(font, 'proportional', w, ({ bounds }, g) => {
-    // isFixedWidth tests Unicode codepoints; the glyph slot is a byte offset
-    // into the font's codepage, so map it through that codepage first
-    const unicode = cpToUnicode(font.startChar.value + g, font.charset.value)
-    const fixed = isFixedWidth(unicode.codePointAt(0)!)
-    const advance = fixed ? w
-      : bounds ? bounds.right - bounds.left + 2
-      : Math.max(1, Math.round(w / 2)) // Empty glyph (space etc.) — use half cell width
-    glyphMeta.push({ dwidth: [advance, 0] })
-    const left = fixed || !bounds ? 0 : bounds.left
-    return mapFrom(w, h, w, (x, y) => [x + left, y])
-  }, { glyphMeta, spacing: 'proportional' })
-}
-
-// Monospace variant — places each glyph's pixels into a fixed-width cell using the chosen anchor.
-export function createMonospaceVariant(
-  font: FontInstance,
-  newW: number,
-  anchorX: 'left' | 'center' | 'right',
-) {
-  const w = font.glyphWidth.value
-  const h = font.glyphHeight.value
-  openVariant(font, 'monospace', newW, ({ bounds }) => {
-    const { left, right } = bounds ?? { left: 0, right: 0 }
-    const spare = newW - (right - left + 1)
-    const dx = anchorX === 'left' ? 0 : anchorX === 'right' ? spare : Math.floor(spare / 2)
-    return mapFrom(newW, h, w, (x, y) => [x - dx + left, y])
-  })
+  return openUnsaved(copy)
 }
