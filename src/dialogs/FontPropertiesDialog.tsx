@@ -4,6 +4,8 @@ import { PropertyFields } from '../components/PropertyFields'
 import { useState } from 'preact/hooks'
 import { type FontInstance, markPropertiesDirty } from '../store'
 import type { FontMeta } from '../fileFormats/bdfParser'
+import { renameMeta } from '../fileFormats/fontNames'
+import { lineMetricsFor } from '../lineMetrics'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
 
@@ -13,16 +15,29 @@ interface Props {
 }
 
 export function FontPropertiesDialog({ font, onClose }: Props) {
-  const meta = font.meta.value
+  const cell = { height: font.glyphHeight.value, baseline: font.baseline.value }
+  const meta = lineMetricsFor(font.meta.value, cell)
   const [fontName, setFontName] = useState(font.fontName.value)
   const [properties, setProperties] = useState<Record<string, string>>(() =>
     meta ? { ...meta.properties } : {}
   )
+
+  // The name is a property too in some formats, so editing either changes both
+  function editName(name: string) {
+    setFontName(name)
+    if ('FAMILY_NAME' in properties) setProperties({ ...properties, FAMILY_NAME: name })
+  }
+
+  function editProperties(next: Record<string, string>) {
+    if (next.FAMILY_NAME && next.FAMILY_NAME !== properties.FAMILY_NAME) setFontName(next.FAMILY_NAME)
+    setProperties(next)
+  }
+
   function handleSave() {
-    font.fontName.value = fontName
-    const updated: FontMeta = {
+    let updated: FontMeta = {
       ...(meta || { properties: {} }),
       properties: { ...properties },
+      cell,
     }
     // Sync well-known fields from properties
     updated.copyright = properties.COPYRIGHT
@@ -32,6 +47,8 @@ export function FontPropertiesDialog({ font, onClose }: Props) {
     updated.slant = properties.SLANT
     if (properties.FONT_ASCENT) updated.fontAscent = parseInt(properties.FONT_ASCENT)
     if (properties.FONT_DESCENT) updated.fontDescent = parseInt(properties.FONT_DESCENT)
+    if (fontName && fontName !== font.fontName.value) updated = renameMeta(updated, fontName)
+    font.fontName.value = fontName
     font.meta.value = updated
     markPropertiesDirty(font)
     onClose()
@@ -42,9 +59,9 @@ export function FontPropertiesDialog({ font, onClose }: Props) {
       <div class="bg-gray-50 rounded-lg shadow-2xl border border-gray-300 flex flex-col min-w-[400px] max-w-[500px] max-h-[80vh]">
         <DialogHeader title="Font Properties" />
         <div class="px-5 pt-4 [--label-width:7rem]">
-          <TextField label="Name" value={fontName} onChange={setFontName} placeholder="Font name" />
+          <TextField label="Name" value={fontName} onChange={editName} placeholder="Font name" />
         </div>
-        <PropertyFields properties={properties} onChange={setProperties} />
+        <PropertyFields properties={properties} onChange={editProperties} />
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
           <Button intent="primary" onClick={handleSave}>Save</Button>

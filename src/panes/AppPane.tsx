@@ -36,7 +36,7 @@ import { parseTga } from "../fileFormats/tgaParser"
 import { imageToData } from "../fileFormats/pngImport"
 import { Button, Choice, ControlDivider, ControlGroup, ExternalLink, MenuItem, MenuSeparator } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
-import { PngImportDialog, SHEET_FILE } from "../dialogs/PngImportDialog"
+import { PngImportDialog } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
 import { FormatChoiceDialog } from "../dialogs/FormatChoiceDialog"
 import { ErrorDialog } from "../dialogs/ErrorDialog"
@@ -176,12 +176,12 @@ export function AppPane() {
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [])
-  const [pngFile, setPngFile] = useState<File | null>(null)
-  const [rawFile, setRawFile] = useState<File | null>(null)
+  // Files that need settings from the user, who can drop several and gets one dialog at a time
+  const [pendingImports, setPendingImports] = useState<{ id: number; kind: 'raw' | 'sheet'; file: File }[]>([])
   const [pendingFnt, setPendingFnt] = useState<FontDescriptor[]>([])
   // A batch can hold several ambiguous files, so they are asked about in turn
   const [pendingChoices, setPendingChoices] = useState<(Extract<OpenOutcome, { kind: 'choice' }> & { id: number })[]>([])
-  const nextChoiceId = useRef(0)
+  const nextPendingId = useRef(0)
   const [error, setError] = useState<{ title: string; message: string } | null>(null)
   const [linkOffer, setLinkOffer] = useState<{
     fileName: string
@@ -261,13 +261,16 @@ export function AppPane() {
         setError({ title: outcome.title, message: outcome.message })
         return
       case 'choice': {
-        const pending = { ...outcome, id: nextChoiceId.current++ }
+        const pending = { ...outcome, id: nextPendingId.current++ }
         setPendingChoices(queue => [...queue, pending])
         return
       }
       case 'raw':
-        setRawFile(new File([outcome.buffer], outcome.name))
+      case 'sheet': {
+        const pending = { id: nextPendingId.current++, kind: outcome.kind, file: new File([outcome.buffer], outcome.name) }
+        setPendingImports(queue => [...queue, pending])
         return
+      }
       case 'container': {
         addContainer({ ...outcome.descriptor, id: createContainerId() })
         return
@@ -389,14 +392,7 @@ export function AppPane() {
   }
 
   async function openFontFile(file: File) {
-    const lower = file.name.toLowerCase()
-
-    if (SHEET_FILE.test(lower)) {
-      setPngFile(file)
-      return
-    }
-
-    if (lower.endsWith(".gz")) {
+    if (file.name.toLowerCase().endsWith(".gz")) {
       const innerName = file.name.slice(0, -3)
       try {
         const buf = await file.arrayBuffer()
@@ -430,13 +426,8 @@ export function AppPane() {
       const buf = await response.arrayBuffer()
       const lower = name.toLowerCase()
 
-      if (SHEET_FILE.test(lower)) {
-        setPngFile(new File([buf], name))
-        return
-      }
-
       if (lower.endsWith(".raw")) {
-        setRawFile(new File([buf], name))
+        applyOutcome({ kind: 'raw', name, buffer: buf })
         return
       }
 
@@ -535,7 +526,7 @@ export function AppPane() {
     } else {
       fileName = urlFileName(request.url)
       // A .bin may be a C64 ROM, so let the file dispatcher check it first.
-      if (/\.(png|raw)$/i.test(fileName)) return openFontUrl(request.url)
+      if (/\.raw$/i.test(fileName)) return openFontUrl(request.url)
       source = request.url
       try {
         const response = await fetch(request.url)
@@ -554,7 +545,7 @@ export function AppPane() {
     if (detectArchive(fileName, new Uint8Array(buf))) return openBuffer(fileName, buf)
     const outcome = describeOpenedFile(fileName, buf)
     const summary = summarizeLinkOffer(outcome)
-    // Raw data, a choice of formats and failures each have a dialog of their own, so the user is asked anyway.
+    // Raw data, images, a choice of formats and failures each have a dialog of their own, so the user is asked anyway.
     if (!summary) return applyOutcome(outcome)
     setLinkOffer({ fileName, source, outcome, summary })
   }
@@ -652,6 +643,9 @@ export function AppPane() {
     })
   }
 
+  const nextImport = pendingImports.at(0)
+  const closeImport = () => setPendingImports(queue => queue.slice(1))
+
   function menuItem(label: string, fn: () => void, close: () => void) {
     return <MenuItem onSelect={() => { fn(); close() }}>{label}</MenuItem>
   }
@@ -663,8 +657,12 @@ export function AppPane() {
         {showNewDialog && (
           <NewFontDialog onClose={() => setShowNewDialog(false)} />
         )}
-        {pngFile && createPortal(
-          <PngImportDialog file={pngFile} onClose={() => setPngFile(null)} />,
+        {nextImport?.kind === 'sheet' && createPortal(
+          <PngImportDialog key={nextImport.id} file={nextImport.file} onClose={closeImport} />,
+          document.body,
+        )}
+        {nextImport?.kind === 'raw' && createPortal(
+          <RawImportDialog key={nextImport.id} file={nextImport.file} onClose={closeImport} />,
           document.body,
         )}
         {pendingFnt.length > 0 && createPortal(
@@ -694,10 +692,6 @@ export function AppPane() {
             }}
             onCancel={() => setPendingChoices(queue => queue.slice(1))}
           />,
-          document.body,
-        )}
-        {rawFile && createPortal(
-          <RawImportDialog file={rawFile} onClose={() => setRawFile(null)} />,
           document.body,
         )}
         {linkOffer && createPortal(

@@ -6,7 +6,7 @@
 import { signal, type Signal } from '@preact/signals'
 import type { OpenVariant } from './recipes'
 import { bpr as calcBpr, glyphByteSize } from './bitUtils'
-import { type FontColor, type Paint, type PaintButton, DEFAULT_INK, cloneColor, matchInk } from './fontColor'
+import { type FontColor, type Paint, type PaintButton, DEFAULT_INK, TEXT, TRANSPARENT, cloneColor, matchInk } from './fontColor'
 import { UndoHistory } from './undoStack'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { type Charset, defaultCharset } from './charsets'
@@ -165,7 +165,10 @@ export function createFont(
     }
     if (blank) blankCount++
   }
-  const color = sourceColor ? matchInk(sourceColor, initial, w, h, numGlyphs) : null
+  // An image of nothing but background gives a palette without a color to draw with
+  const inked = sourceColor && sourceColor.palette.length < 2 ? { ...sourceColor, palette: [TRANSPARENT, TEXT] } : sourceColor
+  const color = inked ? matchInk(inked, initial, w, h, numGlyphs) : null
+  const baseline = baselineOverride ?? h - 1
   const defaultHideEmpty = data != null && numGlyphs > 0 && blankCount > numGlyphs / 2
   return {
     id,
@@ -178,13 +181,13 @@ export function createFont(
     startChar: signal(start ?? 32),
     fileName: signal(name ?? 'untitled.ch8'),
     fontName: signal(meta?.family || nameFromFile(name ?? 'untitled')),
-    meta: signal<FontMeta | null>(meta ?? null),
+    meta: signal<FontMeta | null>(meta ? { cell: { height: h, baseline }, ...meta } : null),
     encodings: signal<number[] | null>(encodings ?? null),
     glyphMeta: signal<(GlyphMeta | null)[] | null>(glyphMeta ?? null),
     populatedGlyphs: signal<Set<number> | null>(null),
     selectedGlyphs: signal<Set<number>>(new Set([0])),
     lastClickedGlyph: signal(0),
-    baseline: signal(baselineOverride ?? h - 1),
+    baseline: signal(baseline),
     ascender: signal(-1),
     capHeight: signal(-1),
     xHeight: signal(-1),

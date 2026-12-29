@@ -2,6 +2,7 @@
 
 import { bpr, setBit, glyphByteSize } from '../bitUtils'
 import type { FontColor } from '../fontColor'
+import { allocGlyphs } from './glyphUtils'
 import { levelsToColor } from './inkLevels'
 
 export interface FontMeta {
@@ -18,7 +19,11 @@ export interface FontMeta {
   fontAscent?: number   // FONT_ASCENT property
   fontDescent?: number  // FONT_DESCENT property
   properties: Record<string, string>  // all STARTPROPERTIES values
+  /** The cell that the ascent and descent above were set for. See lineMetrics.ts. */
+  cell?: Cell
 }
+
+export interface Cell { height: number; baseline: number }
 
 export interface GlyphMeta {
   name?: string              // STARTCHAR name
@@ -145,10 +150,9 @@ export function parseBdf(text: string): BdfParseResult {
   const cellW = fontBBW || 8
   const cellH = fontBBH || 16
   const totalGlyphs = maxEnc - minEnc + 1
-  if (totalGlyphs > 65536) throw new Error(`BDF encoding range too large (${minEnc}..${maxEnc}, ${totalGlyphs} slots). Maximum is 65536 glyphs.`)
   const rowBytes = bpr(cellW)
   const bpg = glyphByteSize(cellW, cellH)
-  const fontData = new Uint8Array(totalGlyphs * bpg)
+  const fontData = allocGlyphs('BDF', totalGlyphs, cellW, cellH, depth > 1)
   const encodings = new Array<number>(totalGlyphs)
   const glyphMetaArr: (GlyphMeta | null)[] = new Array(totalGlyphs).fill(null)
   for (let e = 0; e < totalGlyphs; e++) encodings[e] = minEnc + e

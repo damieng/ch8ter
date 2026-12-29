@@ -6,9 +6,10 @@ import { type FontInstance, glyphCount, bytesPerGlyph, activeFontId, openPreview
 import { selectGlyph, selectAll } from '../selection'
 import { shiftUp, shiftDown, shiftLeft, shiftRight } from '../glyphTransforms'
 import { visibleGlyphIndices } from '../glyphVisibility'
-import { execClearGlyph, execDeleteSelection, execPasteGlyph, execTransformGlyph, undo, redo } from '../undoHistory'
+import { execClearGlyph, execDeleteSelection, execPasteGlyph, execTransformGlyph, isEditing, undo, redo } from '../undoHistory'
 import { COLOR_SYSTEMS } from '../colorSystems'
 import { GlyphTile } from '../components/GlyphTile'
+import { isDialogOpen } from '../components/DialogOverlay'
 import { SaveBar } from '../components/Toolbar'
 import { ToolsDropdown } from '../components/ToolsDropdown'
 import { SelectDropdown } from '../components/SelectDropdown'
@@ -189,6 +190,8 @@ export function FontPane({ font }: Props) {
       if (activeFontId.value !== font.id) return
       // Don't edit a font the user can't see: all its windows are minimized
       if (!fontHasVisibleWindow(font)) return
+      // Nor one behind a dialog, or while the mouse is still changing it
+      if (isDialogOpen() || isEditing(font)) return
       const target = e.target as HTMLElement
       if (e.defaultPrevented || target.closest('[role="dialog"], [role="combobox"], [data-surface="popup"], [data-surface="desktop"], [data-surface="variant"]')) return
       const tag = target.tagName

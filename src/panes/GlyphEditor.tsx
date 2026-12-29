@@ -5,7 +5,7 @@ import { useId, useRef, useEffect, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { Pencil, Slash, Square, Circle, PaintBucket, Info } from 'lucide-preact'
 import { type FontInstance, buttonPaint, pixelColor, setPixel, glyphAdvance, setGlyphAdvance, completeGlyphDoubleClick } from '../store'
-import { beginPaintStroke, commitPaintStroke, execTransformGlyph } from '../undoHistory'
+import { beginAdvanceDrag, beginPaintStroke, commitAdvanceDrag, commitPaintStroke, execTransformGlyph } from '../undoHistory'
 import { getCharMetrics, Metric } from '../charMetrics'
 import { CHECKER_CSS } from '../checkerboard'
 import { entryStyle } from '../fontColor'
@@ -87,6 +87,14 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     setPreview({ pixels: previewPixels.current, ink: painting.current ?? 0 })
   }
 
+  /** Start a stroke and set the color it paints. Every tool begins here, so that no shortcut can interrupt it. */
+  function beginStroke(x: number, y: number, e: MouseEvent): number {
+    const ink = strokeColor(x, y, e)
+    painting.current = ink
+    beginPaintStroke(font, idx)
+    return ink
+  }
+
   /** Starting on the button's own color erases it, as does Ctrl+Shift anywhere. */
   function strokeColor(x: number, y: number, e: MouseEvent): number {
     const button = PAINT_BUTTONS[e.button as 0 | 2]
@@ -116,28 +124,20 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
   function handleCell(x: number, y: number, e: MouseEvent) {
     const t = toolRef.current
     if (t === 'pencil') {
-      if (painting.current === null) {
-        painting.current = strokeColor(x, y, e)
-        beginPaintStroke(font, idx)
-      }
-      setPixel(font, idx, x, y, painting.current > 0, painting.current)
+      const ink = painting.current ?? beginStroke(x, y, e)
+      setPixel(font, idx, x, y, ink > 0, ink)
       return
     }
     if (t === 'fill') {
-      if (painting.current === null) {
-        painting.current = strokeColor(x, y, e)
-        beginPaintStroke(font, idx)
-        floodFill(font, idx, x, y, painting.current)
-      }
+      if (painting.current === null) floodFill(font, idx, x, y, beginStroke(x, y, e))
       return
     }
     // Shape tools: drag to preview, pixels applied on mouseup
     if (shapeStart.current === null) {
       shapeStart.current = { x, y }
       shapeEnd.current = { x, y }
-      painting.current = strokeColor(x, y, e)
       previewPixels.current = new Set([`${x},${y}`])
-      setPreview({ pixels: previewPixels.current, ink: painting.current })
+      setPreview({ pixels: previewPixels.current, ink: beginStroke(x, y, e) })
     } else {
       shapeEnd.current = { x, y }
       updateShapePreview(x, y, e.shiftKey)
@@ -153,6 +153,8 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     function onMouseMove(e: MouseEvent) {
       // The keys can change while another window has the focus
       trackEyedropper(e)
+      // The release went to another window
+      if (!e.buttons && (draggingGuide.current || painting.current !== null)) finish(e)
       if (!draggingGuide.current) return
       const grid = gridRef.current
       if (!grid) return
@@ -163,12 +165,30 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
       setGlyphAdvance(fontRef.current, curIdx, col)
     }
 
-    function onMouseUp(e: MouseEvent) {
+    function endGuideDrag() {
+      if (draggingGuide.current) commitAdvanceDrag(fontRef.current)
       draggingGuide.current = false
+    }
+
+    function endStroke() {
+      if (painting.current === null) return
+      const changed = commitPaintStroke(fontRef.current)
+      if (changed) noteColorUse(fontRef.current, painting.current)
+      // Undoing the stroke takes its new color away too
+      if (changed && stroke.current.added) fontRef.current.undoHistory.join()
+      painting.current = null
+    }
+
+    function onMouseUp(e: MouseEvent) {
+      // The stroke goes on when it was another button that came up
+      if (painting.current === null || e.button === stroke.current.button) finish(e)
+      else endGuideDrag()
+    }
+
+    function finish(e: MouseEvent) {
+      endGuideDrag()
       if (painting.current !== null) {
-        if (e.button !== stroke.current.button) return
-        // Shape drag: apply the previewed pixels now, between the
-        // begin/commit pair, so the whole shape is one undo step
+        // Shape drag: the previewed pixels are only drawn now
         const start = shapeStart.current
         if (start) {
           const end = shapeEnd.current ?? start
@@ -176,19 +196,14 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
             toolRef.current, start.x, start.y, end.x, end.y,
             e.shiftKey && (toolRef.current === 'rect' || toolRef.current === 'ellipse'),
           )
-          beginPaintStroke(fontRef.current, editorState.current.idx)
           const ink = painting.current
           for (const key of pixels) {
             const [px, py] = key.split(',').map(Number)
             setPixel(fontRef.current, editorState.current.idx, px, py, ink > 0, ink)
           }
         }
-        const changed = commitPaintStroke(fontRef.current)
-        if (changed) noteColorUse(fontRef.current, painting.current)
-        // Undoing the stroke takes its new color away too
-        if (changed && stroke.current.added) fontRef.current.undoHistory.join()
+        endStroke()
       }
-      painting.current = null
       shapeStart.current = null
       shapeEnd.current = null
       previewPixels.current = new Set()
@@ -210,6 +225,9 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     document.addEventListener('mousedown', onMouseDown, { capture: true })
     document.addEventListener('contextmenu', onContextMenu)
     return () => {
+      // A window can close while the button is down
+      endGuideDrag()
+      endStroke()
       document.removeEventListener('keydown', trackEyedropper)
       document.removeEventListener('keyup', trackEyedropper)
       document.removeEventListener('mousedown', onMouseDown, { capture: true })
@@ -374,6 +392,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
               e.stopPropagation()
               e.preventDefault()
               draggingGuide.current = true
+              beginAdvanceDrag(font, idx)
             }}
           >
             <div

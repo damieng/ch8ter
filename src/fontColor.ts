@@ -36,6 +36,8 @@ export interface FontColor {
 }
 
 export const TRANSPARENT: PaletteColor = { rgba: 0 }
+/** Ink with no color yet: the app's own glyph color. */
+export const TEXT: PaletteColor = { rgba: 0x1e293bff, text: true }
 /** Indices are bytes and 0 is transparent. */
 export const MAX_COLORS = 255
 /** Color of ink that was added without choosing one. */

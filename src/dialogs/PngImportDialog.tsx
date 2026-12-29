@@ -5,7 +5,7 @@ import { Pipette } from 'lucide-preact'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'preact/hooks'
 import {
   TRANSPARENT_BACKGROUND, arrangeColors, autoDetect, calcGridSize, extractColors, extractGlyphs, hasPngColor, hasSeveralColors,
-  imageToData, isSmoothedInk, pngCellSize, pngColorAt, pngPalette, type PngImportSettings,
+  SHEET_FILE, imageToData, isSmoothedInk, pngCellSize, pngColorAt, pngPalette, type PngImportSettings,
 } from '../fileFormats/pngImport'
 import { readAseprite } from '../fileFormats/aseprite'
 import { bpr } from '../bitUtils'
@@ -26,9 +26,6 @@ interface Props {
   file: File
   onClose: () => void
 }
-
-/** Files this dialog reads. */
-export const SHEET_FILE = /\.(png|ase|aseprite)$/i
 
 interface Sheet {
   image: CanvasImageSource

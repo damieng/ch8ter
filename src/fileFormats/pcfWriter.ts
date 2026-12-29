@@ -40,6 +40,7 @@ export function writePcf(params: FontWriteData): Uint8Array {
 
   const numGlyphs = included.length
   if (numGlyphs === 0) throw new Error('No glyphs to write')
+  if (numGlyphs > 0xFFFF) throw new Error('PCF export supports up to 65,535 glyphs')
 
   const descent = h - baseline
 
@@ -95,7 +96,7 @@ export function writePcf(params: FontWriteData): Uint8Array {
     props.push({ name, isString, value })
   }
 
-  const familyName = meta?.family || fontName || 'Unknown'
+  const familyName = fontName || meta?.family || 'Unknown'
   addProp('FOUNDRY', meta?.foundry || 'Misc', true)
   addProp('FAMILY_NAME', familyName, true)
   addProp('WEIGHT_NAME', meta?.weight || 'Medium', true)

@@ -42,6 +42,7 @@
 //     If flag bit 2 is set, font data WORDs are in Motorola (BE) byte order.
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
+import { allocGlyphs, limitPixels } from './glyphUtils'
 import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 
 export interface GdosFontParseResult {
@@ -161,17 +162,19 @@ export function parseGdosFont(buf: ArrayBuffer): GdosFontParseResult {
   // The byte-swap flag is only relevant for in-memory 68000 WORD access.
 
   // --- Find max character pixel width ---
-  let maxWidth = 0
+  let maxWidth = 0, totalWidth = 0
   for (let i = 0; i < numChars; i++) {
     const w = charOffsets[i + 1] - charOffsets[i]
     if (w > maxWidth) maxWidth = w
+    if (w > 0) totalWidth += w
   }
   if (maxWidth === 0) maxWidth = 8
 
   // --- Extract glyphs into fixed-width grid ---
   const rowBytes = bpr(maxWidth)
   const bpg = glyphByteSize(maxWidth, formHeight)
-  const fontData = new Uint8Array(numChars * bpg)
+  const fontData = allocGlyphs('GDOS', numChars, maxWidth, formHeight)
+  limitPixels('GDOS', totalWidth * formHeight)
   const populated = new Set<number>()
   const glyphMeta: (GlyphMeta | null)[] = new Array(numChars).fill(null)
 

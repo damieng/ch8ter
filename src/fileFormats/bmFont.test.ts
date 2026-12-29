@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isBmFontText, parseBmFont, buildFontFromPage, type PixelSource } from './bmFontParser'
+import { isBmFontText, parseBmFont, readBmFont, buildFontFromPage, type PixelSource } from './bmFontParser'
 import { packBmFontAtlas, bmFontDescriptorText, renderAtlas } from './bmFontWriter'
 import { imageRgba } from '../pngEncode'
 import type { FontWriteData } from '../fontSave'
@@ -148,5 +148,34 @@ describe('bmFontWriter', () => {
     expect(rgba[o1 + 3]).toBe(255)   // second glyph's rightmost pixel
     const oBg = (p1.y * atlas.scaleW + p1.x + p1.width + 2) * 4
     expect(rgba[oBg + 3]).toBe(0)    // background transparent
+  })
+})
+
+describe('the BMFont glyph for missing characters', () => {
+  const page = { width: 16, height: 8, data: new Uint8ClampedArray(16 * 8 * 4) }
+  page.data[3] = 255
+
+  it('is left out of a text descriptor', () => {
+    const desc = parseBmFont([
+      'common lineHeight=8 base=7 scaleW=16 scaleH=8 pages=1', 'page id=0 file="a.png"',
+      'char id=-1 x=8 y=0 width=8 height=8 xadvance=8', 'char id=65 x=0 y=0 width=8 height=8 xadvance=8',
+    ].join('\n'))
+    const font = buildFontFromPage(desc, 0, page)
+    expect(font.startChar).toBe(65)
+    expect(font.fontData).toHaveLength(8)
+  })
+
+  it.each([[2, 0xFFFF], [3, 0xFFFFFFFF]])('is left out of a binary descriptor, version %i', (version, id) => {
+    const record = (code: number) => {
+      const view = new DataView(new ArrayBuffer(version < 3 ? 18 : 20))
+      if (version < 3) view.setUint16(0, code, true)
+      else view.setUint32(0, code, true)
+      return [...new Uint8Array(view.buffer)]
+    }
+    const chars = [...record(id), ...record(65)]
+    const counted = version < 3 ? 4 : 0
+    const bytes = Uint8Array.from([0x42, 0x4D, 0x46, version, 3, 6 + counted, 0, 0, 0, ...'a.png\0'.split('').map(c => c.charCodeAt(0)),
+      4, chars.length + counted, 0, 0, 0, ...chars])
+    expect(readBmFont(bytes.buffer).chars.map(c => c.id)).toEqual([65])
   })
 })

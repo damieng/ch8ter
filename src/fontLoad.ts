@@ -31,6 +31,7 @@ import { parseCpcBasic } from './fileFormats/cpcBasicParser'
 import { isGeosCvt, parseGeosCvt } from './fileFormats/geosParser'
 import { type TileLayout, TILE_NAMES, detectTiles, glyphTileBytes, readTiles, tileStartChar } from './fileFormats/tiles'
 import { type FokPalette, fokPalettes, parseFok } from './fileFormats/fok'
+import { allocGlyphs } from './fileFormats/glyphUtils'
 import { bdfCharsetMap } from './charsets'
 import { bpr, glyphByteSize } from './bitUtils'
 import type { FontColor } from './fontColor'
@@ -97,8 +98,7 @@ function layoutPsfGlyphs(psf: PsfParseResult): {
       if (cp > maxCp) maxCp = cp
     }
     const totalSlots = maxCp - minCp + 1
-    if (totalSlots > 65536) throw new Error(`PSF unicode mapping range too large (${minCp}..${maxCp}, ${totalSlots} slots). Maximum is 65536 glyphs.`)
-    const out = new Uint8Array(totalSlots * bpg)
+    const out = allocGlyphs('PSF', totalSlots, psf.glyphWidth, psf.glyphHeight)
     const populated = new Set<number>()
     for (const [cp, glyphIdx] of psf.unicodeMap) {
       const srcOff = glyphIdx * bpg

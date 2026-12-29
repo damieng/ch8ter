@@ -7,6 +7,8 @@ import { gunzipSync } from 'zlib'
 import { basename, extname, join, dirname } from 'path'
 import { loadFontFile, type FontConversionData, type InputFormat, type LoadOptions } from './fontLoad'
 import { COM_FORMATS } from './fileFormats/comOpener'
+import { renameMeta } from './fileFormats/fontNames'
+import { lineMetricsFor } from './lineMetrics'
 import { AmbiguousFormatError } from './fileFormats/formatRouter'
 import { screenFormat, screenOutputBase } from './fileFormats/screenFontParser'
 import { saveFontFileAsync } from './fontSave'
@@ -256,8 +258,15 @@ async function main() {
   }
 
   // Apply overrides
-  if (fontName) fontData.fontName = fontName
-  if (baselineOverride !== undefined) fontData.baseline = baselineOverride
+  if (fontName) {
+    fontData.fontName = fontName
+    if (fontData.meta) fontData.meta = renameMeta(fontData.meta, fontName)
+  }
+  if (baselineOverride !== undefined) {
+    const { meta, glyphHeight: height, baseline } = fontData
+    if (meta) fontData.meta = lineMetricsFor({ ...meta, cell: { height, baseline } }, { height, baseline: baselineOverride })
+    fontData.baseline = baselineOverride
+  }
   if (startChar !== undefined) {
     const offset = startChar - fontData.startChar
     if (fontData.encodings) {

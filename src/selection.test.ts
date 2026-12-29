@@ -185,3 +185,21 @@ describe('selection assumptions', () => {
     }
   })
 })
+
+describe('a category the font lacks', () => {
+  it.each([selectNumbers, selectUppercase, selectLowercase])('selects nothing and keeps the active glyph', select => {
+    const f = makeFont(8, 32)
+    selectGlyph(f, 3, false, false)
+    select(f)
+    expect(f.selectedGlyphs.value.size).toBe(0)
+    expect(f.lastClickedGlyph.value).toBe(3)
+  })
+
+  it('activates the first glyph it has of a category it has part of', () => {
+    const f = makeFont(10, 53)
+    selectGlyph(f, 9, false, false)
+    selectNumbers(f)
+    expect(chars(f)).toEqual([53, 54, 55, 56, 57])
+    expect(f.lastClickedGlyph.value).toBe(0)
+  })
+})

@@ -6,6 +6,7 @@
 import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 import { isGlyphEmpty } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
+import { encodeName } from './fontNames'
 
 export function writePdbFont(params: FontWriteData): Uint8Array {
   const {
@@ -19,6 +20,8 @@ export function writePdbFont(params: FontWriteData): Uint8Array {
   const lastChar = startChar + glyphCount - 1
   const numChars = glyphCount
   const numEntries = numChars + 2 // +1 missing glyph, +1 sentinel
+  // Codes are signed 16-bit numbers
+  if (firstChar < 0 || lastChar > 0x7FFF) throw new Error('PDB export supports character codes from 0 to 32767')
 
   // Determine per-glyph pixel widths and advance widths
   const glyphWidths: number[] = []
@@ -62,6 +65,7 @@ export function writePdbFont(params: FontWriteData): Uint8Array {
   locs.push(xPos)
 
   const totalBitmapWidth = xPos
+  if (totalBitmapWidth > 0xFFFF) throw new Error('PDB export has room for 65535 pixels of glyphs side by side. Save fewer glyphs, or narrower ones.')
   const rowWords = Math.ceil(totalBitmapWidth / 16)
   const rowBytes = rowWords * 2
 
@@ -113,6 +117,7 @@ export function writePdbFont(params: FontWriteData): Uint8Array {
   const owtByteOffset = fontHeaderSize + bitmapSize + locTableSize
   // owTLoc = word offset from byte 16 of font record to owt table
   const owTLoc = (owtByteOffset - 16) / 2
+  if (owTLoc > 0xFFFF) throw new Error('PDB export has room for 128 KB of glyphs. Save fewer glyphs, or smaller ones.')
 
   const fontRecordSize = fontHeaderSize + bitmapSize + locTableSize + owtTableSize
 
@@ -163,9 +168,7 @@ export function writePdbFont(params: FontWriteData): Uint8Array {
   const pv = new DataView(pdb.buffer)
 
   // Database name (32 bytes, null-padded)
-  const name = fontName || meta?.family || 'Font'
-  for (let i = 0; i < Math.min(31, name.length); i++)
-    pdb[i] = name.charCodeAt(i) & 0x7F
+  pdb.set(encodeName(fontName || meta?.family || 'Font').subarray(0, 31))
 
   // Attributes, version = 0
   // Dates: use Palm epoch offset (seconds from 1904-01-01)

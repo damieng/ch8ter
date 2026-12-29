@@ -45,6 +45,8 @@
 //                   Missing glyphs: offset=-1 (0xFF), width=0xFF
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
+import { decodeName } from './fontNames'
+import { allocGlyphs, limitPixels } from './glyphUtils'
 import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
 
 export interface PdbFontParseResult {
@@ -73,7 +75,7 @@ export function parsePdbFont(buf: ArrayBuffer): PdbFontParseResult {
   if (dbType !== 'Font' || creator !== 'Font')
     throw new Error(`Not a Palm font PDB (type='${dbType}', creator='${creator}')`)
 
-  const dbName = String.fromCharCode(...bytes.slice(0, 32)).replace(/\0.*$/, '')
+  const dbName = decodeName(bytes.subarray(0, 32))
   const numRecords = view.getUint16(76, false)
   if (numRecords < 1)
     throw new Error('PDB contains no records')
@@ -165,7 +167,8 @@ export function parsePdbFont(buf: ArrayBuffer): PdbFontParseResult {
   // Extract glyphs from single raster into per-glyph format
   const glyphRowBytes = bpr(cellWidth)
   const bpg = glyphByteSize(cellWidth, fRectHeight)
-  const fontData = new Uint8Array(numChars * bpg)
+  const fontData = allocGlyphs('PDB', numChars, cellWidth, fRectHeight)
+  limitPixels('PDB', locs.reduce((sum, x, i) => sum + Math.max(0, (locs[i + 1] ?? 0) - x), 0) * fRectHeight)
   const populated = new Set<number>()
   const glyphMeta: (GlyphMeta | null)[] = new Array(numChars).fill(null)
   const rowBytes = rowWords * 2

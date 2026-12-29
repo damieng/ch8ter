@@ -17,6 +17,7 @@ import {
 } from './fontColor'
 import { baseName } from './fontLoad'
 import type { FontConversionData } from './fontLoad'
+import { lineMetricsFor } from './lineMetrics'
 import { type FontInstance, bytesPerRow, bytesPerGlyph } from './fontModel'
 
 /** Fill in only metrics still at their default (-1), using BDF properties where available. */
@@ -48,10 +49,16 @@ export function calcMissingMetrics(font: FontInstance) {
   }
 }
 
+/** The metrics that a font's glyphs show, found through its codepage. */
+export function detectMetrics(font: FontInstance, baseline?: number) {
+  const start = font.startChar.value
+  const lookup = buildGlyphLookup(start, glyphCount(font), font.charset.value)
+  return calcAllMetrics(font.fontData.value, start, font.glyphWidth.value, font.glyphHeight.value, lookup, baseline)
+}
+
 /** Recompute every metric from the glyph shapes, overwriting whatever is there. */
 export function recalcMetrics(font: FontInstance) {
-  const lookup = buildGlyphLookup(font.startChar.value, glyphCount(font), font.charset.value)
-  const m = calcAllMetrics(font.fontData.value, font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, lookup)
+  const m = detectMetrics(font)
   font.baseline.value = m.baseline
   font.ascender.value = m.ascender
   font.capHeight.value = m.capHeight
@@ -310,7 +317,7 @@ export function fontToConversionData(font: FontInstance): FontConversionData {
     startChar: font.startChar.value,
     glyphCount: bpg > 0 ? Math.floor(fontData.length / bpg) : 0,
     baseline: font.baseline.value,
-    meta: font.meta.value,
+    meta: lineMetricsFor(font.meta.value, { height: h, baseline: font.baseline.value }),
     encodings: font.encodings.value,
     glyphMeta: font.glyphMeta.value,
     populated: font.populatedGlyphs.value,

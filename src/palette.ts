@@ -4,14 +4,11 @@
 
 import { batch } from '@preact/signals'
 import {
-  type FontColor, type Paint, type PaintButton, type PaletteColor, type Swatches, MAX_COLORS, TRANSPARENT,
+  type FontColor, type Paint, type PaintButton, type PaletteColor, type Swatches, MAX_COLORS, TEXT, TRANSPARENT,
   cssColor, nearestEntry, rgbaFromHex,
 } from './fontColor'
 import { type FontInstance, buttonPaint, markDirty } from './store'
 import { sameSwatches } from './systemPalettes'
-
-/** Ink with no color yet: the app's own glyph color. */
-const TEXT: PaletteColor = { rgba: 0x1e293bff, text: true }
 
 /** The palette a color font starts with. Ink from a mono font follows the text color. */
 export function starterPalette(): PaletteColor[] {

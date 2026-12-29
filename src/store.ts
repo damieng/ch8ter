@@ -233,6 +233,11 @@ export function openFont(
   if (ascender !== undefined && ascender >= 0) font.ascender.value = ascender
   if (descender !== undefined && descender >= 0) font.descender.value = descender
 
+  // Its line height goes with the baseline just settled, unless it is a copy of another font's
+  if (font.meta.value && !fontOptions.meta?.cell) {
+    font.meta.value = { ...font.meta.value, cell: { height, baseline: font.baseline.value } }
+  }
+
   addFont(font)
   return font
 }
@@ -811,7 +816,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
 // These are pure functions of a FontInstance; they live in their own module
 // and are re-exported here so the many existing `from './store'` imports hold.
 export {
-  calcMissingMetrics, recalcMetrics, glyphCount, getPixel, pixelColor, buttonPaint, newInkIndex,
+  calcMissingMetrics, recalcMetrics, detectMetrics, glyphCount, getPixel, pixelColor, buttonPaint, newInkIndex,
   glyphAdvance, setGlyphAdvance, setPixel, isDirty, markDirty, markPropertiesDirty, saveFont,
   resizeFont, fontToConversionData,
 } from './fontOps'

@@ -93,8 +93,8 @@ function parseCmapSubtable(view: DataView, bytes: Uint8Array, off: number): Map<
   return new Map()
 }
 
-// Cap on total cmap mappings to bound work on malformed tables.
-const MAX_CMAP_MAPPINGS = 1 << 20
+/** Codes to look at in a cmap, enough for every character. A damaged one can repeat ranges endlessly. */
+const MAX_CMAP_STEPS = 0x110000
 
 /**
  * Cap on the glyph buffer a single strike may produce. A cmap spanning a wide
@@ -104,6 +104,22 @@ const MAX_CMAP_MAPPINGS = 1 << 20
  * rather than attempt the allocation.
  */
 const MAX_STRIKE_BYTES = 64 * 1024 * 1024
+/** The same for all strikes together, which a damaged file can repeat. */
+const MAX_FILE_BYTES = 4 * MAX_STRIKE_BYTES
+
+/**
+ * Counts the pixels read from a file. A sound file stores each of them, so one
+ * that asks for many more than it has room for is damaged, and would take
+ * minutes to read.
+ */
+class PixelBudget {
+  private left: number
+  constructor(fileSize: number) { this.left = MAX_STRIKE_BYTES + fileSize * 16 }
+  spend(pixels: number) {
+    this.left -= pixels
+    if (this.left < 0) throw new Error('This font has more bitmaps than fit in the file, so it is damaged')
+  }
+}
 
 function parseCmapFormat4(view: DataView, bytes: Uint8Array, off: number): Map<number, number> {
   // glyphID → codepoint (reverse map)
@@ -115,6 +131,7 @@ function parseCmapFormat4(view: DataView, bytes: Uint8Array, off: number): Map<n
   const startCodesOff = endCodesOff + segCount * 2 + 2 // +2 for reservedPad
   const idDeltasOff = startCodesOff + segCount * 2
   const idRangeOffsetsOff = idDeltasOff + segCount * 2
+  let steps = 0
 
   for (let seg = 0; seg < segCount; seg++) {
     const endCode = view.getUint16(endCodesOff + seg * 2)
@@ -123,9 +140,8 @@ function parseCmapFormat4(view: DataView, bytes: Uint8Array, off: number): Map<n
     const idRangeOffset = view.getUint16(idRangeOffsetsOff + seg * 2)
 
     if (startCode === 0xFFFF) break
-    if (map.size >= MAX_CMAP_MAPPINGS) break
 
-    for (let cp = startCode; cp <= endCode && map.size < MAX_CMAP_MAPPINGS; cp++) {
+    for (let cp = startCode; cp <= endCode && steps < MAX_CMAP_STEPS; cp++, steps++) {
       let glyphID: number
       if (idRangeOffset === 0) {
         glyphID = (cp + idDelta) & 0xFFFF
@@ -148,15 +164,15 @@ function parseCmapFormat12(view: DataView, bytes: Uint8Array, off: number): Map<
   if (off + 16 > bytes.length) return map
 
   const numGroups = view.getUint32(off + 12)
+  let steps = 0
   for (let i = 0; i < numGroups; i++) {
     const grpOff = off + 16 + i * 12
     if (grpOff + 12 > bytes.length) break
-    if (map.size >= MAX_CMAP_MAPPINGS) break
     const startCharCode = view.getUint32(grpOff)
     // Clamp to the Unicode range so a malformed group can't spin for 4 billion iterations
     const endCharCode = Math.min(view.getUint32(grpOff + 4), 0x10FFFF)
     const startGlyphID = view.getUint32(grpOff + 8)
-    for (let cp = startCharCode; cp <= endCharCode && map.size < MAX_CMAP_MAPPINGS; cp++) {
+    for (let cp = startCharCode; cp <= endCharCode && steps < MAX_CMAP_STEPS; cp++, steps++) {
       const gid = startGlyphID + (cp - startCharCode)
       if (!map.has(gid)) map.set(gid, cp)
     }
@@ -300,11 +316,12 @@ function unpackBitAligned(src: Uint8Array, srcOffset: number, width: number, hei
 }
 
 function readGlyphBitmap(
-  view: DataView, bytes: Uint8Array,
+  view: DataView, bytes: Uint8Array, budget: PixelBudget,
   ebdtStart: number, ebdtOffset: number,
   imageFormat: number, sharedMetrics: BigMetrics | null,
 ): GlyphBitmap | null {
   const pos = ebdtStart + ebdtOffset
+  budget.spend(1)
   if (pos >= bytes.length) return null
 
   let metrics: SmallMetrics
@@ -314,6 +331,7 @@ function readGlyphBitmap(
     case 1: { // SmallGlyphMetrics + byte-aligned
       if (pos + 5 > bytes.length) return null
       metrics = readSmallMetrics(view, pos)
+      budget.spend(metrics.width * metrics.height)
       imgOff = pos + 5
       const rowBytes = Math.ceil(metrics.width / 8)
       const imgSize = rowBytes * metrics.height
@@ -323,17 +341,20 @@ function readGlyphBitmap(
     case 2: { // SmallGlyphMetrics + bit-aligned
       if (pos + 5 > bytes.length) return null
       metrics = readSmallMetrics(view, pos)
+      budget.spend(metrics.width * metrics.height)
       imgOff = pos + 5
       return { ...metrics, glyphID: 0, imageData: unpackBitAligned(bytes, imgOff, metrics.width, metrics.height) }
     }
     case 5: { // bit-aligned data only (metrics from EBLC)
       if (!sharedMetrics) return null
       metrics = sharedMetrics
+      budget.spend(metrics.width * metrics.height)
       return { ...metrics, glyphID: 0, imageData: unpackBitAligned(bytes, pos, metrics.width, metrics.height) }
     }
     case 6: { // BigGlyphMetrics + byte-aligned
       if (pos + 8 > bytes.length) return null
       const big = readBigMetrics(view, pos)
+      budget.spend(big.width * big.height)
       imgOff = pos + 8
       const rowBytes = Math.ceil(big.width / 8)
       const imgSize = rowBytes * big.height
@@ -343,6 +364,7 @@ function readGlyphBitmap(
     case 7: { // BigGlyphMetrics + bit-aligned
       if (pos + 8 > bytes.length) return null
       const big = readBigMetrics(view, pos)
+      budget.spend(big.width * big.height)
       imgOff = pos + 8
       return { ...big, glyphID: 0, imageData: unpackBitAligned(bytes, imgOff, big.width, big.height) }
     }
@@ -352,7 +374,7 @@ function readGlyphBitmap(
 }
 
 function parseStrike(
-  view: DataView, bytes: Uint8Array,
+  view: DataView, bytes: Uint8Array, budget: PixelBudget,
   eblcStart: number, ebdtStart: number,
   sizeRecordOff: number,
 ): { glyphs: GlyphBitmap[]; ascender: number; descender: number; ppemX: number; ppemY: number; widthMax: number } | null {
@@ -380,6 +402,7 @@ function parseStrike(
   for (let sub = 0; sub < numberOfIndexSubtables; sub++) {
     const recOff = listBase + sub * 8
     if (recOff + 8 > bytes.length) break
+    budget.spend(1)
 
     const firstGlyph = view.getUint16(recOff)
     const lastGlyph = view.getUint16(recOff + 2)
@@ -403,7 +426,7 @@ function parseStrike(
           const nextOff = view.getUint32(offIdx + 4)
           const dataSize = nextOff - sbitOff
           if (dataSize <= 0) continue
-          const bmp = readGlyphBitmap(view, bytes, ebdtStart, imageDataOffset + sbitOff, imageFormat, null)
+          const bmp = readGlyphBitmap(view, bytes, budget, ebdtStart, imageDataOffset + sbitOff, imageFormat, null)
           if (bmp) { bmp.glyphID = firstGlyph + i; glyphs.push(bmp) }
         }
         break
@@ -413,7 +436,7 @@ function parseStrike(
         const imageSize = view.getUint32(subtablePos + 8)
         const sharedMetrics = readBigMetrics(view, subtablePos + 12)
         for (let i = 0; i < count; i++) {
-          const bmp = readGlyphBitmap(view, bytes, ebdtStart, imageDataOffset + i * imageSize, imageFormat, sharedMetrics)
+          const bmp = readGlyphBitmap(view, bytes, budget, ebdtStart, imageDataOffset + i * imageSize, imageFormat, sharedMetrics)
           if (bmp) { bmp.glyphID = firstGlyph + i; glyphs.push(bmp) }
         }
         break
@@ -426,7 +449,7 @@ function parseStrike(
           const nextOff = view.getUint16(offIdx + 2)
           const dataSize = nextOff - sbitOff
           if (dataSize <= 0) continue
-          const bmp = readGlyphBitmap(view, bytes, ebdtStart, imageDataOffset + sbitOff, imageFormat, null)
+          const bmp = readGlyphBitmap(view, bytes, budget, ebdtStart, imageDataOffset + sbitOff, imageFormat, null)
           if (bmp) { bmp.glyphID = firstGlyph + i; glyphs.push(bmp) }
         }
         break
@@ -445,7 +468,7 @@ function parseStrike(
             const dataSize = nextSbitOff - sbitOff
             if (dataSize <= 0) continue
           }
-          const bmp = readGlyphBitmap(view, bytes, ebdtStart, imageDataOffset + sbitOff, imageFormat, null)
+          const bmp = readGlyphBitmap(view, bytes, budget, ebdtStart, imageDataOffset + sbitOff, imageFormat, null)
           if (bmp) { bmp.glyphID = glyphID; glyphs.push(bmp) }
         }
         break
@@ -459,7 +482,7 @@ function parseStrike(
           const gidOff = subtablePos + 24 + i * 2
           if (gidOff + 2 > bytes.length) break
           const glyphID = view.getUint16(gidOff)
-          const bmp = readGlyphBitmap(view, bytes, ebdtStart, imageDataOffset + i * imageSize, imageFormat, sharedMetrics)
+          const bmp = readGlyphBitmap(view, bytes, budget, ebdtStart, imageDataOffset + i * imageSize, imageFormat, sharedMetrics)
           if (bmp) { bmp.glyphID = glyphID; glyphs.push(bmp) }
         }
         break
@@ -527,7 +550,7 @@ function layoutStrike(
   // The strike's own size is only nominal. Fonts have ink left of the origin, wider than
   // the widest advance and below the declared height, so the cell grows to hold it all.
   let left = 0
-  let right = widthMax > 0 ? widthMax : Math.max(...glyphs.map(g => g.width))
+  let right = widthMax > 0 ? widthMax : glyphs.reduce((widest, g) => Math.max(widest, g.width), 0)
   // Some fonts, such as Calibri, leave the ascender out. Their height comes from the ink.
   let top = Math.max(ascender, 0), bottom = ascender > 0 ? ascender - ppemY : 0
   for (const { glyph } of mapped) {
@@ -640,10 +663,13 @@ export function parseSbit(buf: ArrayBuffer): SbitParseResult {
   const numSizes = view.getUint32(eblcStart + 4)
 
   const strikes: SbitStrike[] = []
+  const budget = new PixelBudget(bytes.length)
+  let total = 0
 
   for (let i = 0; i < numSizes; i++) {
     const sizeOff = eblcStart + 8 + i * 48
-    const result = parseStrike(view, bytes, eblcStart, ebdtStart, sizeOff)
+    if (sizeOff + 48 > bytes.length) break
+    const result = parseStrike(view, bytes, budget, eblcStart, ebdtStart, sizeOff)
     if (!result) continue
 
     const strike = layoutStrike(
@@ -651,7 +677,10 @@ export function parseSbit(buf: ArrayBuffer): SbitParseResult {
       result.ascender, result.descender, result.widthMax,
       result.ppemX, result.ppemY, fontName,
     )
-    if (strike) strikes.push(strike)
+    if (!strike) continue
+    strikes.push(strike)
+    total += strike.fontData.length
+    if (total > MAX_FILE_BYTES) throw new Error('The bitmaps in this font are too large, or it is damaged')
   }
 
   if (strikes.length === 0)

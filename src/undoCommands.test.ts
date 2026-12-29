@@ -3,13 +3,14 @@
 
 import { describe, it, expect } from 'vitest'
 import { createFont } from './fontModel'
-import { getPixel, setPixel } from './fontOps'
+import { getPixel, setGlyphAdvance, setPixel } from './fontOps'
 import { glyphToText } from './glyphText'
 import {
   execClearGlyph, execClearSelection, execDeleteSelection, execPasteGlyph, execCopyRange, execSetAdvances,
   execTransformGlyph, execTransformSelection,
-  beginPaintStroke, commitPaintStroke, undo, redo,
+  beginAdvanceDrag, beginPaintStroke, commitAdvanceDrag, commitPaintStroke, isEditing, undo, redo,
 } from './undoHistory'
+import { execUsePaint } from './palette'
 import { flipXBytes, invertBytes, rotateCWBytes, shiftRight } from './glyphTransforms'
 
 function makeFont(count = 8, w = 8, h = 8, start = 32) {
@@ -391,5 +392,80 @@ describe('undo/redo plumbing', () => {
 
     undo(f)
     expect(getPixel(f, 0, 0, 0)).toBe(true)
+  })
+})
+
+describe('advance widths and undo', () => {
+  const advances = (f: ReturnType<typeof makeFont>) => f.glyphMeta.value?.map(m => m?.dwidth?.[0])
+
+  it('keeps an advance set after the step that is undone', () => {
+    const f = makeFont(3)
+    f.glyphMeta.value = [{ dwidth: [4, 0] }, { dwidth: [5, 0] }, { dwidth: [6, 0] }]
+    f.selectedGlyphs.value = new Set([0])
+    execDeleteSelection(f)
+    execSetAdvances(f, new Map([[1, 7]]))
+    f.glyphMeta.value = f.glyphMeta.value!.map((m, i) => i === 2 ? { dwidth: [8, 0] } : m) // as Glyph Properties does, with no undo step
+    undo(f)
+    expect(advances(f)).toEqual([undefined, 5, 8])
+    undo(f)
+    expect(advances(f)).toEqual([4, 5, 8])
+    redo(f)
+    redo(f)
+    expect(advances(f)).toEqual([undefined, 7, 8])
+  })
+
+  it('makes one step of dragging the guide', () => {
+    const f = makeFont(2)
+    beginAdvanceDrag(f, 1)
+    for (const width of [7, 6, 5]) setGlyphAdvance(f, 1, width)
+    expect(undo(f)).toBe(false)
+    commitAdvanceDrag(f)
+    expect(advances(f)).toEqual([undefined, 5])
+    expect(undo(f)).toBe(true)
+    expect(advances(f)).toEqual([undefined, undefined])
+    expect(f.dirty.value).toBe(false)
+    expect(undo(f)).toBe(false)
+    redo(f)
+    expect(advances(f)).toEqual([undefined, 5])
+  })
+
+  it('makes no step of a drag that ends where it began', () => {
+    const f = makeFont(2)
+    setGlyphAdvance(f, 1, 5)
+    beginAdvanceDrag(f, 1)
+    for (const width of [6, 5]) setGlyphAdvance(f, 1, width)
+    commitAdvanceDrag(f)
+    expect(undo(f)).toBe(false)
+  })
+})
+
+describe('undo during a stroke', () => {
+  it('leaves the new color and the stroke alone until the button is up', () => {
+    const f = createFont(new Uint8Array(8), 'color.ch8', 65, 8, 8, {
+      color: { palette: [{ rgba: 0 }, { rgba: 0xff0000ff }], pixels: new Uint8Array(64) },
+    })
+    f.paint.left.value = { rgba: 0x00ff00ff }
+    const { ink, added } = execUsePaint(f, 'left')
+    expect(added).toBe(true)
+    beginPaintStroke(f, 0)
+    setPixel(f, 0, 0, 0, true, ink)
+    expect(isEditing(f)).toBe(true)
+    expect(undo(f)).toBe(false)
+    expect(redo(f)).toBe(false)
+    expect(f.color.value!.palette).toHaveLength(3)
+    commitPaintStroke(f)
+    f.undoHistory.join()
+    expect(isEditing(f)).toBe(false)
+    expect(undo(f)).toBe(true)
+    expect(f.color.value!.palette).toHaveLength(2)
+    expect(getPixel(f, 0, 0, 0)).toBe(false)
+  })
+
+  it('leaves other fonts free to undo', () => {
+    const [f, other] = [makeFont(), makeFont()]
+    execClearGlyph(other, 0)
+    beginPaintStroke(f, 0)
+    expect(undo(other)).toBe(true)
+    commitPaintStroke(f)
   })
 })

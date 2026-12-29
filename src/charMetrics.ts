@@ -80,7 +80,7 @@ interface FontData {
   data: Uint8Array
   w: number
   h: number
-  lookup: (ch: string) => number
+  lookup: GlyphLookup
 }
 
 function glyphTopRow(data: Uint8Array, glyphIdx: number, w: number, h: number): number {
@@ -132,17 +132,15 @@ function scanBottom(fd: FontData, chars: string): number {
 }
 
 /** Build the default lookup: Unicode codepoint minus startChar. */
-function defaultLookup(startChar: number): (ch: string) => number {
+function defaultLookup(startChar: number): GlyphLookup {
   return (ch: string) => ch.codePointAt(0)! - startChar
 }
 
 function makeFd(data: Uint8Array, startChar: number, w: number, h: number, glyphLookup?: GlyphLookup): FontData {
-  const fallback = defaultLookup(startChar)
   return {
     data, w, h,
-    lookup: glyphLookup
-      ? (ch: string) => glyphLookup(ch) ?? fallback(ch)
-      : fallback,
+    // A character the codepage lacks has no glyph: its code holds something else there
+    lookup: glyphLookup ?? defaultLookup(startChar),
   }
 }
 
@@ -182,8 +180,11 @@ export function calcDescender(data: Uint8Array, startChar: number, w: number, h:
   return bot >= 0 ? (bot + 1) - baseline : -1
 }
 
-export function calcAllMetrics(data: Uint8Array, startChar: number, w: number, h: number, glyphLookup?: GlyphLookup) {
-  const baseline = calcBaseline(data, startChar, w, h, glyphLookup)
+/** Every metric, measured from the baseline given or from the one detected. */
+export function calcAllMetrics(
+  data: Uint8Array, startChar: number, w: number, h: number, glyphLookup?: GlyphLookup,
+  baseline = calcBaseline(data, startChar, w, h, glyphLookup),
+) {
   return {
     baseline,
     ascender: calcAscender(data, startChar, w, h, baseline, glyphLookup),
