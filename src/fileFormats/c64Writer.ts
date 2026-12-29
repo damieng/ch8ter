@@ -12,7 +12,10 @@ import { screenBitmap } from './screenFontWriter'
 /** Default load address: the C64 character ROM ($D000). */
 const LOAD_ADDRESS = 0xD000
 
-export function write64c(font: FontWriteData, target: C64Charset = font.detectedCharset === 'c64upper' ? 'c64upper' : 'c64'): Uint8Array {
+/** The bank a .64c file holds when none is asked for. */
+export const c64Target = (font: FontWriteData): C64Charset => font.detectedCharset === 'c64upper' ? 'c64upper' : 'c64'
+
+export function write64c(font: FontWriteData, target: C64Charset = c64Target(font)): Uint8Array {
   const out = new Uint8Array(2 + 256 * 8)
   const address = Number(font.meta?.properties.C64_LOAD_ADDRESS ?? LOAD_ADDRESS)
   new DataView(out.buffer).setUint16(0, address, true)

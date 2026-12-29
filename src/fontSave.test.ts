@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { saveFontFile, TEXT_FORMATS, type FontWriteData } from './fontSave'
+import { CODE_RANGES, keepsGlyphs, saveFontFile, savesEverything, TEXT_FORMATS, type FontWriteData } from './fontSave'
 import { loadFontFile } from './fontLoad'
 import { describeOpenedFile } from './openFile'
 import { createFont } from './fontModel'
@@ -234,5 +234,71 @@ describe('saveFontFile: format-specific output', () => {
     // PSF1 magic is 0x36 0x04
     expect(out[0]).toBe(0x36)
     expect(out[1]).toBe(0x04)
+  })
+})
+
+describe('keepsGlyphs', () => {
+  /** An 8x8 font with a different solid glyph for each of these codes. */
+  const font = (codes: number[], charset = 'iso8859_1'): FontWriteData => {
+    const startChar = Math.min(...codes)
+    const glyphCount = Math.max(...codes) - startChar + 1
+    const fontData = new Uint8Array(glyphCount * 8)
+    codes.forEach((code, i) => fontData.fill(0x11 + i, (code - startChar) * 8, (code - startChar + 1) * 8))
+    return { ...sampleFont(), fontData, startChar, glyphCount, detectedCharset: charset }
+  }
+
+  // The writers refuse a font with nothing in range, which shows where their range ends
+  it.each(Object.entries(CODE_RANGES))('knows the character codes that %s can hold', (format, [first, last]) => {
+    for (const code of [first, last]) {
+      expect(() => saveFontFile(format, font([code]) as never)).not.toThrow()
+      expect(keepsGlyphs(format, font([code]))).toBe(true)
+    }
+    for (const code of [first - 1, last + 1].filter(c => c >= 0)) {
+      expect(() => saveFontFile(format, font([code]) as never)).toThrow('characters in range')
+      expect(keepsGlyphs(format, font([65, code]))).toBe(false)
+    }
+  })
+
+  it('ignores blank glyphs that have no place', () => {
+    const latin = { ...font([65]), startChar: 65, glyphCount: 200, fontData: new Uint8Array(200 * 8) }
+    latin.fontData.fill(0xFF, 0, 8)
+    expect(keepsGlyphs('atari8', latin)).toBe(true)
+  })
+
+  it('leaves formats that hold any character alone', () => {
+    for (const format of ['bdf', 'yaff', 'bin', 'ttf', 'bmfont']) expect(keepsGlyphs(format, font([65, 0x410]))).toBe(true)
+  })
+
+  it('goes by character for C64 and MSX files', () => {
+    const eAcute = 0xE9, a = 0x61, A = 0x41
+    expect(keepsGlyphs('msx', font([A, eAcute]))).toBe(true)
+    expect(keepsGlyphs('msx', font([A, 0x410]))).toBe(false)
+    expect(keepsGlyphs('msxbsave', font([A, 0x410]))).toBe(false)
+    expect(keepsGlyphs('64c', font([A, a]))).toBe(true)
+    expect(keepsGlyphs('64c', font([A, eAcute]))).toBe(false)
+    expect(keepsGlyphs('c64upper', font([A, a]))).toBe(false)
+    // Lowercase is in the other bank
+    expect(keepsGlyphs('c64rom', font([A, a]))).toBe(true)
+    expect(keepsGlyphs('c64rom', font([A, eAcute]))).toBe(false)
+  })
+
+  it('counts a C64 reverse glyph as lost only when it is not the plain inverse', () => {
+    const bank = font([1, 129], 'c64')
+    expect(keepsGlyphs('c64mixed', bank)).toBe(true)
+    expect(keepsGlyphs('msx', bank)).toBe(false)
+    for (let y = 0; y < 8; y++) bank.fontData[128 * 8 + y] = 255 - bank.fontData[y]
+    expect(keepsGlyphs('msx', bank)).toBe(true)
+  })
+})
+
+describe('savesEverything', () => {
+  const palette = [{ rgba: 0 }, { rgba: 0xFF0000FF }, { rgba: 0x00FF00FF }]
+  it('needs both the color and the glyphs', () => {
+    const mono = sampleFont()
+    const color = { ...mono, color: { palette, pixels: new Uint8Array(96 * 64) } }
+    expect(savesEverything('atari8', mono)).toBe(true)
+    expect(savesEverything('atari8', { ...mono, startChar: 100 })).toBe(false)
+    expect(savesEverything('atari8', color)).toBe(false)
+    expect(savesEverything('ttf', color)).toBe(true)
   })
 })

@@ -121,6 +121,8 @@ export interface WorkspaceFile {
 const STORAGE_KEY = 'ch8ter-fonts'
 const LAYOUT_KEY = 'ch8ter-layout'
 const CONTAINER_KEY = 'ch8ter-containers'
+/** Which tab autosaves. All tabs share the keys above. */
+const OWNER_KEY = 'ch8ter-autosave-tab'
 
 // --- Writing ---
 
@@ -129,6 +131,50 @@ export const autosaveWarning = signal(false)
 
 /** Keys whose last write failed, with what to write when there is room again. */
 const failing = new Map<string, () => unknown>()
+
+/** What each key was last asked to hold, for taking autosave back from another tab. */
+const latest = new Map<string, () => unknown>()
+
+const tabId = Math.random().toString(36).slice(2)
+let claimed = false
+let superseded = false
+
+/** True from the moment another tab is found to have taken over autosave until the user has answered. */
+export const otherTabWarning = signal(false)
+
+/**
+ * Make this the tab that autosaves. The newest tab does, as it started from
+ * what the older ones had saved. Without this, each tab would replace the
+ * other's fonts with its own.
+ */
+function claimAutosave() {
+  superseded = false
+  try {
+    localStorage.setItem(OWNER_KEY, tabId)
+    claimed = true
+  } catch {
+    // No room even for this, so there is no telling the tabs apart
+    claimed = false
+  }
+}
+
+/** Once another tab has taken over, this one stays out of its way until told otherwise. */
+function isSuperseded(): boolean {
+  if (superseded || !claimed) return superseded
+  const owner = localStorage.getItem(OWNER_KEY)
+  if (owner !== null && owner !== tabId) {
+    superseded = true
+    otherTabWarning.value = true
+  }
+  return superseded
+}
+
+/** Autosave this tab's work again, replacing what the other tab saved. */
+export function takeOverAutosave() {
+  claimAutosave()
+  otherTabWarning.value = false
+  for (const [key, read] of [...latest]) store(key, read)
+}
 
 function write(key: string, read: () => unknown): boolean {
   try {
@@ -153,6 +199,8 @@ function write(key: string, read: () => unknown): boolean {
  * and is tried again after any other write, which may have made room for it.
  */
 function store(key: string, read: () => unknown) {
+  latest.set(key, read)
+  if (isSuperseded()) return
   if (!write(key, read)) return
   for (const [other, readOther] of [...failing]) write(other, readOther)
   if (failing.size === 0) autosaveWarning.value = false
@@ -195,6 +243,47 @@ function fromStoredColor(s: StoredColor | undefined, dataLength: number, w: numb
     pixels: unpackIndices(fromBase64(s.pixels), indexBits(s.palette.length), count * w * h),
     palette: s.palette.map((c, i) => i === s.textColor ? { ...c, rgba: (c.rgba | 255) >>> 0, text: true } : c),
   }
+}
+
+// --- Restoring ---
+
+/** Names of saved items that could not be read at startup, until the user has been told. */
+export const restoreWarning = signal<string[]>([])
+
+/**
+ * Rebuild everything saved under a key. One unreadable item must not take the
+ * others with it, because the next autosave replaces them all. Unreadable ones
+ * are set aside under a key of their own.
+ */
+function restoreAll<S extends { fileName: string }, T>(key: string, rebuild: (stored: S) => T): { stored: S; value: T }[] {
+  const restored: { stored: S; value: T }[] = []
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(key)
+    if (!raw) return restored
+    const items: S[] = JSON.parse(raw)
+    if (!Array.isArray(items)) throw new Error('Not a list')
+    const damaged: S[] = []
+    for (const stored of items) {
+      try {
+        restored.push({ stored, value: rebuild(stored) })
+      } catch (e) {
+        console.warn(`Failed to restore an item of ${key}:`, e)
+        damaged.push(stored)
+      }
+    }
+    if (damaged.length > 0) setAside(key, damaged, damaged.map(s => String(s?.fileName ?? 'Unnamed')))
+  } catch (e) {
+    console.warn(`Failed to restore ${key}:`, e)
+    if (raw) setAside(key, raw, [key === STORAGE_KEY ? 'All fonts' : 'All containers'])
+  }
+  return restored
+}
+
+function setAside(key: string, damaged: unknown, names: string[]) {
+  restoreWarning.value = [...restoreWarning.value, ...names]
+  // Tried again after the next autosave if there is no room yet
+  write(`${key}-damaged`, () => damaged)
 }
 
 // --- Font persistence ---
@@ -270,19 +359,11 @@ export function fontFromStored(s: StoredFont): FontInstance {
  * maps each font's previous id to its new one (for remapping layouts/previews).
  */
 export function loadFontsFromStorage(): { fonts: FontInstance[]; idMap: Map<string, string>; editorKeys: Set<string> } | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const stored: StoredFont[] = JSON.parse(raw)
-    if (!Array.isArray(stored) || stored.length === 0) return null
-    const fonts = stored.map(fontFromStored)
-    const idMap = new Map<string, string>()
-    stored.forEach((s, i) => { if (s.id) idMap.set(s.id, fonts[i].id) })
-    return { fonts, idMap, editorKeys: savedEditorKeys(stored) }
-  } catch (e) {
-    console.warn('Failed to restore fonts from localStorage:', e)
-    return null
-  }
+  const restored = restoreAll(STORAGE_KEY, fontFromStored)
+  if (restored.length === 0) return null
+  const idMap = new Map<string, string>()
+  for (const { stored, value } of restored) if (stored.id) idMap.set(stored.id, value.id)
+  return { fonts: restored.map(r => r.value), idMap, editorKeys: savedEditorKeys(restored.map(r => r.stored)) }
 }
 
 /** Serialize font instances to their storable form. */
@@ -466,6 +547,7 @@ export function parseWorkspaceFile(json: string): WorkspaceFile {
 // --- Auto-save effect for fonts ---
 
 export function setupFontAutoSave(getFonts: () => FontInstance[]) {
+  claimAutosave()
   effect(() => {
     const allFonts = getFonts()
     for (const f of allFonts) {
@@ -571,16 +653,8 @@ export function containerFromStored(sc: StoredContainer): FontContainer {
 }
 
 export function loadContainersFromStorage(): FontContainer[] | null {
-  try {
-    const raw = localStorage.getItem(CONTAINER_KEY)
-    if (!raw) return null
-    const stored: StoredContainer[] = JSON.parse(raw)
-    if (!Array.isArray(stored) || stored.length === 0) return null
-    return stored.map(containerFromStored)
-  } catch (e) {
-    console.warn('Failed to restore containers from localStorage:', e)
-    return null
-  }
+  const restored = restoreAll(CONTAINER_KEY, containerFromStored)
+  return restored.length > 0 ? restored.map(r => r.value) : null
 }
 
 /** Serialize containers to their storable form. */

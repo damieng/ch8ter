@@ -759,10 +759,24 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
     newColor = { ...oldColor, pixels }
   }
 
+  // Exports trust these characters over the codepage, so they have to follow their glyphs.
+  // One that merely repeats the slot number says no more than the old codepage does.
+  const oldEncodings = font.encodings.value
+  let newEncodings = oldEncodings
+  if (oldEncodings) {
+    newEncodings = new Array<number>(newCount).fill(-1)
+    for (const [from, to] of moves) {
+      const code = oldStart + from
+      const explicit = oldEncodings[from] ?? -1
+      newEncodings[to] = explicit >= 0 && explicit !== code ? explicit : cpToUnicode(code, oldCs).codePointAt(0) ?? -1
+    }
+  }
+
   batch(() => {
     font.startChar.value = newStart
     font.fontData.value = newData
     font.color.value = newColor
+    font.encodings.value = newEncodings
   })
   if (newGlyphMeta) font.glyphMeta.value = newGlyphMeta
   // The old saved state can't be compared with the remapped glyphs, so unsaved

@@ -14,7 +14,7 @@ import { C64_ROM, screenOutputBase } from '../fileFormats/screenFontParser'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
 import { download } from '../download'
 import { baseName } from '../fontLoad'
-import { keepsColor, saveFontFileAsync, TEXT_FORMATS } from '../fontSave'
+import { saveFontFileAsync, savesEverything, TEXT_FORMATS } from '../fontSave'
 import { inkLevels } from '../fileFormats/inkLevels'
 import { encodePng } from '../pngEncode'
 import { packBmFontAtlas, renderAtlas, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
@@ -75,11 +75,10 @@ export function SaveBar({ font }: { font: FontInstance }) {
       const base = baseName(font.fileName.value)
       const pixels = font.fontData.value
       const version = font.paintVersion.value
-      const color = font.color.value
+      const data = fontToConversionData(font)
       if (formatKey === 'bmfont') {
         await exportBmFont(font, base)
       } else {
-        const data = fontToConversionData(font)
         if (formatKey === 'c64rom' && container && container.format === C64_ROM)
           data.c64Rom = containerBytes('c64rom', container, font)
         if (formatKey === 'fok' && container && container.format === FOK_FORMAT)
@@ -90,9 +89,9 @@ export function SaveBar({ font }: { font: FontInstance }) {
         const suffix = formatKey.startsWith('variable') ? '-variable' : formatKey === 'cff2' ? '-cff2' : formatKey === 'otsvg' ? '-svg' : ''
         download(new Blob([blobData], blobOpts), screenOutputBase(base, formatKey) + suffix + fileExt)
       }
-      // A color font saved without its color still has something to lose.
+      // A font saved without its color, or without some of its glyphs, still has something to lose.
       // WOFF compression and PNG encoding can finish after the next edit.
-      if ((!color || keepsColor(formatKey, color)) && pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
+      if (savesEverything(formatKey, data) && pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
     } catch (e) {
       setError((e as Error).message)
     }
