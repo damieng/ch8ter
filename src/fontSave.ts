@@ -49,8 +49,10 @@ import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
 import { writeCpi } from './fileFormats/cpiWriter'
 import { writeFon } from './fileFormats/fonWriter'
 import { writeGeosCvt } from './fileFormats/geosWriter'
-import { write64c } from './fileFormats/c64Writer'
-import { screenBitmap, writeC64Rom, writeMsxBsave } from './fileFormats/screenFontWriter'
+import { c64Target, write64c } from './fileFormats/c64Writer'
+import { screenBitmap, screenDropped, writeC64Rom, writeMsxBsave } from './fileFormats/screenFontWriter'
+import { isGlyphEmpty } from './fileFormats/glyphUtils'
+import { glyphByteSize } from './bitUtils'
 import { writeTap } from './fileFormats/tapWriter'
 import { writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
 import { writeCpcBasic } from './fileFormats/cpcBasicWriter'
@@ -75,6 +77,37 @@ export const TILE_FORMATS = new Set(['gb', 'nes'])
 export function keepsColor(format: string, color: FontColor): boolean {
   return COLOR_FORMATS.has(format) || (GRAY_FORMATS.has(format) && !!inkLevels(color)?.exact) ||
     (TILE_FORMATS.has(format) && keepsTileColors(color))
+}
+
+/** Character codes that a format can hold, where its writer leaves out the rest. Others hold every glyph or refuse the font. */
+export const CODE_RANGES: Record<string, [first: number, last: number]> = {
+  atari8: [0, 127], bbc: [32, 255], ssd: [32, 255], bas: [0, 255], cpcdsk: [0, 255], com: [0, 255], ega: [0, 255],
+  dsk: [0, 255], mgt: [0, 255], tap: [0, 255], fok: [0, 127], fzx: [32, 255], geos: [0x20, 0x7f], psf1: [0, 255],
+}
+
+/** Whether every glyph with ink in it has a place in the saved file. */
+export function keepsGlyphs(format: string, font: FontWriteData): boolean {
+  switch (format) {
+    case '64c': return screenDropped(font, c64Target(font)).length === 0
+    case 'c64mixed': return screenDropped(font, 'c64').length === 0
+    case 'c64upper':
+    case 'c64rom':
+    case 'msx': return screenDropped(font, format).length === 0
+    case 'msxbsave': return screenDropped(font, 'msx').length === 0
+  }
+  const range = CODE_RANGES[format]
+  if (!range) return true
+  const size = glyphByteSize(font.glyphWidth, font.glyphHeight)
+  for (let i = 0; i < font.glyphCount; i++) {
+    const code = font.startChar + i
+    if ((code < range[0] || code > range[1]) && !isGlyphEmpty(font.fontData, i * size, size)) return false
+  }
+  return true
+}
+
+/** Whether the saved file has all of the font's drawing in it, so that nothing is left to save. */
+export function savesEverything(format: string, font: FontWriteData): boolean {
+  return (!font.color || keepsColor(format, font.color)) && keepsGlyphs(format, font)
 }
 
 // WOFF compression is asynchronous in the browser and Node.

@@ -11,6 +11,7 @@ Try it now at https://damieng.github.io/ch8ter/
 - Open and edit multiple fonts simultaneously in floating, draggable windows
 - Variable glyph dimensions from 1x1 up to 32x32 pixels
 - Auto-save to browser localStorage with dirty-state tracking, and a warning when the open fonts are too large to save
+- With several tabs open, the newest one autosaves. The others say so as soon as you change something, and can take it back
 - Workspace export/import: save all open fonts, containers, previews and layout as one JSON file
 - Warns before closing the browser with unsaved fonts
 - Light and dark UI themes
@@ -71,7 +72,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 
 For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original file, including grayscale resources. Use the original PRC when opening a collection for the first time in this version. Older workspace snapshots only contain the monochrome bitmaps.
 
-**Save As** repeats the open font's format at the top when a matching save option is available.
+**Save As** repeats the open font's format at the top when a matching save option is available. Formats with a fixed set of characters, such as Atari 8-bit, leave out the glyphs they have no place for. The font then stays marked as unsaved.
 
 **Save As → Image** offers **Raw Bitmap** (`.bin`) for any glyph size, **PNG...** for a configurable tile sheet and **BMFont** for an AngelCode descriptor (`.fnt`) and its texture atlas (`.png`). For 8×8 glyphs, **Save As → ZX Spectrum** also offers **ZX Spectrum Bitmap** (`.ch8`).
 
