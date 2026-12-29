@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { POPUP_Z } from '../windowStack'
 import { focusable } from './Dropdown'
+import { trackOpenMenu } from './openMenus'
 import { placePopup } from './popupPosition'
 
 /**
@@ -43,7 +44,9 @@ export function AnchoredPopup({ label, owner, anchor, onClose, children }: {
     window.addEventListener('resize', closeOnResize)
     panel.addEventListener('keydown', closeOnEscape)
     field.addEventListener('keydown', closeOnEscape)
+    const untrack = trackOpenMenu(() => latest.current.onClose(panel.contains(document.activeElement)))
     return () => {
+      untrack()
       observer.disconnect()
       window.removeEventListener('resize', closeOnResize)
       panel.removeEventListener('keydown', closeOnEscape)
