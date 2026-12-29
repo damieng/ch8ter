@@ -6,6 +6,7 @@
 
 import { setBit, glyphByteSize } from '../bitUtils'
 import type { FontColor } from '../fontColor'
+import { allocGlyphs } from './glyphUtils'
 import { indexColors, isSmoothedInk, TRANSPARENT_BACKGROUND } from './pngImport'
 
 export interface BmFontChar {
@@ -137,7 +138,11 @@ export function parseBmFont(text: string): BmFontDescriptor {
   return checkedDescriptor(desc)
 }
 
+/** Id -1 is the glyph for missing characters. It reads as the largest number that fits when ids are unsigned. */
+const isCharacter = (id: number) => id >= 0 && id <= 0x10FFFF && id !== 0xFFFF
+
 function checkedDescriptor(desc: BmFontDescriptor): BmFontDescriptor {
+  desc.chars = desc.chars.filter(c => isCharacter(c.id))
   if (desc.pages.length === 0) {
     throw new Error('BMFont descriptor contains no page entries')
   }
@@ -305,22 +310,19 @@ export function buildFontFromPage(
   const page = byChannel ? null
     : pageColors(desc, chars, image, transparent ? TRANSPARENT_BACKGROUND : bgKey >>> 8, isOn)
 
-  const maxId = Math.max(...chars.map(c => c.id))
-  const minId = Math.min(...chars.map(c => c.id))
-  const span = maxId - minId + 1
-  if (span > 65536) {
-    throw new Error(`BMFont character range too large (${minId}..${maxId}). Maximum is 65536 glyphs.`)
-  }
+  const largest = (values: number[]) => values.reduce((a, b) => Math.max(a, b), 1)
+  const minId = chars.reduce((least, c) => Math.min(least, c.id), Infinity)
+  const span = largest(chars.map(c => c.id - minId + 1))
 
   // The cell has to hold each glyph where its offsets put it. There is no room
   // left of or above the cell, so a glyph that overhangs there starts at the edge.
   const left = (c: BmFontChar) => Math.max(0, c.xoffset)
   const top = (c: BmFontChar) => Math.max(0, c.yoffset)
-  const cellW = Math.max(1, ...chars.map(c => left(c) + c.width))
-  const cellH = Math.max(1, ...chars.map(c => top(c) + c.height))
+  const cellW = largest(chars.map(c => left(c) + c.width))
+  const cellH = largest(chars.map(c => top(c) + c.height))
   const bpr = Math.ceil(cellW / 8)
   const bpg = glyphByteSize(cellW, cellH)
-  const fontData = new Uint8Array(span * bpg)
+  const fontData = allocGlyphs('BMFont', span, cellW, cellH, !!page)
   const pixels = page && new Uint8Array(span * cellW * cellH)
   const populated = new Set<number>()
   const glyphMeta: ({ dwidth: [number, number] } | null)[] = new Array(span).fill(null)
@@ -329,11 +331,10 @@ export function buildFontFromPage(
     const idx = c.id - minId
     const ownChannels = byChannel && c.chnl !== 0 && c.chnl !== ALL_CHANNELS
     if (c.xadvance > 0) glyphMeta[idx] = { dwidth: [c.xadvance, 0] }
-    for (let y = 0; y < c.height; y++) {
-      for (let x = 0; x < c.width; x++) {
+    for (let y = Math.max(0, -c.y); y < Math.min(c.height, image.height - c.y); y++) {
+      for (let x = Math.max(0, -c.x); x < Math.min(c.width, image.width - c.x); x++) {
         const sx = c.x + x
         const sy = c.y + y
-        if (sx < 0 || sx >= image.width || sy < 0 || sy >= image.height) continue
         if (!(ownChannels ? inChannel(sx, sy, c.chnl) : isOn(sx, sy))) continue
         setBit(fontData, idx * bpg + (top(c) + y) * bpr, left(c) + x)
         if (pixels) pixels[(idx * cellH + top(c) + y) * cellW + left(c) + x] = page.pixels[sy * image.width + sx]

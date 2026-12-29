@@ -36,7 +36,7 @@ export function writeBdf(params: FontWriteData): string {
 
   // Properties
   const props = meta?.properties ? { ...meta.properties } : {} as Record<string, string>
-  if (paramFontName && !('FAMILY_NAME' in props)) props['FAMILY_NAME'] = paramFontName
+  if (paramFontName) props['FAMILY_NAME'] = paramFontName
   if (!('FONT_ASCENT' in props)) props['FONT_ASCENT'] = String(baseline)
   if (!('FONT_DESCENT' in props)) props['FONT_DESCENT'] = String(h - baseline)
   if (levels) props['BITS_PER_PIXEL'] = String(levels.bits)

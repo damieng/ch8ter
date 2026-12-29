@@ -227,3 +227,13 @@ describe('real GEOS CVT layout', () => {
 function toBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.slice().buffer as ArrayBuffer
 }
+
+describe('a GEOS glyph with ink but no advance', () => {
+  it('is refused, as its ink has nowhere to go', () => {
+    const font = makeFont()
+    font.glyphMeta![1] = { dwidth: [0, 0] }
+    expect(() => writeGeosCvt(font)).toThrow('GEOS character 33 has pixels beyond its advance width (0)')
+    font.fontData.fill(0, 8, 16)
+    expect(() => writeGeosCvt(font)).not.toThrow()
+  })
+})

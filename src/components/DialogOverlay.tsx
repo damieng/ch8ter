@@ -15,6 +15,10 @@ interface Props {
  *  react to Escape. Multiple overlays can stack (e.g. drag-drop while a
  *  dialog is open), and document listeners all receive the event. */
 const dialogStack: object[] = []
+
+/** Whether any dialog is open. Its plain text can't take focus, so a key pressed there comes from the page. */
+export const isDialogOpen = () => dialogStack.length > 0
+
 const focusableSelector = 'button:enabled, [href], input:enabled:not([type="radio"]:not(:checked)), select:enabled, textarea:enabled, [tabindex]:not([tabindex="-1"])'
 
 export function DialogOverlay({ children, onClose, label }: Props) {

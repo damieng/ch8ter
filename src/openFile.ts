@@ -23,6 +23,7 @@ import { matchCom, type ComFont, type ComMatch } from './fileFormats/comOpener'
 import { FOK_FORMAT, parseFok } from './fileFormats/fok'
 import { detectTiles } from './fileFormats/tiles'
 import { isBmFont } from './fileFormats/bmFontParser'
+import { SHEET_FILE } from './fileFormats/pngImport'
 import { glyphByteSize } from './bitUtils'
 
 /** A font ready to be added, plus the codepage to remember as the default. */
@@ -41,7 +42,7 @@ export interface FormatChoice {
   outcome: OpenOutcome
 }
 
-/** What opening a file produced: fonts, a container, a choice of formats, a raw-import prompt, or an error. */
+/** What opening a file produced: fonts, a container, a choice of formats, an import prompt, or an error. */
 export type OpenOutcome =
   /** One font to open directly (the generic path). */
   | { kind: 'font'; descriptor: FontDescriptor }
@@ -53,6 +54,8 @@ export type OpenOutcome =
   | { kind: 'choice'; name: string; choices: FormatChoice[] }
   /** Not a recognised font; hand it to the raw import dialog. */
   | { kind: 'raw'; name: string; buffer: ArrayBuffer }
+  /** An image of glyphs, for the user to say how it is laid out. */
+  | { kind: 'sheet'; name: string; buffer: ArrayBuffer }
   /** Nothing usable; show this to the user. */
   | { kind: 'error'; title: string; message: string }
 
@@ -359,6 +362,7 @@ const ROUTES: FormatRoute[] = [
  */
 export function describeOpenedFile(name: string, buf: ArrayBuffer): OpenOutcome {
   const lower = name.toLowerCase()
+  if (SHEET_FILE.test(lower)) return { kind: 'sheet', name, buffer: buf }
   const screen = screenFormat(lower, buf)
   if (screen === 'c64rom') return attempt('Failed to open C64 character ROM', () => openC64Rom(name, buf))
   const route = ROUTES.find(r => r.matches(lower, buf))

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   glyphCount, getPixel, setPixel, glyphAdvance, setGlyphAdvance,
   isDirty, markDirty, saveFont, resizeFont, calcMissingMetrics, recalcMetrics,
-  fontToConversionData,
+  fontToConversionData, detectMetrics, buttonPaint,
 } from './fontOps'
 import { glyphToText } from './glyphText'
 import { createFont } from './fontModel'
@@ -346,5 +346,38 @@ describe('fontToConversionData', () => {
     const d = fontToConversionData(f)
     expect(d.ascender).toBe(7)
     expect(d.descender).toBe(1)
+  })
+})
+
+describe('metrics through the codepage', () => {
+  /** A C64 font in screen code order: "x" is at 24 and code 120 holds graphics. */
+  function c64(charset: 'c64' | 'c64upper') {
+    const f = createFont(new Uint8Array(128 * 8), 'c64.bin', 0, 8, 8, { charset })
+    for (let y = 3; y < 7; y++) setPixel(f, 24, 0, y, true)
+    for (let y = 0; y < 8; y++) setPixel(f, 120, 0, y, true)
+    return f
+  }
+
+  it('measures the letter and not what is at its Unicode number', () => {
+    expect(detectMetrics(c64('c64')).xHeight).toBe(4)
+  })
+
+  it('finds no x-height in a codepage without small letters', () => {
+    expect(detectMetrics(c64('c64upper')).xHeight).toBe(-1)
+  })
+
+  it('measures from a baseline that was chosen', () => {
+    expect(detectMetrics(c64('c64'), 6).xHeight).toBe(3)
+  })
+})
+
+describe('a color font without a color', () => {
+  it('gets one to draw with', () => {
+    const f = createFont(Uint8Array.of(0x80, 0, 0, 0, 0, 0, 0, 0), 'blank.ch8', 65, 8, 8, {
+      color: { palette: [{ rgba: 0 }], pixels: new Uint8Array(64) },
+    })
+    const paint = buttonPaint(f, 'left')
+    expect(f.color.value!.palette[paint as number]).toMatchObject({ text: true })
+    expect(f.color.value!.pixels[0]).toBe(paint)
   })
 })

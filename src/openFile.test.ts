@@ -7,6 +7,7 @@ import { writeEgaCom } from './fileFormats/egaComWriter'
 import { writeFon } from './fileFormats/fonWriter'
 import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
 import { loadFontFile } from './fontLoad'
+import { summarizeLinkOffer } from './openHash'
 import { writeGeosCvt } from './fileFormats/geosWriter'
 
 function toBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -266,5 +267,14 @@ describe('describeOpenedFile: .com images', () => {
     const names = out.descriptors.map(d => d.name)
     expect(new Set(names).size).toBe(names.length)
     expect(names.every(n => n.includes('×'))).toBe(true)
+  })
+})
+
+describe('describeOpenedFile: images', () => {
+  it.each(['sheet.png', 'Sheet.ASE', 'sheet.aseprite'])('hands %s to the image import dialog', name => {
+    const out = describeOpenedFile(name, new ArrayBuffer(16))
+    expect(out).toMatchObject({ kind: 'sheet', name })
+    // Links skip the font preview, so that the dialog opens at once
+    expect(summarizeLinkOffer(out)).toBeNull()
   })
 })

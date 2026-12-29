@@ -180,3 +180,24 @@ describe('writePcf strings outside ASCII', () => {
     expect(meta.properties).toMatchObject({ CHARSET_REGISTRY: 'ISO10646', COPYRIGHT: '© Me', NOTE: 'naïve' })
   })
 })
+
+describe('parsePcf bitmap layouts', () => {
+  // The same 20-pixel row in each byte order, bit order and padding that X11 allows
+  const row = [0b10110000, 0b00000111, 0b10010000]
+  const reverse = (byte: number) => parseInt(byte.toString(2).padStart(8, '0').split('').reverse().join(''), 2)
+
+  it.each([0, 1, 2].flatMap(pad => [0, 1, 2].filter(unit => unit <= pad).flatMap(unit =>
+    [0, 4].flatMap(msbyte => [0, 8].map(msbit => ({ pad, unit, msbyte, msbit }))))))('reads %j', ({ pad, unit, msbyte, msbit }) => {
+    const bytes = [...row]
+    while (bytes.length % (1 << pad)) bytes.push(0)
+    const units = Array.from({ length: bytes.length >> unit }, (_, i) => bytes.slice(i << unit, (i + 1) << unit))
+    const stored = units.flatMap(u => msbyte ? u : [...u].reverse()).map(b => msbit ? b : reverse(b))
+    const buf = buildPcf([{ lb: 0, rb: 20, cw: 20, asc: 1, desc: 0, rows: stored }])
+    // The table's byte order also covers its numbers
+    const view = new DataView(buf)
+    const at = view.getInt32(8 + 16 + 12, true)
+    view.setInt32(at, pad | unit << 4 | msbyte | msbit, true)
+    if (msbyte) view.setInt32(at + 4, 1)
+    expect([...parsePcf(buf).fontData]).toEqual(row)
+  })
+})

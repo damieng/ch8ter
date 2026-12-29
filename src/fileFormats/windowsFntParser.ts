@@ -12,6 +12,8 @@
 
 import type { GlyphMeta, FontMeta } from './bdfParser'
 import { bpr, setBit, glyphByteSize } from '../bitUtils'
+import { decodeName } from './fontNames'
+import { allocGlyphs } from './glyphUtils'
 import type { Charset } from '../charsets'
 
 export interface WindowsFntParseResult {
@@ -48,11 +50,11 @@ export function parseWindowsFnt(buffer: ArrayBuffer): WindowsFntParseResult {
 
 
   // Read metadata
-  const copyright = readNullTermString(bytes, 6, 60)
+  const copyright = decodeName(bytes.subarray(6, 66))
   // dfFace lives at offset 105 in every FNT version (after dfDevice at 101)
   const dfFace = view.getUint32(105, true)
   const faceName = dfFace > 0 && dfFace < bytes.length
-    ? readNullTermString(bytes, dfFace, bytes.length - dfFace)
+    ? decodeName(bytes.subarray(dfFace))
     : ''
   const dfPoints = view.getUint16(68, true)
   const dfVertRes = view.getUint16(70, true)
@@ -137,7 +139,7 @@ export function parseWindowsFnt(buffer: ArrayBuffer): WindowsFntParseResult {
   const outBpr = bpr(cellW)
   const outBpg = glyphByteSize(cellW, cellH)
 
-  const fontData = new Uint8Array(numChars * outBpg)
+  const fontData = allocGlyphs('Windows FNT', numChars, cellW, cellH)
   const glyphMetaArr: (GlyphMeta | null)[] = new Array(numChars).fill(null)
   const populated = new Set<number>()
 
@@ -163,7 +165,9 @@ export function parseWindowsFnt(buffer: ArrayBuffer): WindowsFntParseResult {
     {
       // All versions: byte-column-major — each byte-column is `height` bytes tall
       // For v3, dfWidthBytes gives the byte-column count; for v1/v2, use ceil(w/8)
-      const widthBytes = (dfVersion === 0x0300 && dfWidthBytes > 0) ? dfWidthBytes : bpr(w)
+      // Either can claim more columns than the glyph or the cell has.
+      const inkWidth = Math.min(w, cellW)
+      const widthBytes = Math.min(bpr(inkWidth), dfWidthBytes || Infinity)
       for (let y = 0; y < cellH; y++) {
         for (let k = 0; k < widthBytes; k++) {
           const srcByte = bitmapOff + k * cellH + y
@@ -172,7 +176,7 @@ export function parseWindowsFnt(buffer: ArrayBuffer): WindowsFntParseResult {
           if (b === 0) continue
           for (let bit = 0; bit < 8; bit++) {
             const x = k * 8 + (7 - bit)
-            if (x >= w) continue
+            if (x >= inkWidth) continue
             if (b & (1 << bit)) {
               hasPixels = true
               setBit(fontData, base + y * outBpr, x)
@@ -235,9 +239,3 @@ export function isWindowsFnt(buffer: ArrayBuffer): boolean {
   return false
 }
 
-function readNullTermString(bytes: Uint8Array, offset: number, maxLen: number): string {
-  let end = offset
-  const limit = Math.min(offset + maxLen, bytes.length)
-  while (end < limit && bytes[end] !== 0) end++
-  return new TextDecoder('latin1').decode(bytes.subarray(offset, end))
-}

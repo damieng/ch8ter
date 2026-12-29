@@ -27,7 +27,8 @@ export function selectGlyph(font: FontInstance, index: number, shift: boolean, c
   font.lastClickedGlyph.value = index
 }
 
-function charRange(font: FontInstance, from: number, to: number): Set<number> {
+/** Select the glyphs of a range of codes. A font with none of them keeps its active glyph. */
+function selectCodes(font: FontInstance, from: number, to: number) {
   const s = font.startChar.value
   const count = glyphCount(font)
   const result = new Set<number>()
@@ -35,24 +36,14 @@ function charRange(font: FontInstance, from: number, to: number): Set<number> {
     const idx = c - s
     if (idx >= 0 && idx < count) result.add(idx)
   }
-  return result
+  font.selectedGlyphs.value = result
+  if (result.size > 0) font.lastClickedGlyph.value = Math.min(...result)
 }
 
-export function selectNumbers(font: FontInstance) {
-  font.selectedGlyphs.value = charRange(font, 48, 57)
-  const first = 48 - font.startChar.value
-  if (first >= 0) font.lastClickedGlyph.value = first
-}
-export function selectUppercase(font: FontInstance) {
-  font.selectedGlyphs.value = charRange(font, 65, 90)
-  const first = 65 - font.startChar.value
-  if (first >= 0) font.lastClickedGlyph.value = first
-}
-export function selectLowercase(font: FontInstance) {
-  font.selectedGlyphs.value = charRange(font, 97, 122)
-  const first = 97 - font.startChar.value
-  if (first >= 0) font.lastClickedGlyph.value = first
-}
+export const selectNumbers = (font: FontInstance) => selectCodes(font, 48, 57)
+export const selectUppercase = (font: FontInstance) => selectCodes(font, 65, 90)
+export const selectLowercase = (font: FontInstance) => selectCodes(font, 97, 122)
+
 export function selectAll(font: FontInstance) {
   const count = glyphCount(font)
   const result = new Set<number>()

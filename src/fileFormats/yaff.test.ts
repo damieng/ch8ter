@@ -108,7 +108,7 @@ describe('parseYaff metrics', () => {
   })
 
   it('refuses a cell of absurd size', () => {
-    expect(() => parseYaff(['u+0041:', '    @', '    shift-up: 1000000000'].join('\n'))).toThrow('YAFF cell too large')
+    expect(() => parseYaff(['u+0041:', '    @', '    shift-up: 1000000000'].join('\n'))).toThrow('YAFF font is too large')
   })
 })
 

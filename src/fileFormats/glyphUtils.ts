@@ -1,6 +1,31 @@
 import { glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
 
+/** Enough for 65,536 glyphs of 128×128. No real font comes near it. */
+export const MAX_FONT_BYTES = 128 * 1024 * 1024
+/** One code for every character in Unicode. */
+const MAX_GLYPHS = 0x110000
+
+const tooLarge = (format: string, reason: string) => new Error(`${format} font is too large, or damaged (${reason})`)
+
+/**
+ * Blank bitmaps for a font read from a file, which can ask for any size when it
+ * is damaged. A color font also takes a byte for each pixel.
+ */
+export function allocGlyphs(format: string, count: number, width: number, height: number, color = false): Uint8Array {
+  const bytes = count * glyphByteSize(width, height)
+  // Written so that a size that isn't a number fails too
+  if (!(count <= MAX_GLYPHS && bytes >= 0 && bytes <= MAX_FONT_BYTES && (!color || count * width * height <= 2 * MAX_FONT_BYTES))) {
+    throw tooLarge(format, `${count} glyphs of ${width}×${height}`)
+  }
+  return new Uint8Array(bytes)
+}
+
+/** Refuse to cut more pixels out of a strip of glyphs than a font can hold, as overlapping ones would. */
+export function limitPixels(format: string, pixels: number) {
+  if (pixels > MAX_FONT_BYTES) throw tooLarge(format, `${pixels} pixels`)
+}
+
 /** Returns true if every byte in the glyph at the given offset is zero. */
 export function isGlyphEmpty(data: Uint8Array, offset: number, bytesPerGlyph: number): boolean {
   const end = Math.min(offset + bytesPerGlyph, data.length)

@@ -7,6 +7,7 @@
 import { bpr, setBit, glyphByteSize } from '../bitUtils'
 import type { FontColor } from '../fontColor'
 import type { GlyphMeta } from './bdfParser'
+import { allocGlyphs } from './glyphUtils'
 import { levelsToColor } from './inkLevels'
 
 export interface YaffParseResult {
@@ -31,9 +32,6 @@ interface YaffGlyph {
   rows: string[]
   properties: Properties
 }
-
-/** Same limit as a bitmap strike: no real font comes near it. */
-const MAX_FONT_BYTES = 64 * 1024 * 1024
 
 /** The key and value of a line. A quoted label can itself contain a colon. */
 function splitLine(line: string): [key: string, value: string] | null {
@@ -135,11 +133,9 @@ export function parseYaff(text: string): YaffParseResult {
   }
 
   const totalSlots = maxCp - minCp + 1
-  if (totalSlots > 65536) throw new Error(`Yaff codepoint range too large (${minCp}..${maxCp}, ${totalSlots} slots). Maximum is 65536 glyphs.`)
   const rowBytes = bpr(glyphWidth)
   const bpg = glyphByteSize(glyphWidth, glyphHeight)
-  if (totalSlots * bpg > MAX_FONT_BYTES) throw new Error(`YAFF cell too large (${glyphWidth}×${glyphHeight})`)
-  const fontData = new Uint8Array(totalSlots * bpg)
+  const fontData = allocGlyphs('YAFF', totalSlots, glyphWidth, glyphHeight, max > 1)
   const glyphMeta: (GlyphMeta | null)[] = new Array(totalSlots).fill(null)
   const populated = new Set<number>()
   const levels = max > 1 ? new Uint8Array(totalSlots * glyphWidth * glyphHeight) : null

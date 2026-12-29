@@ -80,7 +80,7 @@ function writeRecord(data: FontWriteData) {
     view.setUint16(xTableOff + i * 2, x, true)
     const idx = FIRST_CHAR + i - startChar
     const copyW = Math.min(widths[i], glyphWidth)
-    if (idx >= 0 && idx < glyphCount && copyW > 0) {
+    if (idx >= 0 && idx < glyphCount) {
       for (let y = 0; y < glyphHeight; y++) {
         for (let px = 0; px < copyW; px++) {
           if (getBit(fontData, idx * glyphByteSize(glyphWidth, glyphHeight) + y * bpr(glyphWidth), px)) {

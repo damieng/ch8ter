@@ -2,13 +2,9 @@ import { NumberField, submitFields } from '../components/Fields'
 import { Button, Choice, ControlGroup } from '../components/Controls'
 import { useId, useState } from 'preact/hooks'
 import { Ruler } from 'lucide-preact'
-import { type FontInstance, resizeFont, markPropertiesDirty } from '../store'
+import { type FontInstance, detectMetrics, resizeFont, markPropertiesDirty } from '../store'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
-import {
-  calcBaseline, calcAscender, calcCapHeight,
-  calcXHeight, calcNumericHeight, calcDescender,
-} from '../charMetrics'
 
 interface Props {
   font: FontInstance
@@ -31,12 +27,15 @@ export function MetricsDialog({ font, onClose }: Props) {
   const [anchorX, setAnchorX] = useState<'left' | 'center' | 'right'>('center')
   const [anchorY, setAnchorY] = useState<'top' | 'center' | 'bottom'>('center')
 
-  function calcAbs(fn: (data: Uint8Array, start: number, w: number, h: number) => number) {
-    return fn(font.fontData.value, font.startChar.value, font.glyphWidth.value, font.glyphHeight.value)
-  }
-
-  function calcRel(fn: (data: Uint8Array, start: number, w: number, h: number, baseline: number) => number) {
-    return fn(font.fontData.value, font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, baseline)
+  function detectAll() {
+    const found = detectMetrics(font)
+    setRevisions(prev => ({ all: (prev.all ?? 0) + 1 }))
+    setBaseline(found.baseline)
+    setAscender(found.ascender)
+    setCapHeight(found.capHeight)
+    setXHeight(found.xHeight)
+    setNumericHeight(found.numericHeight)
+    setDescender(found.descender)
   }
 
   function handleApply() {
@@ -116,33 +115,20 @@ export function MetricsDialog({ font, onClose }: Props) {
           <hr class="border-gray-200" />
 
           <div class="grid sm:grid-cols-2 gap-x-6 gap-y-3 [--label-width:6rem]">
-            {metricRow('Ascender', ascender, setAscender, () => calcRel(calcAscender))}
-            {metricRow('Cap height', capHeight, setCapHeight, () => calcRel(calcCapHeight))}
-            {metricRow('Descender', descender, setDescender, () => calcRel(calcDescender))}
-            {metricRow('Numeric height', numericHeight, setNumericHeight, () => calcRel(calcNumericHeight))}
-            {metricRow('Baseline', baseline, setBaseline, () => calcAbs(calcBaseline), 0,
+            {metricRow('Ascender', ascender, setAscender, () => detectMetrics(font, baseline).ascender)}
+            {metricRow('Cap height', capHeight, setCapHeight, () => detectMetrics(font, baseline).capHeight)}
+            {metricRow('Descender', descender, setDescender, () => detectMetrics(font, baseline).descender)}
+            {metricRow('Numeric height', numericHeight, setNumericHeight, () => detectMetrics(font, baseline).numericHeight)}
+            {metricRow('Baseline', baseline, setBaseline, () => detectMetrics(font).baseline, 0,
               baseline === font.baseline.value ? Math.max(height, baseline) : height)}
-            {metricRow('x-height', xHeight, setXHeight, () => calcRel(calcXHeight))}
+            {metricRow('x-height', xHeight, setXHeight, () => detectMetrics(font, baseline).xHeight)}
           </div>
 
           <p class="text-xs text-gray-400">Set a guideline to -1 to hide it. Baseline must be 0 or higher.</p>
         </div>
         </div>
         <DialogActions>
-          <Button onClick={() => {
-              setRevisions(prev => ({ all: (prev.all ?? 0) + 1 }))
-              const bl = calcAbs(calcBaseline)
-              setBaseline(bl)
-              const rel = (fn: typeof calcAscender) =>
-                fn(font.fontData.value, font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, bl)
-              setAscender(rel(calcAscender))
-              setCapHeight(rel(calcCapHeight))
-              setXHeight(rel(calcXHeight))
-              setNumericHeight(rel(calcNumericHeight))
-              setDescender(rel(calcDescender))
-            }}
-            title="Auto-detect all metrics from glyph data"
-          >
+          <Button onClick={detectAll} title="Auto-detect all metrics from glyph data">
             Recalculate All
           </Button>
           <div class="ml-auto">

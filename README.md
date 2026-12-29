@@ -1,6 +1,6 @@
 # Ch8ter
 
-An online bitmap font editor for retro computing character sets. Edit pixel-level glyphs in variable-size fonts, preview text with authentic color palettes, and import/export across 25+ formats.
+An online bitmap font editor for retro computing character sets. Draw glyphs pixel by pixel in one color or up to 255, turn a font into outlined, shadowed or gradient variants, preview text in the colors of classic machines, and work with over 40 file formats.
 
 Try it now at https://damieng.github.io/ch8ter/
 
@@ -9,12 +9,15 @@ Try it now at https://damieng.github.io/ch8ter/
 ### Font management
 
 - Open and edit multiple fonts simultaneously in floating, draggable windows
-- Variable glyph dimensions from 1x1 up to 32x32 pixels
+- Minimize any window to a desktop icon, or use **Workspace → Arrange Windows** to cascade or tile them
+- New fonts from 1×1 up to 32×64 pixels, in one color or many. Larger fonts can be opened
 - Auto-save to browser localStorage with dirty-state tracking, and a warning when the open fonts are too large to save
 - With several tabs open, the newest one autosaves. The others say so as soon as you change something, and can take it back
+- If part of the saved work is damaged, the rest still opens. Ch8ter names what it couldn't open and keeps it aside
 - Workspace export/import: save all open fonts, containers, previews, layout and saved recipes as one JSON file
 - Warns before closing the browser with unsaved fonts
-- Light and dark UI themes
+- Light and dark UI themes, and desktop backgrounds from the Amiga, Atari ST, Macintosh and Windows
+- Open a font from a link, with a preview to confirm before it is added: end the address with `#url=` and the address of a font file, or `#name=Foo.ch8&data=` and the file in Base64. A site has to allow other pages to read its files for `#url=` to work
 - Monospace and proportional spacing modes
 
 ### File formats
@@ -91,7 +94,7 @@ Variable fonts are saved without color. All options use the font's character map
 - **Tools → Fill Special...** starts with the font’s current charset and selects empty slots. Choose a system to preview its special characters at their native slot numbers. Use **All**, **Missing**, **Invert**, or **None** in the **Select** row, or toggle individual glyphs. An asterisk marks existing artwork. The preview flags selected slots that overlap letters or digits. Original 8×8 glyphs are centered in larger cells and reduced only in dimensions smaller than eight pixels. Undo restores the whole fill in one step.
 - The built-in tables cover ZX Spectrum, SAM Coupé, BBC Micro, Atari 8-bit, both C64 banks, CoCo 3, MSX International, Amstrad CPC and Amstrad CP/M Plus. The [Atari](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/atari/8-bit/atari-classic.yaff) and [SAM](https://github.com/robhagemans/hoard-of-bitfonts/blob/master/sinclair/sam_coupe.draw) patterns are based on the Hoard of Bitfonts references.
 
-- Interactive pixel editor opens on glyph click, follows selection, closable
+- Interactive pixel editor opens on glyph click and follows the selection. Double-click a glyph to open another editor and leave the first on its glyph
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
 - Paint in color: choose **Color** when creating a font, or **Color** in **Tools → Create Variant...** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Mono** there opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
 - Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Ctrl+click or Alt+click picks one for that mouse button. Picking a transparent pixel makes the button erase
@@ -102,10 +105,12 @@ Variable fonts are saved without color. All options use the font's character map
 - Per-glyph transforms: flip horizontal/vertical, rotate CW/CCW, invert, shift in all directions, center horizontally
 - Multi-select glyphs with click, Shift+click range, Ctrl+click toggle
 - Quick select by category: all, numbers, uppercase, lowercase, symbols, invert selection
+- **Filter** hides empty glyphs, those outside the character set, or both
 - Batch transforms on entire selections
 - Clipboard support: copy/paste/cut glyph data as ASCII art. A color glyph lists its colors below the art. Pasting it into another font uses that font's nearest colors, and pasting a mono glyph into a color font uses the current color
 - Undo/redo with up to 100 steps per font (Ctrl+Z / Ctrl+Y) plus a browsable undo history
-- Metric guidelines in the editor: baseline, ascender, cap height, x-height, numeric height, descender
+- Metric guidelines in the editor: baseline, ascender, cap height, x-height, numeric height, descender. Set them by hand or detect them from the glyphs
+- View and edit the properties of a font and its glyphs, such as names and the original metrics
 - Compare any two open fonts glyph-by-glyph with difference highlighting
 - **Tools → Combine Fonts...** stacks open fonts, or offset copies of one font, into a new color font. Give each font a color or let it use the preview's text color. **Save As** marks the formats that keep color. The rest save the glyph shapes alone, and leave the font marked as unsaved.
 - **Tools → Split Font...** opens each color you choose from a color font as its own one-color font, with the same metrics. The original stays open. Saving one of them to a font file writes just that color's shape, for apps that stack mono fonts in layers.
@@ -129,12 +134,12 @@ Variable fonts are saved without color. All options use the font's character map
   - **Colors** are chosen by what the steps need, or set to **Mono** or **Color**. **Anti-alias** smooths slopes and strokes with translucent shades, from crisp at 10% to soft at 100%, and allows weight in quarter pixels. Above 50% straight edges soften a little too. Shades of the text color save as 4 bit grayscale BDF and YAFF
 - **Recipes** keep the steps and settings in the browser to use on other fonts, and name the variant. Arcade Title, Racer, Fighter, Chrome, Starship, Steel, Blue Steel, Goblin, Neon Sign, Inkwell, Comic Book, Ember, Bubblegum, Slime, Candy Cane, Frost and Sunset are built in. The menu shows “Az” from the font as every recipe draws it, and the preview shows the one you point at. Yours come after the built-in ones. The last 8 you created a variant with that aren't saved are below them. The disk icon beside the menu has the commands for them. After changing one of yours, save over it there, or save it as another. **New Recipe** clears the steps and settings. Ctrl+Z brings back a recipe you just deleted, and the undo history of the font lists it. **Export Recipes** saves one or all of yours as a file to share, and **Import Recipes...** adds those in a recipe or workspace file. It never replaces one you have: a different recipe of the same name gets a number
 - Resize all glyphs with configurable anchor (top/center/bottom, left/center/right)
-- Copy character ranges (e.g. uppercase to lowercase)
+- Copy uppercase to lowercase, or lowercase to uppercase
 
 ### Proportional spacing
 
-- Per-glyph advance widths loaded from BDF, FZX, PCF, PDB, Amiga, GEOS, BMFont, and Atari ST GDOS fonts
-- Drag the green advance-width guide in the glyph editor to adjust a character's width
+- Per-glyph advance widths loaded from BDF, PCF, YAFF, FZX, Palm OS, Amiga, GEOS, BMFont, Windows and Atari ST GDOS fonts, and from bitmaps in TrueType fonts
+- Drag the green advance-width guide in the glyph editor to adjust a character's width. The character grid shows the same line
 - Set or offset advances for the whole selection in one undoable step
 - Unicode fixed-width ranges (box drawing, block elements, etc.) always render at full cell width
 - Proportional and monospace preview rendering
@@ -144,15 +149,22 @@ Variable fonts are saved without color. All options use the font's character map
 - Live text preview windows with custom or sample text
 - Automatic proportional or monospace rendering based on font spacing mode
 - Export the current preview as a PNG image
-- 50+ built-in sample texts: pangrams, character sets, classic game text, code samples (BASIC, C, Pascal, Z80 assembly, 6502 assembly), literature excerpts
+- Built-in sample texts: pangrams, character sets, text adventures and game screens, code (BASIC, C, Pascal, Z80 and 6502 assembly), literature excerpts, and pages that cover accents, symbols, box drawing and Greek
 - Adjustable zoom and line height
 - Text selection and cursor with click, drag, double-click word select, triple-click select all
 
 ### Character sets & color palettes
 
-**Character sets**: ASCII, Amiga (ISO-8859-1), Amstrad CPC, Amstrad CP/M Plus, Atari 8-bit, Atari ST, BBC Micro, Commodore 64, DOS (CP437), DOS (CP850), DOS (CP852), ISO 8859-1 through 8859-16, MSX International, PalmOS 3.3, SAM Coupe, Windows-1252, ZX Spectrum
+**Character sets**:
 
-**Color palettes**: Acorn BBC Micro, Amstrad CPC, Apple II, Atari 8-bit, Commodore 64, Commodore Plus/4, Commodore VIC-20, MSX (TMS9918), Nintendo NES, SEGA Master System, SAM Coupe, Sinclair QL, ZX Spectrum, Custom. Fonts can also be drawn from the 512 colors of the ZX Spectrum Next
+- **Computers**: Amiga, Amstrad CPC, Amstrad CP/M Plus, Atari 8-bit, Atari ST, BBC Micro, Commodore 64 (mixed case and uppercase/graphics), Mac OS Roman, MSX International, PalmOS 3.3, SAM Coupé, Tandy CoCo 3, Wang (WISCII), ZX Spectrum
+- **DOS**: CP437, CP848, CP849, CP850, CP852, CP860, CP863, CP865, CP866, CP1125, CP1131, CP3012
+- **Windows**: 1250 to 1258
+- **Standards**: ASCII, ISO 8859-1 to 8859-10 and 8859-13 to 8859-16
+
+Changing a font's character set moves its glyphs to match, so that each character keeps its shape.
+
+**Color palettes**: Acorn BBC Micro, Amstrad CPC, Apple II, Atari 8-bit, Commodore 64, Commodore Plus/4, Commodore VIC-20, MSX (TMS9918), Nintendo NES, SEGA Master System, SAM Coupé, Sinclair QL, Tandy CoCo 3, ZX Spectrum, Custom. Fonts can also be drawn from the 512 colors of the ZX Spectrum Next
 
 ### PNG import & export
 
@@ -182,7 +194,7 @@ Choose **Color → All Colors** to import a color font. This is selected for you
 | Ctrl+X | Cut glyph |
 | Ctrl+Arrow | Navigate between glyphs in the grid |
 | Arrow keys | Shift active glyph pixels in that direction |
-| Delete | Clear active glyph |
+| Delete | Delete the selected glyphs |
 | Ctrl+Click or Alt+Click | Pick a color for that mouse button from a color font in the pixel editor |
 | Ctrl+Shift+Drag | Erase in the pixel editor |
 | Any character | Jump to that glyph in the grid |
@@ -197,7 +209,7 @@ ch8ter convert <input-file> <format> [output-file] [options]
 
 Output formats include `bin`, `ch8`, `bdf`, `psf`, `psf1`, `yaff`, `draw`, `fzx`, `gdos`, `windows`, `pcf`, `pdb`, `prc`, `atari8`, `amiga`, `ega`, `bbc`, `cpm`, `cpi`, `fon`, `geos`, `64c`, `tap`, `ssd`, `dsk`, `mgt`, `cpcdsk`, `bas`, `gb`, `nes` and `fok`.
 
-Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font` and `--disk-font`.
+Options include `--width`, `--height`, `--start-char`, `--name`, `--baseline`, `--prc-font`, `--disk-font`, `--input-format` and `--c64-bank`.
 
 Input format is auto-detected. Gzip-compressed inputs (`.gz`) are decompressed transparently.
 
@@ -285,6 +297,8 @@ Both DSK variants use the same extension. The reader detects the platform from t
 pnpm install
 pnpm dev
 ```
+
+The development server runs at http://localhost:4817. Use `pnpm test` to run the tests and `pnpm build` to make a production build.
 
 ## Tech Stack
 

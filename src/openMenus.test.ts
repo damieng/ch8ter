@@ -37,4 +37,12 @@ describe('open menus', () => {
     expect(read('AnchoredPopup.tsx')).toContain('trackOpenMenu(')
     expect(read('DialogOverlay.tsx')).toContain('useLayoutEffect(closeOpenMenus, [])')
   })
+
+  // A click on a dialog's plain text leaves the focus on the page, where the font listens for keys
+  it('keeps keys from reaching the font while a dialog is open', () => {
+    const pane = readFileSync(join(__dirname, 'panes', 'FontPane.tsx'), 'utf8')
+    const handler = pane.slice(pane.indexOf('function handleKeyDown'))
+    expect(handler.indexOf('if (isDialogOpen()')).toBeGreaterThan(0)
+    expect(handler.indexOf('if (isDialogOpen()')).toBeLessThan(handler.indexOf('undo(font)'))
+  })
 })

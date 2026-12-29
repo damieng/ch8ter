@@ -3,6 +3,9 @@
 import { bpr, setBit, glyphByteSize } from '../bitUtils'
 import { type FontColor, type PaletteColor, MAX_COLORS, TRANSPARENT } from '../fontColor'
 
+/** Images of glyphs that the import dialog reads. */
+export const SHEET_FILE = /\.(png|ase|aseprite)$/i
+
 export interface PngImportSettings {
   scale: number
   glyphWidth: number

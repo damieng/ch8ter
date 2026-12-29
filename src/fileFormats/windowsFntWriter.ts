@@ -5,12 +5,7 @@
 
 import { bpr, getBit, glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
-
-function writeString(bytes: Uint8Array, offset: number, length: number, value: string) {
-  for (let i = 0; i < Math.min(length - 1, value.length); i++) {
-    bytes[offset + i] = value.charCodeAt(i) & 0xFF
-  }
-}
+import { encodeName } from './fontNames'
 
 function hasPixelsBeyondWidth(
   fontData: Uint8Array,
@@ -81,7 +76,7 @@ export function writeWindowsFnt(params: FontWriteData): Uint8Array {
   }
 
   const faceName = fontName || meta?.family || 'Font'
-  const faceBytes = new TextEncoder().encode(faceName)
+  const faceBytes = encodeName(faceName)
   const fixedWidth = widths.every(width => width === glyphWidth)
   const averageWidth = Math.round(widths.reduce((sum, width) => sum + width, 0) / widths.length)
   const properties = meta?.properties ?? {}
@@ -135,7 +130,7 @@ export function writeWindowsFnt(params: FontWriteData): Uint8Array {
 
   view.setUint16(0, useV3 ? 0x0300 : 0x0200, true)
   view.setUint32(2, totalSize, true)
-  writeString(out, 6, 60, meta?.copyright ?? '')
+  out.set(encodeName(meta?.copyright ?? '').subarray(0, 59), 6)
   view.setUint16(66, 0, true) // raster font
   view.setUint16(68, meta?.pointSize ?? glyphHeight, true)
   view.setUint16(70, yDpi, true)

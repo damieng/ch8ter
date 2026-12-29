@@ -5,6 +5,7 @@ import { cloneColor, defaultIndices } from './fontColor'
 import { type GlyphTransform, mapIndices, mapInk, rotateCWBytes, rotateCCWBytes } from './glyphTransforms'
 import { parseGlyphText } from './glyphText'
 import { type UndoCommand } from './undoStack'
+import type { GlyphMeta } from './fileFormats/bdfParser'
 
 export { type UndoCommand, type UndoHistoryEntry, UndoHistory } from './undoStack'
 
@@ -96,6 +97,13 @@ export function writeGlyphs(font: FontInstance, glyphs: Iterable<readonly [numbe
 function transformPixels(font: FontInstance, transform: GlyphTransform, { ink, indices }: GlyphPixels, w: number, h: number) {
   const map = transform.map(ink, w, h)
   return { ink: mapInk(map, ink, w), indices: indices && mapIndices(map, indices, newInkIndex(font)), w: map.w, h: map.h }
+}
+
+/** Replace the metadata of some glyphs. The others keep theirs, whatever it is by now. */
+function writeGlyphMeta(font: FontInstance, entries: Iterable<readonly [number, GlyphMeta | null]>) {
+  const meta: (GlyphMeta | null)[] = font.glyphMeta.value ? [...font.glyphMeta.value] : new Array(glyphCount(font)).fill(null)
+  for (const [index, entry] of entries) meta[index] = entry
+  font.glyphMeta.value = meta
 }
 
 // --- Command factories ---
@@ -234,24 +242,28 @@ function execClearIndices(font: FontInstance, indices: number[], name: string, r
   const befores = indices.map(i => [i, snapshotGlyph(font, i)] as const)
   const blank: GlyphPixels = { ink: new Uint8Array(bpg), indices: null }
   const prevLive = snapshotRotationLive(font, indices)
-  const prevMeta = font.glyphMeta.value
-  const prevPop = font.populatedGlyphs.value
+  const prevMeta = font.glyphMeta.value && indices.map(i => [i, font.glyphMeta.value![i] ?? null] as const)
+  const prevPop = indices.filter(i => font.populatedGlyphs.value?.has(i))
+
+  /** Set or drop the "populated" mark of the deleted glyphs that had it. */
+  function markPopulated(on: boolean) {
+    if (!font.populatedGlyphs.value) return
+    const pop = new Set(font.populatedGlyphs.value)
+    for (const idx of prevPop) {
+      if (on) pop.add(idx)
+      else pop.delete(idx)
+    }
+    font.populatedGlyphs.value = pop
+  }
+
   const cmd: UndoCommand = {
     name,
     execute() {
       writeGlyphs(font, indices.map(i => [i, blank]))
       for (const idx of indices) font.glyphRotationLive.delete(idx)
       if (remove) {
-        if (prevMeta) {
-          const meta = [...prevMeta]
-          for (const idx of indices) if (idx < meta.length) meta[idx] = null
-          font.glyphMeta.value = meta
-        }
-        if (prevPop) {
-          const pop = new Set(prevPop)
-          for (const idx of indices) pop.delete(idx)
-          font.populatedGlyphs.value = pop
-        }
+        if (prevMeta) writeGlyphMeta(font, indices.map(i => [i, null]))
+        markPopulated(false)
       }
       markDirty(font)
     },
@@ -259,8 +271,8 @@ function execClearIndices(font: FontInstance, indices: number[], name: string, r
       writeGlyphs(font, befores)
       restoreRotationLive(font, indices, prevLive)
       if (remove) {
-        font.glyphMeta.value = prevMeta
-        font.populatedGlyphs.value = prevPop
+        if (prevMeta) writeGlyphMeta(font, prevMeta)
+        markPopulated(true)
       }
       markDirty(font)
     },
@@ -383,39 +395,67 @@ export function commitPaintStroke(font: FontInstance): boolean {
   return true
 }
 
-// --- Undo/Redo entry points ---
+// --- Advance widths ---
+
+let pendingAdvance: { font: FontInstance; index: number; before: GlyphMeta | null } | null = null
+
+function pushAdvances(
+  font: FontInstance, name: string,
+  before: (readonly [number, GlyphMeta | null])[], after: (readonly [number, GlyphMeta | null])[],
+): UndoCommand {
+  const cmd: UndoCommand = {
+    name,
+    execute() {
+      writeGlyphMeta(font, after)
+      markDirty(font)
+    },
+    undo() {
+      writeGlyphMeta(font, before)
+      markDirty(font)
+    },
+  }
+  font.undoHistory.push(cmd)
+  return cmd
+}
+
+/** Start dragging a glyph's advance guide, which sets it live through setGlyphAdvance. */
+export function beginAdvanceDrag(font: FontInstance, index: number) {
+  pendingAdvance = { font, index, before: font.glyphMeta.value?.[index] ?? null }
+}
+
+/** End the drag, as one undo step unless the advance is back where it was. */
+export function commitAdvanceDrag(font: FontInstance) {
+  const drag = pendingAdvance
+  pendingAdvance = null
+  if (!drag || drag.font !== font) return
+  const { index, before } = drag
+  const after = font.glyphMeta.value?.[index] ?? null
+  if (after?.dwidth?.[0] === before?.dwidth?.[0]) return
+  pushAdvances(font, 'Set advance', [[index, before]], [[index, after]])
+}
 
 /**
  * Set per-glyph advance widths in one undoable step. `updates` maps glyph
  * indices to new advance values; glyphs without an entry keep theirs.
  */
 export function execSetAdvances(font: FontInstance, updates: Map<number, number>, name = 'Set advances') {
-  const len = glyphCount(font)
-  const before = font.glyphMeta.value ? [...font.glyphMeta.value] : new Array(len).fill(null)
-  const after = [...before]
-  for (const [idx, adv] of updates) {
-    const existing = after[idx]
-    after[idx] = existing ? { ...existing, dwidth: [adv, 0] } : { dwidth: [adv, 0] }
-  }
-  const cmd: UndoCommand = {
-    name,
-    execute() {
-      font.glyphMeta.value = after
-      markDirty(font)
-    },
-    undo() {
-      font.glyphMeta.value = before
-      markDirty(font)
-    },
-  }
-  cmd.execute()
-  font.undoHistory.push(cmd)
+  const before = [...updates.keys()].map(i => [i, font.glyphMeta.value?.[i] ?? null] as const)
+  const after = before.map(([i, meta]) => [i, { ...meta, dwidth: [updates.get(i)!, 0] } as GlyphMeta] as const)
+  pushAdvances(font, name, before, after).execute()
 }
 
+// --- Undo/Redo entry points ---
+
+/** Whether the mouse is part way through drawing on the font or moving an advance guide. */
+export function isEditing(font: FontInstance): boolean {
+  return pendingStroke?.font === font || pendingAdvance?.font === font
+}
+
+/** Does nothing during a stroke, which would otherwise lose its color or its own undo step. */
 export function undo(font: FontInstance): boolean {
-  return font.undoHistory.undo()
+  return !isEditing(font) && font.undoHistory.undo()
 }
 
 export function redo(font: FontInstance): boolean {
-  return font.undoHistory.redo()
+  return !isEditing(font) && font.undoHistory.redo()
 }

@@ -1,7 +1,8 @@
 // Parse PCF (Portable Compiled Format) font files used by X11.
 
 import type { FontMeta, GlyphMeta } from './bdfParser'
-import { bpr, getBit, setBit, glyphByteSize } from '../bitUtils'
+import { addRow, bpr, glyphByteSize } from '../bitUtils'
+import { allocGlyphs } from './glyphUtils'
 
 export interface PcfParseResult {
   glyphWidth: number
@@ -55,6 +56,9 @@ for (let i = 0; i < 256; i++) {
 }
 
 function align(n: number, a: number): number { return (n + a - 1) & ~(a - 1) }
+
+/** Glyph names and properties take far less than this in a real font. */
+const MAX_TEXT_BYTES = 16 * 1024 * 1024
 
 export function parsePcf(buffer: ArrayBuffer): PcfParseResult {
   const view = new DataView(buffer)
@@ -184,8 +188,7 @@ export function parsePcf(buffer: ArrayBuffer): PcfParseResult {
     glyphNames = parseGlyphNames(view, bytes, namesEntry)
   }
 
-  // Parse bitmaps — returns normalized per-glyph data (byte-padded, MSBit-first)
-  const bitmapData = parseBitmaps(view, bytes, bitmapsEntry, metrics)
+  const bitmaps = parseBitmaps(view, bytes, bitmapsEntry)
 
   // Build output: map glyphs into a contiguous array
   const outBpr = bpr(cellW)
@@ -206,17 +209,19 @@ export function parsePcf(buffer: ArrayBuffer): PcfParseResult {
   if (maxEnc < 0) throw new Error('No glyphs found in PCF file')
 
   const totalGlyphs = maxEnc - minEnc + 1
-  const fontData = new Uint8Array(totalGlyphs * outBpg)
+  const fontData = allocGlyphs('PCF', totalGlyphs, cellW, cellH)
   const encodings = new Array<number>(totalGlyphs)
   const glyphMetaArr: (GlyphMeta | null)[] = new Array(totalGlyphs).fill(null)
 
   for (let e = 0; e < totalGlyphs; e++) encodings[e] = minEnc + e
 
-  // Place each glyph's normalized bitmap into the output cell
+  // Codes can share a glyph, which only needs to be drawn once
+  const drawnAt = new Map<number, number>()
+
+  // Place each glyph's bitmap into the output cell
   function placeGlyph(glyphIdx: number, outputIdx: number) {
     const m = metrics[glyphIdx]
-    const bd = bitmapData[glyphIdx]
-    if (!bd) return
+    if (glyphIdx >= bitmaps.count) return
 
     const gm: GlyphMeta = {
       dwidth: [m.characterWidth, 0],
@@ -239,20 +244,15 @@ export function parsePcf(buffer: ArrayBuffer): PcfParseResult {
     const px = m.leftBearing - minLeftBearing
     const py = fontAscent - m.ascent
 
-    // bd is already normalized to byte-padded MSBit-first rows
-    const srcBpr = bpr(glyphW)
     const base = outputIdx * outBpg
-
-    for (let y = 0; y < glyphH; y++) {
-      const destY = py + y
-      if (destY < 0 || destY >= cellH) continue
-      for (let x = 0; x < glyphW; x++) {
-        const destX = px + x
-        if (destX < 0 || destX >= cellW) continue
-        if (getBit(bd, y * srcBpr, x)) {
-          setBit(fontData, base + destY * outBpr, destX)
-        }
+    const drawn = drawnAt.get(glyphIdx)
+    if (drawn !== undefined) fontData.copyWithin(base, drawn, drawn + outBpg)
+    else {
+      // The cell is as wide as the widest glyph, but a glyph can be taller than the font says
+      for (let y = Math.max(0, -py); y < Math.min(glyphH, cellH - py); y++) {
+        addRow(fontData, base + (py + y) * outBpr, px, bitmaps.row(glyphIdx, glyphW, y), 0, glyphW)
       }
+      drawnAt.set(glyphIdx, base)
     }
 
     gm.bbx = [glyphW, glyphH, m.leftBearing, -m.descent]
@@ -301,7 +301,8 @@ function parseMetrics(view: DataView, entry: TocEntry): GlyphMetrics[] {
   const metrics: GlyphMetrics[] = []
 
   if (compressed) {
-    const count = getInt16(view, pos, be)
+    // Unsigned, as FreeType reads it
+    const count = view.getUint16(pos, !be)
     pos += 2
     for (let i = 0; i < count; i++) {
       metrics.push({
@@ -392,6 +393,20 @@ export function parseEncodings(view: DataView, entry: TocEntry): Map<number, num
   return map
 }
 
+/** Reads the text at an offset, up to its NUL. Many offsets in a damaged file can point at the same long text. */
+function stringReader(data: Uint8Array): (offset: number) => string {
+  const decoder = new TextDecoder()
+  let total = 0
+  return offset => {
+    if (offset < 0 || offset >= data.length) return ''
+    const nul = data.indexOf(0, offset)
+    const text = data.subarray(offset, nul < 0 ? data.length : nul)
+    total += text.length
+    if (total > MAX_TEXT_BYTES) throw new Error('PCF font has too much text, or is damaged')
+    return decoder.decode(text)
+  }
+}
+
 function parseProperties(view: DataView, bytes: Uint8Array, entry: TocEntry): Record<string, string> {
   let pos = entry.offset
   const format = view.getInt32(pos, true)
@@ -416,13 +431,7 @@ function parseProperties(view: DataView, bytes: Uint8Array, entry: TocEntry): Re
 
   const stringSize = getInt32(view, pos, be)
   pos += 4
-  const stringData = bytes.subarray(pos, pos + stringSize)
-
-  function readString(offset: number): string {
-    let end = offset
-    while (end < stringData.length && stringData[end] !== 0) end++
-    return new TextDecoder().decode(stringData.subarray(offset, end))
-  }
+  const readString = stringReader(bytes.subarray(pos, pos + stringSize))
 
   const props: Record<string, string> = {}
   for (const pe of propEntries) {
@@ -471,22 +480,11 @@ function parseGlyphNames(view: DataView, bytes: Uint8Array, entry: TocEntry): st
 
   const stringSize = getInt32(view, pos, be)
   pos += 4
-  const stringData = bytes.subarray(pos, pos + stringSize)
-
-  return offsets.map(off => {
-    let end = off
-    while (end < stringData.length && stringData[end] !== 0) end++
-    return new TextDecoder().decode(stringData.subarray(off, end))
-  })
+  return offsets.map(stringReader(bytes.subarray(pos, pos + stringSize)))
 }
 
-/**
- * Parse bitmap data and normalize each glyph to byte-padded, MSBit-first rows.
- * The returned Uint8Array for each glyph uses stride = ceil(glyphW / 8).
- */
-function parseBitmaps(
-  view: DataView, bytes: Uint8Array, entry: TocEntry, metrics: GlyphMetrics[]
-): Uint8Array[] {
+/** Find the bitmaps. `row` reads one row of a glyph as MSBit-first bytes, blank past the end of the file. */
+function parseBitmaps(view: DataView, bytes: Uint8Array, entry: TocEntry) {
   let pos = entry.offset
   const format = view.getInt32(pos, true)
   pos += 4
@@ -508,47 +506,18 @@ function parseBitmaps(
   pos += 16
 
   const bitmapStart = pos
-  const result: Uint8Array[] = []
+  // MSByte = natural left-to-right order, LSByte = reversed within scan units
+  const swap = be ? 0 : scanUnit - 1
 
-  for (let i = 0; i < count; i++) {
-    const glyphW = i < metrics.length ? metrics[i].rightBearing - metrics[i].leftBearing : 0
-    const glyphH = i < metrics.length ? metrics[i].ascent + metrics[i].descent : 0
-
-    if (glyphW <= 0 || glyphH <= 0) {
-      result.push(new Uint8Array(0))
-      continue
+  function row(glyph: number, width: number, y: number): Uint8Array {
+    const out = new Uint8Array(bpr(width))
+    const start = bitmapStart + offsets[glyph] + y * align(out.length, glyphPad)
+    for (let b = 0; b < out.length; b++) {
+      const byte = bytes[start + (b ^ swap)]
+      out[b] = msbBitOrder ? byte : REVERSE[byte]
     }
-
-    const srcStride = align(bpr(glyphW), glyphPad)
-    const dstStride = bpr(glyphW)
-    const srcStart = bitmapStart + offsets[i]
-
-    const normalized = new Uint8Array(glyphH * dstStride)
-
-    for (let y = 0; y < glyphH; y++) {
-      const rowStart = srcStart + y * srcStride
-
-      // Handle byte swapping within scan units for LSByte order
-      // MSByte = natural left-to-right order, LSByte = reversed within scan units
-      if (scanUnit > 1 && !be) {
-        // LSByte order: swap bytes within each scan unit
-        for (let s = 0; s < srcStride; s += scanUnit) {
-          for (let b = 0; b < scanUnit && (s + b) < dstStride; b++) {
-            const srcByte = bytes[rowStart + s + (scanUnit - 1 - b)]
-            normalized[y * dstStride + s + b] = msbBitOrder ? srcByte : REVERSE[srcByte]
-          }
-        }
-      } else {
-        // MSByte order or byte scan unit: bytes are already in order
-        for (let b = 0; b < dstStride; b++) {
-          const srcByte = bytes[rowStart + b]
-          normalized[y * dstStride + b] = msbBitOrder ? srcByte : REVERSE[srcByte]
-        }
-      }
-    }
-
-    result.push(normalized)
+    return out
   }
 
-  return result
+  return { count, row }
 }
