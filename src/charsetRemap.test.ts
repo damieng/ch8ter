@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  createFont, addFont, removeAllFonts, switchCharset, openGlyphEditor, openNewGlyphEditor, getPixel,
+  createFont, addFont, removeAllFonts, switchCharset, openGlyphEditor, openNewGlyphEditor, getPixel, fontToConversionData,
 } from './store'
+import { saveFontFile } from './fontSave'
+import { buildOutlines } from './fileFormats/openType'
 import { execTransformGlyph } from './undoHistory'
 import { rotateCWBytes } from './glyphTransforms'
 
@@ -42,5 +44,58 @@ describe('switching a font\'s codepage', () => {
 
     // The buffers were keyed by the old indices
     expect(f.glyphRotationLive.size).toBe(0)
+  })
+})
+
+describe('switching the codepage of a font that lists its characters, as BDF and PCF do', () => {
+  beforeEach(() => { removeAllFonts() })
+
+  const glyphs = { A: 0x81, '`': 0x42, '£': 0x24, 'é': 0x18 }
+
+  function latinFont() {
+    const data = new Uint8Array(224 * 8)
+    for (const [ch, row] of Object.entries(glyphs)) data.fill(row, (ch.charCodeAt(0) - 32) * 8, (ch.charCodeAt(0) - 31) * 8)
+    const f = createFont(data, 'latin.bdf', 32, 8, 8, {
+      charset: 'iso8859_1', encodings: Array.from({ length: 224 }, (_, i) => 32 + i),
+    })
+    addFont(f)
+    return f
+  }
+
+  /** The character an outline export gives the glyph that has this row of pixels. */
+  function exportedAs(f: ReturnType<typeof latinFont>, row: number) {
+    const data = fontToConversionData(f)
+    const { glyphs: outlines, mapping } = buildOutlines(data)
+    const found = [...mapping].filter(([, index]) => data.fontData[outlines[index].sourceIndex! * 8] === row)
+    return found.map(([code]) => String.fromCodePoint(code)).join()
+  }
+  const exported = (f: ReturnType<typeof latinFont>) =>
+    Object.fromEntries(Object.entries(glyphs).map(([ch, row]) => [ch, exportedAs(f, row)]))
+  const own = Object.fromEntries(Object.keys(glyphs).map(ch => [ch, ch]))
+
+  it('keeps each character with its glyph in outline exports', () => {
+    const f = latinFont()
+    expect(exported(f)).toEqual(own)
+    switchCharset(f, 'zx') // £ moves to the slot of `
+    expect(exported(f)).toEqual(own)
+    switchCharset(f, 'c64')
+    expect(exported(f)).toEqual(own)
+    switchCharset(f, 'iso8859_1')
+    expect(exported(f)).toEqual(own)
+  })
+
+  it('keeps each character with its glyph in MSX exports', () => {
+    const f = latinFont()
+    const before = saveFontFile('msx', fontToConversionData(f))
+    switchCharset(f, 'zx')
+    expect(saveFontFile('msx', fontToConversionData(f))).toEqual(before)
+  })
+
+  it('takes the character of a glyph drawn afterwards from the new codepage', () => {
+    const f = latinFont()
+    switchCharset(f, 'zx')
+    const slot = 0x7F - f.startChar.value // © on the Spectrum
+    f.fontData.value.fill(0x3C, slot * 8, slot * 8 + 8)
+    expect(exportedAs(f, 0x3C)).toBe('©')
   })
 })
