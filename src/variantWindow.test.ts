@@ -17,7 +17,7 @@ function openFont() {
   return font
 }
 
-describe('create variant window', () => {
+describe('Restyle Font window', () => {
   beforeEach(() => {
     removeAllFontsAndContainers()
     windowLayouts.value = {}

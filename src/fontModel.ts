@@ -66,7 +66,7 @@ export interface FontInstance {
   editorOpen: Signal<boolean>
   /** Window id of the tracking glyph editor. Changes when a double-click spawns a new tracker. */
   trackerId: Signal<string>
-  /** Settings in the Create Variant window, or null while it is closed. */
+  /** Settings in the Restyle Font window, or null while it is closed. */
   variant: Signal<OpenVariant | null>
   /** Extra glyph editor windows pinned to one glyph each. They stop following the selection. */
   pinnedEditors: Signal<PinnedEditor[]>

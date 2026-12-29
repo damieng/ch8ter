@@ -7,7 +7,7 @@ export interface UndoCommand {
   name: string
   execute(): void
   undo(): void
-  /** Changes the saved recipes and not the font, so the Create Variant window can undo it too. */
+  /** Changes the saved recipes and not the font, so the Restyle Font window can undo it too. */
   onRecipes?: boolean
 }
 

@@ -72,9 +72,9 @@ Web-only exports (TTF, WOFF, variable fonts, PNG, source code) bypass `fontSave.
 
 Pure functions (`flipXBytes`, `flipYBytes`, `invertBytes`, `rotateCWBytes`, `rotateCCWBytes`, `shiftUp`/`Down`/`Left`/`Right`, `centerHorizontalBytes`, `shearGlyphBytes`) that take bytes + dimensions and return new bytes. Wired through `undoHistory.ts` for undo/redo.
 
-### Variants (`createVariants.ts`)
+### Restyle Font (`createVariants.ts`)
 
-`renderVariant` draws a list of steps (`variantSteps.ts`) on each glyph with `glyphRaster.ts`, then settles cell size, spacing and palette once at the end. While drawing, a pixel's number stands for a color and the part that drew it (letter, outline or shadow), which gradients select by. Anti-aliasing runs every step on a 4× finer grid. Its strength only changes how `drawSmooth` turns that grid into opacity: below `EXACT` it adds contrast, above it edges fade into the pixels beside them. To add a step, extend `Step`, `STEP_LABELS`, `STEP_GROUPS`, `drawStep`, `marginFor`, `validStep` in `recipes.ts` and `StepFields` in `VariantPane.tsx`. Recipes are steps plus settings, saved under `ch8ter-recipes`. Recipe files have their own `app` marker, so that they can't be imported as an empty workspace. Workspace files hold the recipes too, and `addRecipes` merges either into the saved ones.
+The code calls the restyled copies variants. `renderVariant` draws a list of steps (`variantSteps.ts`) on each glyph with `glyphRaster.ts`, then settles cell size, spacing and palette once at the end. While drawing, a pixel's number stands for a color and the part that drew it (letter, outline or shadow), which gradients select by. Anti-aliasing runs every step on a 4× finer grid. Its strength only changes how `drawSmooth` turns that grid into opacity: below `EXACT` it adds contrast, above it edges fade into the pixels beside them. To add a step, extend `Step`, `STEP_LABELS`, `STEP_GROUPS`, `drawStep`, `marginFor`, `validStep` in `recipes.ts` and `StepFields` in `VariantPane.tsx`. Recipes are steps plus settings, saved under `ch8ter-recipes`. Recipe files have their own `app` marker, so that they can't be imported as an empty workspace. Workspace files hold the recipes too, and `addRecipes` merges either into the saved ones.
 
 ### Charsets / codepages (`charsets.ts`)
 
@@ -89,7 +89,7 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 - `GlyphEditor.tsx` — Pixel editor for a single glyph, with `PaintColors.tsx` for the two button colors
 - `PaletteDropdown.tsx` — Font window menu to choose, load and save palettes
 - `PreviewPane.tsx` — Text preview with color system rendering
-- `VariantPane.tsx` — Create Variant window of one font. Its settings live in `font.variant`, which is null while it is closed, and are stored with the font
+- `VariantPane.tsx` — Restyle Font window of one font. Its settings live in `font.variant`, which is null while it is closed, and are stored with the font
 - `ContainerPane.tsx` — Multi-font container browser (FON, CPI, TAP, GEOS, TTF strikes, FOK palettes)
 - `ArchivePane.tsx` — LHA/ZIP/RAR file listing; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`
 - `BasePane.tsx` — Draggable/resizable window container shared by all panes

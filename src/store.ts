@@ -55,7 +55,7 @@ function dropWindowLayouts(match: (key: string) => boolean) {
 
 export const variantWindowId = (font: { id: string }) => `variant-${font.id}`
 
-/** Layout keys of a font's grid window, tracking editor, extra glyph editors and Create Variant window. */
+/** Layout keys of a font's grid window, tracking editor, extra glyph editors and Restyle Font window. */
 function isFontWindowKey(fontId: string, key: string): boolean {
   return key === `grid-${fontId}` || key === variantWindowId({ id: fontId }) || key === `editor-${fontId}` || key.startsWith(`editor-${fontId}-`)
 }
@@ -102,7 +102,7 @@ export function minimizeWindow(id: string) {
 
 /**
  * Windows that belong to the font whose grid window is `gridId`: its tracking
- * editor and Create Variant window (while open), pinned editors and previews showing it. Empty for any
+ * editor and Restyle Font window (while open), pinned editors and previews showing it. Empty for any
  * other window id.
  */
 function fontChildWindowIds(gridId: string): string[] {
@@ -249,7 +249,7 @@ export function openGlyphEditor(font: FontInstance) {
   raiseWindow(font.trackerId.value)
 }
 
-/** Open the Create Variant window of a font, or bring it to the front. */
+/** Open the Restyle Font window of a font, or bring it to the front. */
 export function openVariantWindow(font: FontInstance) {
   const id = variantWindowId(font)
   font.variant.value ??= { ...EMPTY_RECIPE, name: '' }

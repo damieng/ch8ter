@@ -72,7 +72,7 @@ export function ToolsDropdown({ font }: { font: FontInstance }) {
           {menuItem('Copy Upper to Lower', () => execCopyRange(font, 65, 90, 97, 'Copy Upper→Lower'), close)}
           {menuItem('Copy Lower to Upper', () => execCopyRange(font, 97, 122, 65, 'Copy Lower→Upper'), close)}
           <MenuSeparator />
-          {menuItem('Create Variant...', () => openVariantWindow(font), close)}
+          {menuItem('Restyle Font...', () => openVariantWindow(font), close)}
           {font.spacing.value === 'proportional' && menuItem('Set Advances...', () => setAdvanceOpen(true), close)}
           <MenuSeparator />
           {menuItem('Compare Fonts...', () => setDiffOpen(true), close)}

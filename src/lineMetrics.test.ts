@@ -57,7 +57,7 @@ describe('the line height of a saved BDF', () => {
     expect(lineHeight(font)).toEqual([7, 4])
   })
 
-  it('carries over to a copy with another cell, as Create Variant makes', () => {
+  it('carries over to a copy with another cell, as Restyle Font makes', () => {
     const source = open()
     const copy = createFont(new Uint8Array(10), 'copy.ch8', 65, 8, 10, { meta: structuredClone(source.meta.value)!, baseline: 7 })
     expect(lineHeight(copy)).toEqual([8, 5])

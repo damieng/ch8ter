@@ -65,7 +65,7 @@ export interface StoredFont {
   trackerId?: string
   /** Extra glyph editors, each pinned to one glyph. */
   pinnedEditors?: { id: string; glyph: number }[]
-  /** Settings in the Create Variant window, when it was open. */
+  /** Settings in the Restyle Font window, when it was open. */
   variant?: OpenVariant
 }
 
@@ -112,7 +112,7 @@ export interface WorkspaceFile {
   layout: StoredLayout
   /** Active codepage key (e.g. 'cpm'). Absent in files exported before it was recorded. */
   charset?: string
-  /** Saved recipes of Create Variant. Empty for files exported before they were included. */
+  /** Saved recipes of Restyle Font. Empty for files exported before they were included. */
   recipes: Recipe[]
 }
 

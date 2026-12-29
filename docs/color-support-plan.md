@@ -145,7 +145,7 @@ Following the text color is worth having from the start. COLR, Amiga (`ctf_FgCol
 - Align on the baseline and grow the cell to fit everything.
 - Take advance widths from the base font, or use the widest.
 
-**Create Variant…** (built) opens a copy of the other kind with its **Color** and **Mono** choices, with identical metrics unless other changes are chosen too. A font never changes kind itself.
+**Restyle Font…** (built) opens a copy of the other kind with its **Color** and **Mono** choices, with identical metrics unless other changes are chosen too. A font never changes kind itself.
 
 **Split Font…** (built) opens one font per chosen color, all with identical metrics, and leaves the original open. Each stays a color font with a single palette entry, holding only that color's pixels. Mono formats save its shape.
 

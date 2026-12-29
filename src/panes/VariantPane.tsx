@@ -97,7 +97,7 @@ function VariantPreview({ variant, order, cellWidth }: { variant: RenderedVarian
 
   return (
     <div class="relative flex-1 min-h-[200px] border border-gray-200 overflow-hidden">
-      <canvas ref={ref} class="absolute inset-0" role="img" aria-label="Preview of the variant" />
+      <canvas ref={ref} class="absolute inset-0" role="img" aria-label="Preview of the copy" />
       {order.length === 0 && <p class="absolute inset-0 p-3 text-sm text-gray-500 bg-gray-50">This font has no shapes to preview</p>}
     </div>
   )
@@ -614,7 +614,7 @@ export function VariantPane({ font }: { font: FontInstance }) {
         <p class="flex-1 min-w-0 break-words text-xs text-gray-600">
           {changed ? `Opens as ${variantFileName(font, options, name)}${size}.` : 'Nothing changes yet.'}
         </p>
-        <Button intent="primary" type="submit" disabled={!changed}>Create</Button>
+        <Button intent="primary" type="submit" disabled={!changed}>Create Copy</Button>
       </DialogActions>
       {notice && createPortal(<ErrorDialog {...notice} onClose={() => setNotice(null)} />, document.body)}
     </form>

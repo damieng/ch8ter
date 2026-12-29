@@ -30,7 +30,7 @@ export interface Recipe extends RecipeSettings {
   name: string
 }
 
-/** What a Create Variant window holds. It only has a name while it is exactly that recipe. */
+/** What a Restyle Font window holds. It only has a name while it is exactly that recipe. */
 export interface OpenVariant extends Recipe {
   /** The recipe it was before it was changed. */
   from?: string

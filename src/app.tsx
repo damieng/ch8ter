@@ -146,7 +146,7 @@ export function App() {
 
           {font.variant.value && (
             <BasePane
-              kind="variant" title={() => ({ text: 'Create Variant', detail: `— ${font.fileName.value}` })}
+              kind="variant" title={() => ({ text: 'Restyle Font', detail: `— ${font.fileName.value}` })}
               windowId={variantWindowId(font)}
               initialX={Math.max(8, Math.min(90 + i * 30, window.innerWidth - 868))}
               initialY={90 + i * 30}
