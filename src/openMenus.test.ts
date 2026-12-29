@@ -30,10 +30,11 @@ describe('open menus', () => {
     untrackLast()
   })
 
-  // Every menu is a Dropdown and every dialog is a DialogOverlay
+  // Every menu is a Dropdown, a panel on part of a field is an AnchoredPopup and every dialog is a DialogOverlay
   it('is wired to the shared menu and dialog', () => {
     const read = (file: string) => readFileSync(join(__dirname, 'components', file), 'utf8')
     expect(read('Dropdown.tsx')).toContain('trackOpenMenu(')
+    expect(read('AnchoredPopup.tsx')).toContain('trackOpenMenu(')
     expect(read('DialogOverlay.tsx')).toContain('useLayoutEffect(closeOpenMenus, [])')
   })
 })

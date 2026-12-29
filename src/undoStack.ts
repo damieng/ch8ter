@@ -7,6 +7,8 @@ export interface UndoCommand {
   name: string
   execute(): void
   undo(): void
+  /** Changes the saved recipes and not the font, so the Create Variant window can undo it too. */
+  onRecipes?: boolean
 }
 
 export interface UndoHistoryEntry {
@@ -60,6 +62,12 @@ export class UndoHistory {
   clear() {
     this.undoStack.length = 0
     this.redoStack.length = 0
+  }
+
+  /** The command that would be undone or redone next. */
+  next(direction: 'undo' | 'redo'): UndoCommand | undefined {
+    const stack = direction === 'undo' ? this.undoStack : this.redoStack
+    return stack[stack.length - 1]
   }
 
   /** Entries newest-executed-first, then redoable entries in order. */

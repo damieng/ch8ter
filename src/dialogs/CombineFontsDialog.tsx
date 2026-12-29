@@ -1,4 +1,3 @@
-import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { GripVertical, Plus, X } from 'lucide-preact'
 import { Button, ControlGroup } from '../components/Controls'
@@ -13,6 +12,7 @@ import { type CombineAdvance, type CombinedFont, combineFonts, createCombinedFon
 import { checkerPattern } from '../checkerboard'
 import { drawGlyphToCtx } from '../drawGlyph'
 import { rgbaFromHex } from '../fontColor'
+import { useRowOrder } from '../hooks/useRowOrder'
 import { CHARSETS, type Charset, type FontInstance, fonts } from '../store'
 
 const COLORS = ['#f59e0b', '#1d4ed8', '#dc2626', '#15803d', '#9333ea', '#0891b2']
@@ -59,8 +59,6 @@ function CombinedPreview({ combined, charset }: { combined: CombinedFont; charse
 export function CombineFontsDialog({ font: base, onClose }: { font: FontInstance; onClose: () => void }) {
   const all = fonts.value
   const nextId = useRef(2)
-  const listRef = useRef<HTMLDivElement>(null)
-  const [dragging, setDragging] = useState<number | null>(null)
   const [advance, setAdvance] = useState<CombineAdvance>('base')
   // Topmost first, the way they are listed
   const [rows, setRows] = useState<Row[]>(() => {
@@ -72,6 +70,8 @@ export function CombineFontsDialog({ font: base, onClose }: { font: FontInstance
       { id: 1, fontId: other?.id ?? base.id, hex: COLORS[1], followsText: false, dx: offset, dy: offset },
     ]
   })
+
+  const { listRef, dragging, handleProps } = useRowOrder(setRows)
 
   const layers = useMemo(() => rows.flatMap(({ fontId, hex, ...row }) => {
     const font = all.find(f => f.id === fontId)
@@ -88,49 +88,6 @@ export function CombineFontsDialog({ font: base, onClose }: { font: FontInstance
 
   function update(id: number, patch: Partial<Row>) {
     setRows(list => list.map(row => row.id === id ? { ...row, ...patch } : row))
-  }
-
-  function move(id: number, to: number) {
-    setRows(list => {
-      const index = Math.max(0, Math.min(to, list.length - 1))
-      const row = list.find(r => r.id === id)
-      if (!row || list[index] === row) return list
-      const next = list.filter(r => r !== row)
-      next.splice(index, 0, row)
-      return next
-    })
-  }
-
-  function startDrag(id: number, e: PointerEvent) {
-    if (e.button !== 0) return
-    setDragging(id)
-    // On the window, as reordering moves the handle in the page and would drop a capture
-    const drag = new AbortController()
-    const { signal } = drag
-    const stop = (up: PointerEvent) => {
-      if (up.pointerId !== e.pointerId) return
-      drag.abort()
-      setDragging(null)
-    }
-    window.addEventListener('pointermove', moved => {
-      if (moved.pointerId !== e.pointerId || !listRef.current) return
-      const others = Array.from(listRef.current.children).filter(el => el.getAttribute('data-layer') !== String(id))
-      move(id, others.filter(el => {
-        const { top, height } = el.getBoundingClientRect()
-        return top + height / 2 < moved.clientY
-      }).length)
-    }, { signal })
-    window.addEventListener('pointerup', stop, { signal })
-    window.addEventListener('pointercancel', stop, { signal })
-  }
-
-  function moveByKey(id: number, index: number, e: JSX.TargetedKeyboardEvent<HTMLButtonElement>) {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-    e.preventDefault()
-    const handle = e.currentTarget
-    move(id, index + (e.key === 'ArrowUp' ? -1 : 1))
-    // Moving the row in the page drops its focus
-    requestAnimationFrame(() => handle.focus())
   }
 
   function add() {
@@ -164,11 +121,10 @@ export function CombineFontsDialog({ font: base, onClose }: { font: FontInstance
               const isBase = row.id === 0
               const font = all.find(f => f.id === row.fontId)
               return (
-                <div key={row.id} data-layer={row.id} class={dragging === row.id ? 'bg-blue-100' : ''}>
+                <div key={row.id} data-row={row.id} class={dragging === row.id ? 'bg-blue-100' : ''}>
                   <ControlGroup surface="row" layout="settings" label={`Layer ${i + 1}`}>
                     <Button intent="handle" icon={<GripVertical />} label={`Move layer ${i + 1} of ${rows.length}`}
-                      title="Drag to reorder, or use the up and down arrow keys" disabled={rows.length < 2}
-                      onPointerDown={e => startDrag(row.id, e)} onKeyDown={e => moveByKey(row.id, i, e)} />
+                      disabled={rows.length < 2} {...handleProps(row.id, i)} />
                     <Select label={isBase ? 'Base font' : 'Font'} value={row.fontId} options={options} disabled={isBase}
                       onChange={fontId => update(row.id, { fontId })} />
                     {font?.color.value ? <span class="self-center text-xs text-gray-600">Keeps its colors</span> : <>

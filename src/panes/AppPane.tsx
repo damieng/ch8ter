@@ -603,7 +603,7 @@ export function AppPane() {
     if (confirmAction) return
     setConfirmAction({
       title: 'Reset local storage?',
-      message: 'This will remove all saved fonts, layout, and container data from this browser. This cannot be undone.',
+      message: 'This will remove all saved fonts, recipes, layout, and container data from this browser. This cannot be undone.',
       confirmLabel: 'Reset local storage',
       onConfirm: () => {
         localStorage.clear()
@@ -637,11 +637,13 @@ export function AppPane() {
     const exported = file_.exported ? `Exported ${file_.exported.slice(0, 10)}.` : ''
     setConfirmAction({
       title: 'Import workspace?',
-      message: `This will replace all open fonts, containers, and window layout with the workspace in ${file.name}. ${exported}\n\nUnsaved changes in the current fonts will be lost.`,
+      message: `This will replace all open fonts, containers, and window layout with the workspace in ${file.name}. ${exported}\n\nUnsaved changes in the current fonts will be lost.${file_.recipes.length ? ' Your recipes are kept, and those in the file are added.' : ''}`,
       confirmLabel: 'Import workspace',
       onConfirm: () => {
         try {
-          importWorkspace(json)
+          if (!importWorkspace(json)) {
+            setError({ title: 'Failed to import recipes', message: 'The workspace is open, but there is no room in browser storage for its recipes.' })
+          }
         } catch (e) {
           setError({ title: 'Failed to import workspace', message: (e as Error).message })
         }

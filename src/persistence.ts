@@ -6,6 +6,7 @@ import type { FontInstance, SavedShape, SpacingMode } from './fontModel'
 import { createFont } from './fontModel'
 import type { FontContainer, ContainerMeta } from './store'
 import { isCharset } from './charsets'
+import { type OpenVariant, type Recipe, readRecipes, upgradeRecipe, validSettings } from './recipes'
 import { glyphByteSize } from './bitUtils'
 import { type FontColor, type PaletteColor, type Swatches, indexBits, packIndices, unpackIndices } from './fontColor'
 import { calcAllMetrics, buildGlyphLookup } from './charMetrics'
@@ -64,6 +65,8 @@ export interface StoredFont {
   trackerId?: string
   /** Extra glyph editors, each pinned to one glyph. */
   pinnedEditors?: { id: string; glyph: number }[]
+  /** Settings in the Create Variant window, when it was open. */
+  variant?: OpenVariant
 }
 
 export interface WindowRect {
@@ -109,6 +112,8 @@ export interface WorkspaceFile {
   layout: StoredLayout
   /** Active codepage key (e.g. 'cpm'). Absent in files exported before it was recorded. */
   charset?: string
+  /** Saved recipes of Create Variant. Empty for files exported before they were included. */
+  recipes: Recipe[]
 }
 
 // --- Storage keys ---
@@ -317,6 +322,8 @@ export function fontFromStored(s: StoredFont): FontInstance {
   if (s.editorOpen) font.editorOpen.value = true
   if (s.trackerId) font.trackerId.value = remapEditorId(s.trackerId)
   if (s.pinnedEditors) font.pinnedEditors.value = s.pinnedEditors.map(p => ({ id: remapEditorId(p.id), glyph: p.glyph }))
+  const variant: OpenVariant | undefined = s.variant && upgradeRecipe(s.variant)
+  if (variant && validSettings(variant) && ['string', 'undefined'].includes(typeof variant.from)) font.variant.value = variant
   font.savedSnapshot.value = s.savedData != null ? fromBase64(s.savedData) : new Uint8Array(data)
   font.dirty.value = s.dirty ?? false
   if (s.savedShape) font.savedShape.value = s.savedShape
@@ -395,6 +402,7 @@ export function toStoredFonts(fontList: FontInstance[]): StoredFont[] {
     editorOpen: f.editorOpen.value,
     trackerId: f.trackerId.value,
     pinnedEditors: f.pinnedEditors.value.map(e => ({ id: e.id, glyph: e.glyph })),
+    variant: f.variant.value ?? undefined,
   }))
 }
 
@@ -443,7 +451,7 @@ export function toStoredLayout(
 
 // --- Remapping layout keys after fonts get fresh runtime ids ---
 
-const FONT_WINDOW_KEY = /^(grid|editor)-(font-\d+)(-.*)?$/
+const FONT_WINDOW_KEY = /^(grid|editor|variant)-(font-\d+)(-.*)?$/
 
 /**
  * Window layouts are keyed by runtime font ids ("grid-font-3"), but fonts are
@@ -500,6 +508,7 @@ export function buildWorkspaceFile(
   previews: { id: string; fontId: string }[],
   storedPreviewSettings: StoredPreview[],
   focusedId: string,
+  recipes: Recipe[],
   charset?: string,
 ): WorkspaceFile {
   return {
@@ -510,6 +519,7 @@ export function buildWorkspaceFile(
     containers: toStoredContainers(containerList),
     layout: toStoredLayout(windows, previews, storedPreviewSettings, focusedId),
     charset,
+    recipes,
   }
 }
 
@@ -530,6 +540,7 @@ export function parseWorkspaceFile(json: string): WorkspaceFile {
     containers: Array.isArray(file.containers) ? file.containers : [],
     layout: file.layout && typeof file.layout === 'object' ? file.layout : { windows: {}, previews: [], focusedId: '' },
     charset: typeof file.charset === 'string' ? file.charset : undefined,
+    recipes: readRecipes(file.recipes),
   }
 }
 
@@ -572,6 +583,7 @@ export function setupFontAutoSave(getFonts: () => FontInstance[]) {
       f.editorOpen.value
       f.trackerId.value
       f.pinnedEditors.value
+      f.variant.value
     }
     saveFontsToStorage(allFonts)
   })

@@ -229,6 +229,7 @@ html.dark {
   outline-offset: 1px;
 }
 .choice { position: relative; }
+.choice:has(:disabled) { opacity: var(--control-disabled); pointer-events: none; }
 .choice > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
 
 .control-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -304,6 +305,8 @@ html.dark {
 
 /* Content buttons share focus, selection and hover with the toolbar. */
 .control[data-intent="tile"] { flex-direction: column; gap: 2px; padding: 4px; font-weight: 400; }
+.control-tiles { display: grid; grid-template-columns: repeat(4, 90px); gap: 4px; padding: 4px 8px; }
+.control-tiles .control[data-intent="tile"] { min-width: 0; font-size: 12px; }
 [data-surface="glyph-grid"] .control[data-intent="tile"] {
   /* Fixed frame measured by FontPane's virtualized grid, even on touch devices. */
   display: flex;

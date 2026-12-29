@@ -91,6 +91,18 @@ describe('autosave with full browser storage', () => {
     expect(store.activeFontId.value).toBe(store.fonts.value[0].id)
   })
 
+  it('opens a workspace whose recipes do not fit, and says so', async () => {
+    const store = await import('./store')
+    const { EMPTY_RECIPE, saveRecipe } = await import('./recipes')
+    saveRecipe('Mine', EMPTY_RECIPE)
+    open(store, 'small.ch8', 96)
+    const json = store.exportWorkspace()
+    localStorage.clear()
+    limitStorage(0)
+    expect(store.importWorkspace(json)).toBe(false)
+    expect(store.fonts.value.some(f => f.fileName.value === 'small.ch8')).toBe(true)
+  })
+
   it('starts when nothing can be saved', async () => {
     limitStorage(0)
     const store = await import('./store')

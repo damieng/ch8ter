@@ -6,6 +6,7 @@ import {
   previews, windowLayouts, updateWindowLayout, openPreview,
   openGlyphEditor, openNewGlyphEditor, closePinnedEditor, storedFocusedId, workspaceEpoch, recordGlyphClick, completeGlyphDoubleClick,
 } from './store'
+import { EMPTY_RECIPE, loadRecipes, parseRecipeFile, saveRecipe } from './recipes'
 import { execSetAdvances } from './undoHistory'
 
 describe('charset switching', () => {
@@ -229,6 +230,23 @@ describe('workspace export/import', () => {
     expect(defaultCharset.value).toBe('cp437')
     // Fonts saved without a codepage still open on the remembered default
     expect(fonts.value[0].charset.value).toBe('cp437')
+  })
+
+  it('holds the saved recipes, and adds them to those in the browser', () => {
+    localStorage.removeItem('ch8ter-recipes')
+    saveRecipe('Mine', { ...EMPTY_RECIPE, expand: false })
+    const json = exportWorkspace()
+    expect(parseRecipeFile(json).recipes.map(r => r.name)).toEqual(['Mine'])
+
+    localStorage.removeItem('ch8ter-recipes')
+    saveRecipe('Other', EMPTY_RECIPE)
+    expect(importWorkspace(json)).toBe(true)
+    expect(loadRecipes().map(r => [r.name, r.expand])).toEqual([['Mine', false], ['Other', true]])
+
+    // Files from before recipes were included
+    const { recipes: _, ...older } = JSON.parse(json)
+    expect(importWorkspace(JSON.stringify(older))).toBe(true)
+    expect(loadRecipes()).toHaveLength(2)
   })
 
   it('rejects JSON that is not a workspace file', () => {
