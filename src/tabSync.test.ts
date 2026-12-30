@@ -32,10 +32,11 @@ async function openTab() {
   const store = await import('./store')
   const history = await import('./undoHistory')
   const ops = await import('./fontOps')
+  const { clearCh8terStorage } = await import('./persistence')
   const own = listeners.slice(from)
   settle()
   return {
-    ...store, ...history, ...ops,
+    ...store, ...history, ...ops, clearCh8terStorage,
     names: () => store.fonts.value.map(f => f.fileName.value),
     focus: () => { for (const [type, listener] of own) if (type === 'focus') listener({}) },
   }
@@ -167,6 +168,24 @@ describe('several tabs open', () => {
     b.fonts.value[0].fileName.value = 'renamed.ch8'
     expect(b.names()).toEqual(['renamed.ch8', 'new.ch8'])
     expect(savedNames()).toEqual(['renamed.ch8', 'new.ch8'])
+  })
+
+  it('resets shared fonts and containers before the resetting tab reloads', async () => {
+    const { a, b } = await twoTabs()
+    a.addContainer({ id: a.createContainerId(), fileName: 'set.fon', format: 'FON', meta: null, fonts: [] })
+    settle()
+    expect(b.containers.value).toHaveLength(1)
+    b.clearCh8terStorage()
+    b.removeAllFontsAndContainers()
+    // The reload cancels deferred writes. Only the synchronous ones reach the other tab.
+    vi.clearAllTimers()
+    deliver()
+    expect(a.names()).toEqual([])
+    expect(a.containers.value).toEqual([])
+    a.openFont(new Uint8Array(8), 'fresh.ch8', 32, 8, 8)
+    settle()
+    expect(savedNames()).toEqual(['fresh.ch8'])
+    expect(saved('ch8ter-containers')).toEqual([])
   })
 
   it('keeps the work when storage is cleared from outside', async () => {

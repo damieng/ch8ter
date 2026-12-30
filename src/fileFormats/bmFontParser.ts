@@ -127,7 +127,7 @@ export function parseBmFont(text: string): BmFontDescriptor {
         height: num(tokens, 'height'),
         xoffset: num(tokens, 'xoffset'),
         yoffset: num(tokens, 'yoffset'),
-        xadvance: num(tokens, 'xadvance'),
+        xadvance: num(tokens, 'xadvance', -1),
         page: num(tokens, 'page'),
         chnl: num(tokens, 'chnl', ALL_CHANNELS),
       })
@@ -330,7 +330,7 @@ export function buildFontFromPage(
   for (const c of chars) {
     const idx = c.id - minId
     const ownChannels = byChannel && c.chnl !== 0 && c.chnl !== ALL_CHANNELS
-    if (c.xadvance > 0) glyphMeta[idx] = { dwidth: [c.xadvance, 0] }
+    if (c.xadvance >= 0) glyphMeta[idx] = { dwidth: [c.xadvance, 0] }
     for (let y = Math.max(0, -c.y); y < Math.min(c.height, image.height - c.y); y++) {
       for (let x = Math.max(0, -c.x); x < Math.min(c.width, image.width - c.x); x++) {
         const sx = c.x + x

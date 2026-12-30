@@ -4,6 +4,8 @@ import {
   isDirty, markDirty, saveFont, resizeFont, calcMissingMetrics, recalcMetrics,
   fontToConversionData, detectMetrics, buttonPaint, beginFontSave, markPropertiesDirty,
 } from './fontOps'
+import { charAdvance } from './previewRenderer'
+import { buildOutlines } from './fileFormats/openType'
 import { saveFontFileAsync } from './fontSave'
 import { glyphToText } from './glyphText'
 import { createFont } from './fontModel'
@@ -185,12 +187,30 @@ describe('glyphAdvance', () => {
     expect(glyphAdvance(f, 1)).toBe(3)
   })
 
+  it('gives a combining mark the same zero advance in Preview and OpenType', () => {
+    const f = makeFont(1, 0x301)
+    f.spacing.value = 'proportional'
+    f.glyphMeta.value = [{ dwidth: [0, 0], bbx: [3, 2, 0, 0] }]
+    const { mapping, glyphs } = buildOutlines(fontToConversionData(f))
+    expect(glyphs[mapping.get(0x301)!].advanceWidth).toBe(0)
+    expect(charAdvance(f)('\u0301')).toBe(0)
+  })
+
+  it('respects an explicit zero even for symbols that usually fill a cell', () => {
+    const f = makeFont(2, 0x2500)
+    f.spacing.value = 'proportional'
+    f.glyphMeta.value = [{ dwidth: [0, 0] }, { dwidth: [3, 0] }]
+    const advance = charAdvance(f)
+    expect(advance('\u2500')).toBe(0)
+    expect(advance('\u2501')).toBe(8)
+  })
+
   it('falls back to BBX width, then the cell width', () => {
     const f = makeFont(4, 32, 8, 8)
     f.spacing.value = 'proportional'
-    f.glyphMeta.value = [null, { bbx: [5, 6, 0, 0] }, { dwidth: [0, 0] }, null]
+    f.glyphMeta.value = [null, { bbx: [5, 6, 0, 0] }, { dwidth: [-1, 0] }, null]
     expect(glyphAdvance(f, 1)).toBe(5)
-    expect(glyphAdvance(f, 2)).toBe(8) // dwidth 0 is not usable
+    expect(glyphAdvance(f, 2)).toBe(8) // negative advance
     expect(glyphAdvance(f, 3)).toBe(8) // null metadata
   })
 

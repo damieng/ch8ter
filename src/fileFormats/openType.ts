@@ -1,11 +1,10 @@
 import { bpr, getBit, glyphByteSize } from '../bitUtils'
-import { cpToUnicode, isCharset } from '../charsets'
 import type { FontConversionData } from '../fontLoad'
 import { BinaryWriter, buildCmap, buildName, buildPost, assembleTtf } from './ttfUtils'
 import { trueTypeTables } from './ttfExport'
 import { buildFvar, buildStat } from './ttfVarExport'
 import { cffTables } from './cffExport'
-import { isGlyphEmpty } from './glyphUtils'
+import { glyphUnicode, isGlyphEmpty } from './glyphUtils'
 import { type ColorGlyph, buildColr, buildCpal, buildSvg, colorLayers } from './colorLayers'
 
 // --- Pixel contour tracing ---
@@ -141,14 +140,6 @@ export interface OutlineGlyph {
 
 export type OutlineFormat = 'ttf' | 'variableTtf' | 'cff' | 'cff2' | 'variableCff2'
 
-function character(font: FontConversionData, i: number) {
-  const explicit = font.encodings?.[i]
-  if (explicit != null && explicit >= 0) return explicit
-  const code = font.startChar + i
-  if (code < 0 || code > 0x10ffff) return -1
-  return isCharset(font.detectedCharset) ? cpToUnicode(code, font.detectedCharset).codePointAt(0) ?? -1 : code
-}
-
 function emptyGlyph(advanceWidth: number): OutlineGlyph {
   return { pixels: [], contours: [], xMin: 0, yMin: 0, xMax: 0, yMax: 0, advanceWidth, lsb: 0 }
 }
@@ -239,8 +230,8 @@ export function buildOutlines(font: FontConversionData, mode: 'static' | 'variab
     const gm = font.glyphMeta?.[i]
     // Retain intentionally blank glyphs and artwork added to previously missing slots.
     if (font.populated && !font.populated.has(i) && !gm && isGlyphEmpty(data, i * glyphBytes, glyphBytes)) continue
-    const code = character(font, i)
-    if (code >= 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) && !mapping.has(code))
+    const code = glyphUnicode(font, i)
+    if (code >= 0 && !mapping.has(code))
       mapping.set(code, glyphs.length)
     const boxWidth = gm?.bbx?.[0] || w
     const width = fixed ? w : (gm?.dwidth?.[0] ?? boxWidth)

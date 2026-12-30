@@ -32,8 +32,9 @@ export function charAdvance(font: FontInstance): (ch: string) => number {
   const cs = font.charset.value
   return ch => {
     const gi = glyphCodeForChar(ch, cs) - startChar
-    if (gi < 0 || gi >= gc || isFixedWidth(ch.codePointAt(0)!)) return gw
-    return glyphAdvance(font, gi)
+    if (gi < 0 || gi >= gc) return gw
+    const advance = glyphAdvance(font, gi)
+    return advance > 0 && isFixedWidth(ch.codePointAt(0)!) ? gw : advance
   }
 }
 

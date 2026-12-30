@@ -161,7 +161,7 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
       const { idx: curIdx, w: curW, cellSize: curCell, gap: curGap } = editorState.current
       const rect = grid.getBoundingClientRect()
       const x = e.clientX - rect.left
-      const col = Math.max(1, Math.min(curW, Math.round(x / (curCell + curGap))))
+      const col = Math.max(0, Math.min(curW, Math.round(x / (curCell + curGap))))
       setGlyphAdvance(fontRef.current, curIdx, col)
     }
 

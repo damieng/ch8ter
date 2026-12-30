@@ -66,6 +66,13 @@ describe('bmFontParser', () => {
     expect(on(2, 2)).toBe(false)  // source (1,0): off
   })
 
+  it('preserves an explicit zero advance and leaves a missing advance unspecified', () => {
+    const desc = parseBmFont(DESCRIPTOR.replace('xadvance=6', 'xadvance=0').replace('xadvance=7', ''))
+    const built = buildFontFromPage(desc, 0, makeImage(32, 16, (x, y) => x === y))
+    expect(built.glyphMeta).toEqual([{ dwidth: [0, 0] }, null])
+    expect(built.spacingMode).toBe('proportional')
+  })
+
   it('keeps every glyph inside its own cell whatever its offsets', () => {
     const char = (id: number, width: number, height: number, xoffset: number, yoffset: number) =>
       `char id=${id} x=0 y=0 width=${width} height=${height} xoffset=${xoffset} yoffset=${yoffset} xadvance=8 page=0 chnl=15`

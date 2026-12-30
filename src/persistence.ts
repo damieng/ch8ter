@@ -140,6 +140,18 @@ const failing = new Map<string, () => unknown>()
 /** What each key was last asked to hold. */
 const latest = new Map<string, () => unknown>()
 
+/** Ignore pending autosaves until the reset reloads this tab. Closures still go through saveClosed. */
+let resetting = false
+
+export function clearCh8terStorage() {
+  const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+  for (const key of keys) if (key?.startsWith('ch8ter-')) localStorage.removeItem(key)
+  // Other tabs ignore missing lists. Publish empty ones now, before reload cancels the container timer.
+  failing.clear()
+  for (const key of sharedLists.keys()) store(key, () => [])
+  resetting = true
+}
+
 function write(key: string, read: () => unknown): boolean {
   try {
     sharedLists.get(key)?.receive()
@@ -166,6 +178,7 @@ function write(key: string, read: () => unknown): boolean {
  * and is tried again after any other write, which may have made room for it.
  */
 function store(key: string, read: () => unknown) {
+  if (resetting) return
   latest.set(key, read)
   if (!write(key, read)) return
   for (const [other, readOther] of [...failing]) write(other, readOther)

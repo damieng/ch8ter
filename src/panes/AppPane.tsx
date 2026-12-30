@@ -23,7 +23,7 @@ import {
 } from "../store"
 import { detectArchive, openArchive } from "../containers/archive"
 import { registerFileOpener } from "../fileOpener"
-import { autosaveWarning, parseWorkspaceFile, restoreWarning } from "../persistence"
+import { autosaveWarning, clearCh8terStorage, parseWorkspaceFile, restoreWarning } from "../persistence"
 import { loadFontFile, type FontConversionData } from "../fontLoad"
 import { describeOpenedFile, type FontDescriptor, type OpenOutcome } from "../openFile"
 import { DialogHeader, DialogActions } from "../components/DialogHeader"
@@ -593,11 +593,11 @@ export function AppPane() {
     if (confirmAction) return
     setConfirmAction({
       title: 'Reset local storage?',
-      message: 'This will remove all saved fonts, recipes, layout, and container data from this browser. This cannot be undone.',
+      message: 'This will remove all Ch8ter fonts, containers, recipes, presets and settings saved in this browser. This cannot be undone.',
       confirmLabel: 'Reset local storage',
       onConfirm: () => {
-        localStorage.clear()
-        // Closes them in other tabs too, which would otherwise save them again
+        clearCh8terStorage()
+        // Record the closures so other tabs cannot bring the old work back.
         removeAllFontsAndContainers()
         window.location.reload()
       },
