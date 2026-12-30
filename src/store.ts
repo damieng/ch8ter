@@ -1,6 +1,7 @@
 import { batch, signal } from '@preact/signals'
 import type { FontColor } from './fontColor'
 import { glyphByteSize } from './bitUtils'
+import { isGlyphEmpty } from './fileFormats/glyphUtils'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import { raiseWindow } from './windowStack'
 import { EMPTY_RECIPE, addRecipes, loadRecipes } from './recipes'
@@ -686,6 +687,7 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
   const bpg = glyphByteSize(font.glyphWidth.value, font.glyphHeight.value)
   const oldData = font.fontData.value
   const oldGm = font.glyphMeta.value
+  const oldPop = font.populatedGlyphs.value
 
   // New font covers both the new charset range and any existing positions
   const newStart = Math.min(oldStart, newRange[0])
@@ -730,13 +732,11 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
 
   for (let i = 0; i < oldCount; i++) {
     const offset = i * bpg
-    let hasData = false
-    for (let b = 0; b < bpg; b++) {
-      if (oldData[offset + b]) { hasData = true; break }
-    }
-    if (!hasData && !oldGm?.[i] && (oldStart + i) !== 32) continue
-
     const oldCp = oldStart + i
+    // Space and intentionally blank glyphs must still have a character in outline exports.
+    const hasData = (oldPop?.has(i) ?? oldCp === 32) || !isGlyphEmpty(oldData, offset, bpg)
+    if (!hasData && !oldGm?.[i]) continue
+
     const unicode = cpToUnicode(oldCp, oldCs)
     const newCp = reverse.get(unicode)
 

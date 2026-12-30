@@ -24,6 +24,24 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('resets only Ch8ter storage on a shared origin', async () => {
+  const tab = await openTab()
+  tab.addContainer({ id: tab.createContainerId(), fileName: 'pending.fon', format: 'FON', meta: null, fonts: [] })
+  localStorage.setItem('another-app', 'keep')
+  localStorage.setItem('ch8ter-recipes', '[]')
+  localStorage.setItem('ch8ter-fonts-damaged', '[]')
+  localStorage.setItem('other-ch8ter-theme', 'keep')
+  tab.clearCh8terStorage()
+  vi.advanceTimersByTime(500)
+  expect(localStorage.getItem('ch8ter-recipes')).toBeNull()
+  expect(localStorage.getItem('ch8ter-fonts-damaged')).toBeNull()
+  expect(localStorage.getItem('ch8ter-layout')).toBeNull()
+  expect(savedNames()).toEqual([])
+  expect(saved('ch8ter-containers')).toEqual([])
+  expect(localStorage.getItem('another-app')).toBe('keep')
+  expect(localStorage.getItem('other-ch8ter-theme')).toBe('keep')
+})
+
 describe('restoring damaged storage', () => {
   const damaged = { ...stored('bad.ch8', 'font-2'), fontData: '%%%' }
 

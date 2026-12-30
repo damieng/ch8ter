@@ -167,9 +167,27 @@ describe('recipes', () => {
     // Another one has the name by now, so both are kept
     saveRecipe('Gone', thick(3))
     font.undoHistory.undo()
-    expect(names()).toHaveLength(3)
+    expect(names()).toEqual(['Gone', 'Gone 2', 'Keep'])
     font.undoHistory.redo()
+    expect(names()).toEqual(['Gone', 'Keep'])
     expect(loadRecipes()).toContainEqual({ ...thick(3), name: 'Gone' })
+  })
+
+  it('leaves independently saved or edited recipes alone on redo', () => {
+    const f = fontA()
+    saveRecipe('Mine', bold)
+    execDeleteRecipe(f, 'Mine')
+    saveRecipe('Mine', bold)
+    f.undoHistory.undo()
+    f.undoHistory.redo()
+    expect(loadRecipes()).toEqual([{ ...bold, name: 'Mine' }])
+
+    execDeleteRecipe(f, 'Mine')
+    saveRecipe('Mine', EMPTY_RECIPE)
+    f.undoHistory.undo()
+    saveRecipe('Mine 2', EMPTY_RECIPE)
+    f.undoHistory.redo()
+    expect(loadRecipes().map(r => r.name)).toEqual(['Mine', 'Mine 2'])
   })
 
   it('describes a recipe without a name', () => {

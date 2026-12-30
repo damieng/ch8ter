@@ -374,16 +374,24 @@ export function deleteRecipe(name: string): Recipe[] {
 export function execDeleteRecipe(font: FontInstance, name: string): void {
   const deleted = loadRecipes().find(r => r.name === name)
   if (!deleted) return
-  const isSame = (r: Recipe) => r.name === name && contentOf(r) === contentOf(deleted)
+  // Undo may restore under a numbered name, or add nothing if the same recipe already exists.
+  let restoredName: string | undefined = name
+  const isSame = (r: Recipe) => r.name === restoredName && contentOf(r) === contentOf(deleted)
   const cmd: UndoCommand = {
     name: `Delete recipe “${name}”`,
     onRecipes: true,
     // Not another one that was saved with the name since
-    execute() { store(loadRecipes().filter(r => !isSame(r))) },
+    execute() {
+      if (restoredName !== undefined) store(loadRecipes().filter(r => !isSame(r)))
+    },
     undo() {
       const saved = loadRecipes()
-      if (saved.some(r => r.name.toLowerCase() === name.toLowerCase())) addRecipes([deleted])
-      else store([...saved, deleted])
+      if (saved.some(r => r.name.toLowerCase() === name.toLowerCase())) {
+        restoredName = addRecipes([deleted]).added[0]?.name
+      } else {
+        store([...saved, deleted])
+        restoredName = name
+      }
     },
   }
   cmd.execute()

@@ -123,7 +123,7 @@ function openFon(name: string, buf: ArrayBuffer): OpenOutcome {
     meta: f.fnt.meta,
     glyphMeta: f.fnt.glyphMeta,
     populated: f.fnt.populated,
-    spacingMode: f.fnt.glyphMeta?.some(g => g?.dwidth && g.dwidth[0] > 0 && g.dwidth[0] !== f.fnt.glyphWidth)
+    spacingMode: f.fnt.glyphMeta?.some(g => g?.dwidth && g.dwidth[0] >= 0 && g.dwidth[0] !== f.fnt.glyphWidth)
       ? 'proportional'
       : 'monospace',
   }))

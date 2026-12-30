@@ -4,6 +4,7 @@
 // placements returned here, encodes the PNG, and pairs it with the
 // descriptor text this module generates.
 
+import { unicodeBitmapSlots } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 import type { IndexedImage } from '../pngEncode'
 import { bpr, getBit, glyphByteSize } from '../bitUtils'
@@ -11,6 +12,7 @@ import { type FontColor, entryRgba, inkIndex } from '../fontColor'
 
 export interface GlyphPlacement {
   id: number          // unicode codepoint
+  sourceIndex: number // slot in the original bitmap and color data
   x: number
   y: number
   width: number
@@ -60,23 +62,13 @@ const nextPow2 = (n: number): number => {
  * Advance widths come from per-glyph dwidth when present, else the cell width.
  */
 export function packBmFontAtlas(data: FontWriteData, maxAtlasSize = 4096): BmFontAtlas {
-  const { fontData, glyphWidth, glyphHeight, startChar, glyphCount, glyphMeta, baseline, fontName } = data
-
-  interface Item { id: number; rect: { x: number; y: number; w: number; h: number }; yoffset: number; xadvance: number }
-  const items: Item[] = []
-  let totalArea = 0
-
-  for (let i = 0; i < glyphCount; i++) {
-    const rect = glyphRect(fontData, i, glyphWidth, glyphHeight)
-    const xadvance = glyphMeta?.[i]?.dwidth?.[0] ?? glyphWidth
-    if (rect.w > 0) {
-      items.push({ id: startChar + i, rect, yoffset: rect.y, xadvance })
-      totalArea += rect.w * rect.h
-    } else {
-      // Blank glyph (e.g. space): keep the advance with a zero-size rect
-      items.push({ id: startChar + i, rect: { x: 0, y: 0, w: 0, h: 0 }, yoffset: 0, xadvance })
-    }
-  }
+  const { fontData, glyphWidth, glyphHeight, glyphMeta, baseline, fontName } = data
+  const items = Array.from(unicodeBitmapSlots(data, 'bmfont'), ([id, sourceIndex]) => ({
+    id, sourceIndex,
+    rect: glyphRect(fontData, sourceIndex, glyphWidth, glyphHeight),
+    xadvance: glyphMeta?.[sourceIndex]?.dwidth?.[0] ?? glyphWidth,
+  }))
+  const totalArea = items.reduce((area, { rect }) => area + rect.w * rect.h, 0)
 
   // Estimate an atlas width from the total glyph area, then shelf-pack
   let scaleW = Math.min(maxAtlasSize, nextPow2(Math.ceil(Math.sqrt(totalArea || 1)) + 8))
@@ -88,8 +80,9 @@ export function packBmFontAtlas(data: FontWriteData, maxAtlasSize = 4096): BmFon
     let x = 0, y = 0, rowH = 0
     let overflow = false
     for (const item of items) {
+      const { id, sourceIndex, xadvance } = item
       if (item.rect.w === 0) {
-        placements.push({ id: item.id, x: 0, y: 0, width: 0, height: 0, xoffset: 0, yoffset: 0, xadvance: item.xadvance })
+        placements.push({ id, sourceIndex, x: 0, y: 0, width: 0, height: 0, xoffset: 0, yoffset: 0, xadvance })
         continue
       }
       // Starting a fresh row cannot fit a glyph wider than the atlas. Retry at the next width.
@@ -101,13 +94,12 @@ export function packBmFontAtlas(data: FontWriteData, maxAtlasSize = 4096): BmFon
       }
       if (y + item.rect.h > maxAtlasSize) { overflow = true; break }
       placements.push({
-        id: item.id,
-        x, y,
+        id, sourceIndex, x, y,
         width: item.rect.w,
         height: item.rect.h,
         xoffset: item.rect.x,
         yoffset: item.rect.y,
-        xadvance: item.xadvance,
+        xadvance,
       })
       x += item.rect.w
       rowH = Math.max(rowH, item.rect.h)
@@ -152,7 +144,7 @@ const WHITE = 0xffffffff
  * tint to the text color, and so is a color font's text color.
  */
 export function renderAtlas(data: FontWriteData & { color?: FontColor }, atlas: BmFontAtlas): IndexedImage {
-  const { fontData, glyphWidth, glyphHeight, startChar, color } = data
+  const { fontData, glyphWidth, glyphHeight, color } = data
   const pixels = new Uint16Array(atlas.scaleW * atlas.scaleH)
   const palette = color ? color.palette.map(c => entryRgba(c, WHITE)) : [0, WHITE]
   const rowBytes = bpr(glyphWidth)
@@ -160,8 +152,7 @@ export function renderAtlas(data: FontWriteData & { color?: FontColor }, atlas: 
 
   for (const p of atlas.placements) {
     if (p.width === 0) continue
-    const idx = p.id - startChar
-    if (idx < 0) continue
+    const idx = p.sourceIndex
     for (let y = 0; y < p.height; y++) {
       for (let x = 0; x < p.width; x++) {
         if (!getBit(fontData, idx * bpg + (p.yoffset + y) * rowBytes, p.xoffset + x)) continue

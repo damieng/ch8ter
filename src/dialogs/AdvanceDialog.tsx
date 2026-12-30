@@ -26,7 +26,7 @@ export function AdvanceDialog({ font, onClose }: { font: FontInstance; onClose: 
     const updates = new Map<number, number>()
     for (const idx of indices) {
       const current = glyphAdvance(font, idx)
-      updates.set(idx, mode === 'set' ? value : Math.max(1, current + value))
+      updates.set(idx, mode === 'set' ? value : Math.max(0, current + value))
     }
     execSetAdvances(font, updates, mode === 'set' ? 'Set advances' : 'Offset advances')
     onClose()
@@ -42,7 +42,7 @@ export function AdvanceDialog({ font, onClose }: { font: FontInstance; onClose: 
             { id: 'set', label: 'Set every advance to' },
             { id: 'offset', label: 'Offset every advance by (± pixels)' },
           ]} />
-          <NumberField label="Pixels" value={value} min={mode === 'set' ? 1 : undefined} onChange={setValue} />
+          <NumberField label="Pixels" value={value} min={mode === 'set' ? 0 : undefined} onChange={setValue} />
           <p class="text-xs text-gray-500">
             Advances apply when the font is in proportional spacing mode. This action is undoable.
           </p>

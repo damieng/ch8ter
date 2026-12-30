@@ -1,35 +1,28 @@
 // Write PSF2 font files from our internal format.
 
 import { bpr, getBit, glyphByteSize } from '../bitUtils'
-import { isGlyphEmpty, requireCharsInRange } from './glyphUtils'
+import { requireCharsInRange, unicodeBitmapSlots } from './glyphUtils'
 import type { FontWriteData } from '../fontSave'
 
 const PSF2_MAGIC = 0x864AB572
 const PSF2_HAS_UNICODE = 1
 
 export function writePsf(params: FontWriteData): Uint8Array {
-  const { fontData, glyphWidth: w, glyphHeight: h, startChar, glyphCount } = params
+  const { fontData, glyphWidth: w, glyphHeight: h } = params
   const bpg = glyphByteSize(w, h)
   const headerSize = 32
-
-  // Collect non-empty glyphs (keep space even if empty)
-  const included: { srcIdx: number; cp: number }[] = []
-  for (let i = 0; i < glyphCount; i++) {
-    const cp = startChar + i
-    if (cp === 0x20) { included.push({ srcIdx: i, cp }); continue }
-    if (!isGlyphEmpty(fontData, i * bpg, bpg)) included.push({ srcIdx: i, cp })
-  }
-
-  const outCount = included.length
+  const included = unicodeBitmapSlots(params, 'psf')
+  const outCount = included.size
 
   // Build compacted bitmap and unicode table
   const bitmapData = new Uint8Array(outCount * bpg)
   const unicodeChunks: Uint8Array[] = []
-  for (let g = 0; g < outCount; g++) {
-    const srcOff = included[g].srcIdx * bpg
+  for (const [cp, srcIdx] of included) {
+    const g = unicodeChunks.length
+    const srcOff = srcIdx * bpg
     bitmapData.set(fontData.subarray(srcOff, srcOff + bpg), g * bpg)
 
-    const encoded = encodeUtf8(included[g].cp)
+    const encoded = encodeUtf8(cp)
     const chunk = new Uint8Array(encoded.length + 1)
     chunk.set(encoded)
     chunk[encoded.length] = 0xFF

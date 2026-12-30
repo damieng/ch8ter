@@ -116,7 +116,7 @@ export function glyphAdvance(font: FontInstance, glyphIndex: number): number {
   const gm = gmArr && glyphIndex >= 0 && glyphIndex < gmArr.length ? gmArr[glyphIndex] : null
 
   if (spacing === 'proportional') {
-    if (gm?.dwidth && gm.dwidth[0] > 0) return gm.dwidth[0]
+    if (gm?.dwidth && gm.dwidth[0] >= 0) return gm.dwidth[0]
     if (gm?.bbx && gm.bbx[0] > 0) return gm.bbx[0]
   }
   return gw

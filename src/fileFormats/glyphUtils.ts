@@ -1,3 +1,4 @@
+import { cpToUnicode, isCharset } from '../charsets'
 import { glyphByteSize } from '../bitUtils'
 import type { FontWriteData } from '../fontSave'
 
@@ -24,6 +25,48 @@ export function allocGlyphs(format: string, count: number, width: number, height
 /** Refuse to cut more pixels out of a strip of glyphs than a font can hold, as overlapping ones would. */
 export function limitPixels(format: string, pixels: number) {
   if (pixels > MAX_FONT_BYTES) throw tooLarge(format, `${pixels} pixels`)
+}
+
+/** Explicit character assignments take precedence over the source codepage. */
+export function glyphUnicode(font: FontWriteData, i: number): number {
+  let cp = font.encodings?.[i] ?? -1
+  if (cp < 0) {
+    const code = font.startChar + i
+    if (code < 0 || code > 0x10ffff) return -1
+    cp = isCharset(font.detectedCharset) ? cpToUnicode(code, font.detectedCharset).codePointAt(0) ?? -1 : code
+  }
+  return Number.isInteger(cp) && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? cp : -1
+}
+
+/** Unicode character to source slot. Some codepages have two slots for the same character. */
+export function unicodeBitmapSlots(font: FontWriteData, format: 'psf' | 'bmfont'): Map<number, number> {
+  const { fontData, glyphWidth, glyphHeight, color } = font
+  const size = glyphByteSize(glyphWidth, glyphHeight)
+  const empty = (i: number) => isGlyphEmpty(fontData, i * size, size)
+  const slots = new Map<number, number>()
+  for (let i = 0; i < font.glyphCount; i++) {
+    const cp = glyphUnicode(font, i)
+    if (cp < 0) {
+      if (!empty(i)) throw new Error(`Glyph ${font.startChar + i} has no valid Unicode character`)
+      continue
+    }
+    // PSF compacts away empty slots except space. BMFont also carries their advances.
+    if (format === 'psf' && cp !== 32 && empty(i)) continue
+    const prev = slots.get(cp)
+    if (prev === undefined || empty(prev)) {
+      slots.set(cp, i)
+      continue
+    }
+    if (empty(i)) continue
+
+    // An alias is harmless, but different drawings would silently overwrite one another.
+    const same = (data: Uint8Array, n: number) =>
+      data.subarray(prev * n, (prev + 1) * n).every((b, j) => b === data[i * n + j])
+    if (!same(fontData, size) || (format === 'bmfont' && color && !same(color.pixels, glyphWidth * glyphHeight))) {
+      throw new Error(`Two different glyphs map to U+${cp.toString(16).toUpperCase().padStart(4, '0')}`)
+    }
+  }
+  return slots
 }
 
 /** Returns true if every byte in the glyph at the given offset is zero. */

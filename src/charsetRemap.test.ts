@@ -3,9 +3,59 @@ import {
   createFont, addFont, removeAllFonts, switchCharset, openGlyphEditor, openNewGlyphEditor, getPixel, fontToConversionData,
 } from './store'
 import { saveFontFile } from './fontSave'
+import { parsePsf } from './fileFormats/psfParser'
+import { writePsf } from './fileFormats/psfWriter'
+import { bmFontDescriptorText, packBmFontAtlas, renderAtlas } from './fileFormats/bmFontWriter'
+import { parseBmFont } from './fileFormats/bmFontParser'
 import { buildOutlines } from './fileFormats/openType'
 import { execTransformGlyph } from './undoHistory'
 import { rotateCWBytes } from './glyphTransforms'
+
+describe('Unicode bitmap exports', () => {
+  function exported(f: ReturnType<typeof createFont>) {
+    const data = fontToConversionData(f)
+    const psf = parsePsf(writePsf(data).buffer as ArrayBuffer)
+    const atlas = packBmFontAtlas(data)
+    const page = renderAtlas(data, atlas)
+    const desc = parseBmFont(bmFontDescriptorText(data, atlas, 'font.png'))
+    return { psf, page, chars: desc.chars }
+  }
+
+  it('maps slots through the codepage and honors explicit Unicode including astral characters', () => {
+    const f = createFont(Uint8Array.of(0x80, 0xc0), 'zx', 0x60, 8, 1, {
+      charset: 'zx', encodings: [-1, 0x1f600],
+      color: { palette: [{ rgba: 0 }, { rgba: 0xff0000ff }, { rgba: 0x00ff00ff }],
+        pixels: Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 0) },
+    })
+    const { psf, page, chars } = exported(f)
+    expect([...psf.unicodeMap!]).toEqual([[0xa3, 0], [0x1f600, 1]])
+    expect(psf.fontData).toEqual(f.fontData.value)
+    expect(chars.map(c => c.id)).toEqual([0xa3, 0x1f600])
+    expect([...page.pixels.slice(0, 3)]).toEqual([1, 2, 2])
+  })
+
+  it('combines identical aliases and reports conflicting drawings for a single Unicode character', () => {
+    const f = createFont(Uint8Array.of(0x80, 0x80), 'aliases', 65, 8, 1, { encodings: [65, 65] })
+    const { psf, chars } = exported(f)
+    expect(psf.glyphCount).toBe(1)
+    expect(chars).toHaveLength(1)
+    f.fontData.value[1] = 0x40
+    const data = fontToConversionData(f)
+    expect(() => writePsf(data)).toThrow('U+0041')
+    expect(() => packBmFontAtlas(data)).toThrow('U+0041')
+  })
+
+  it('keeps a mapped space and prefers ink when a codepage has two slots for the same character', () => {
+    const f = createFont(new Uint8Array(128), 'cpm', 0, 8, 1, { charset: 'cpm' })
+    f.fontData.value[0x7f] = 0x80 // the second zero on Amstrad CP/M Plus
+    const { psf, page, chars } = exported(f)
+    expect(psf.unicodeMap!.has(32)).toBe(true)
+    expect(psf.fontData[psf.unicodeMap!.get(48)!]).toBe(0x80)
+    const zeros = chars.filter(c => c.id === 48)
+    expect(zeros).toHaveLength(1)
+    expect(page.pixels[zeros[0].y * page.width + zeros[0].x]).toBe(1)
+  })
+})
 
 describe('switching a font\'s codepage', () => {
   beforeEach(() => { removeAllFonts() })
@@ -19,6 +69,19 @@ describe('switching a font\'s codepage', () => {
     addFont(f)
     return f
   }
+
+  it('keeps space and explicitly populated blanks in the outline character map', () => {
+    const f = zxFont()
+    const codes = () => buildOutlines(fontToConversionData(f)).mapping
+    expect(codes().has(32)).toBe(true)
+    switchCharset(f, 'iso8859_1')
+    expect(codes().has(32)).toBe(true)
+    f.populatedGlyphs.value!.add(0xa3 - f.startChar.value)
+    switchCharset(f, 'cp437')
+    expect(codes().has(32)).toBe(true)
+    expect(codes().has(0xa3)).toBe(true)
+    expect(codes().has(0x42)).toBe(false)
+  })
 
   it('moves pinned glyph editors with their glyph', () => {
     const f = zxFont()
