@@ -12,7 +12,7 @@ Try it now at https://damieng.github.io/ch8ter/
 - Minimize any window to a desktop icon, or use **Workspace → Arrange Windows** to cascade or tile them
 - New fonts from 1×1 up to 32×64 pixels, in one color or many. Larger fonts can be opened
 - Auto-save to browser localStorage with dirty-state tracking, and a warning when the open fonts are too large to save
-- With several tabs open, the newest one autosaves. The others say so as soon as you change something, and can take it back
+- Open several tabs side by side: fonts and containers stay in step as you edit, and each tab keeps its own windows
 - If part of the saved work is damaged, the rest still opens. Ch8ter names what it couldn't open and keeps it aside
 - Workspace export/import: save all open fonts, containers, previews, layout and saved recipes as one JSON file
 - Warns before closing the browser with unsaved fonts

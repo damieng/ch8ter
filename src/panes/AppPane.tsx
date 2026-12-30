@@ -12,7 +12,6 @@ import {
   defaultCharset,
   isCharset,
   sortedCharsets,
-  removeAllFonts,
   removeAllFontsAndContainers,
   removeUnmodified,
   exportWorkspace,
@@ -24,7 +23,7 @@ import {
 } from "../store"
 import { detectArchive, openArchive } from "../containers/archive"
 import { registerFileOpener } from "../fileOpener"
-import { autosaveWarning, otherTabWarning, parseWorkspaceFile, restoreWarning, takeOverAutosave } from "../persistence"
+import { autosaveWarning, parseWorkspaceFile, restoreWarning } from "../persistence"
 import { loadFontFile, type FontConversionData } from "../fontLoad"
 import { describeOpenedFile, type FontDescriptor, type OpenOutcome } from "../openFile"
 import { DialogHeader, DialogActions } from "../components/DialogHeader"
@@ -598,7 +597,8 @@ export function AppPane() {
       confirmLabel: 'Reset local storage',
       onConfirm: () => {
         localStorage.clear()
-        removeAllFonts()
+        // Closes them in other tabs too, which would otherwise save them again
+        removeAllFontsAndContainers()
         window.location.reload()
       },
     })
@@ -725,16 +725,6 @@ export function AppPane() {
             title="Some saved work could not be opened"
             message={`These items were damaged in this browser's storage and have been left out:\n\n${restoreWarning.value.join('\n')}\n\nEverything else was restored. The damaged data has been set aside in this browser's storage rather than deleted.`}
             onClose={() => { restoreWarning.value = [] }}
-          />,
-          document.body,
-        )}
-        {otherTabWarning.value && createPortal(
-          <ConfirmActionDialog
-            title="Ch8ter is open in another tab"
-            message={"The other tab was opened later and now does the autosaving, so changes you make here are not autosaved.\n\nTo carry on from the other tab's work, reload this one. To keep this tab's work, save your fonts or choose Export Workspace… from the Workspace menu.\n\nAutosave Here switches autosaving back to this tab and replaces what the other tab has autosaved."}
-            confirmLabel="Autosave Here"
-            onConfirm={takeOverAutosave}
-            onCancel={() => { otherTabWarning.value = false }}
           />,
           document.body,
         )}

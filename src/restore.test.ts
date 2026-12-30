@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
-// Fonts are given fresh ids (font-1..n) on every reload, so layouts and
-// previews saved under the previous session's ids must follow them.
+// Fonts from older saves are given fresh ids, so layouts and previews saved
+// under their previous ids must follow them.
 describe('restoring state from localStorage', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -33,15 +33,16 @@ describe('restoring state from localStorage', () => {
     const store = await import('./store')
     const [b, c] = store.fonts.value
     expect([b.fileName.value, c.fileName.value]).toEqual(['b.bin', 'c.bin'])
-    expect(b.id).toBe('font-1')
+    expect(b.id).not.toBe('font-2')
 
     const w = store.windowLayouts.value
-    expect(w['grid-font-1']).toMatchObject({ x: 20, y: 21 })
-    expect(w['grid-font-2']).toMatchObject({ x: 30, y: 31, minimized: true, iconX: 9 })
+    expect(w[`grid-${b.id}`]).toMatchObject({ x: 20, y: 21 })
+    expect(w[`grid-${c.id}`]).toMatchObject({ x: 30, y: 31, minimized: true, iconX: 9 })
+    expect(w['grid-font-1']).toBeUndefined()
     expect(w['grid-font-3']).toBeUndefined()
     expect(w['editor-font-3-4']).toBeUndefined()
     expect(w['ch8ter']).toMatchObject({ x: 2, y: 3 })
-    expect(store.storedFocusedId.value).toBe('grid-font-2')
-    expect(store.storedPreviews.value[0]).toMatchObject({ fontId: 'font-2', selectedFontId: 'font-1' })
+    expect(store.storedFocusedId.value).toBe(`grid-${c.id}`)
+    expect(store.storedPreviews.value[0]).toMatchObject({ fontId: c.id, selectedFontId: b.id })
   })
 })

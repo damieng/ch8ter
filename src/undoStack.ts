@@ -31,6 +31,12 @@ export class UndoHistory {
     this.redoStack.length = 0
   }
 
+  /** Put a command in place of the last one. */
+  replaceLast(cmd: UndoCommand) {
+    this.undoStack.pop()
+    this.push(cmd)
+  }
+
   /** Make the last two commands one step, named after the second. */
   join() {
     const second = this.undoStack.pop()

@@ -1,15 +1,16 @@
 // localStorage persistence for fonts, containers, window layout, and preview state.
 
-import { effect, signal } from '@preact/signals'
+import { batch, effect, signal, untracked } from '@preact/signals'
 import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import type { FontInstance, SavedShape, SpacingMode } from './fontModel'
-import { createFont } from './fontModel'
+import { createFont, uniqueId } from './fontModel'
 import type { FontContainer, ContainerMeta } from './store'
 import { type Charset, isCharset } from './charsets'
 import { type OpenVariant, type Recipe, readRecipes, upgradeRecipe, validSettings } from './recipes'
 import { glyphByteSize } from './bitUtils'
 import { type FontColor, type PaletteColor, type Swatches, indexBits, packIndices, unpackIndices } from './fontColor'
 import { calcAllMetrics, buildGlyphLookup } from './charMetrics'
+import { type Closed, type MergedItem, type Shared, EditTracker, isClosed, mergeLists, receiveFont, sharedValues } from './tabSync'
 
 // --- Types ---
 
@@ -23,8 +24,10 @@ export interface StoredColor {
 }
 
 export interface StoredFont {
-  /** Runtime id (exported so previews can be remapped on import). */
+  /** Also exported, so that previews can be remapped on import. */
   id?: string
+  /** When it was last edited. Absent in saves from before tabs were kept in step. */
+  edited?: number
   fileName: string
   fontName?: string
   startChar: number
@@ -121,8 +124,10 @@ export interface WorkspaceFile {
 const STORAGE_KEY = 'ch8ter-fonts'
 const LAYOUT_KEY = 'ch8ter-layout'
 const CONTAINER_KEY = 'ch8ter-containers'
-/** Which tab autosaves. All tabs share the keys above. */
-const OWNER_KEY = 'ch8ter-autosave-tab'
+/** When recently closed fonts and containers were closed, by id. */
+const CLOSED_KEY = 'ch8ter-closed'
+/** The tab used last, whose window layout is the one that is saved. */
+const ACTIVE_KEY = 'ch8ter-active-tab'
 
 // --- Writing ---
 
@@ -132,53 +137,15 @@ export const autosaveWarning = signal(false)
 /** Keys whose last write failed, with what to write when there is room again. */
 const failing = new Map<string, () => unknown>()
 
-/** What each key was last asked to hold, for taking autosave back from another tab. */
+/** What each key was last asked to hold. */
 const latest = new Map<string, () => unknown>()
-
-const tabId = Math.random().toString(36).slice(2)
-let claimed = false
-let superseded = false
-
-/** True from the moment another tab is found to have taken over autosave until the user has answered. */
-export const otherTabWarning = signal(false)
-
-/**
- * Make this the tab that autosaves. The newest tab does, as it started from
- * what the older ones had saved. Without this, each tab would replace the
- * other's fonts with its own.
- */
-function claimAutosave() {
-  superseded = false
-  try {
-    localStorage.setItem(OWNER_KEY, tabId)
-    claimed = true
-  } catch {
-    // No room even for this, so there is no telling the tabs apart
-    claimed = false
-  }
-}
-
-/** Once another tab has taken over, this one stays out of its way until told otherwise. */
-function isSuperseded(): boolean {
-  if (superseded || !claimed) return superseded
-  const owner = localStorage.getItem(OWNER_KEY)
-  if (owner !== null && owner !== tabId) {
-    superseded = true
-    otherTabWarning.value = true
-  }
-  return superseded
-}
-
-/** Autosave this tab's work again, replacing what the other tab saved. */
-export function takeOverAutosave() {
-  claimAutosave()
-  otherTabWarning.value = false
-  for (const [key, read] of [...latest]) store(key, read)
-}
 
 function write(key: string, read: () => unknown): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(read()))
+    sharedLists.get(key)?.receive()
+    const json = JSON.stringify(read())
+    localStorage.setItem(key, json)
+    if (sharedLists.has(key)) lastSeen.set(key, json)
     failing.delete(key)
     return true
   } catch (e) {
@@ -200,10 +167,163 @@ function write(key: string, read: () => unknown): boolean {
  */
 function store(key: string, read: () => unknown) {
   latest.set(key, read)
-  if (isSuperseded()) return
   if (!write(key, read)) return
   for (const [other, readOther] of [...failing]) write(other, readOther)
   if (failing.size === 0) autosaveWarning.value = false
+}
+
+// --- Several tabs ---
+//
+// The fonts and containers are the same in every tab. Saving first merges in
+// what other tabs saved, and the browser tells the others about it. Windows are
+// each tab's own.
+
+interface SharedList {
+  /** Merge in what another tab saved. True when the saved list misses something. */
+  receive(): boolean
+  save(): void
+}
+
+const sharedLists = new Map<string, SharedList>()
+
+/** What each shared list in storage held when this tab last read or wrote it. */
+const lastSeen = new Map<string, string | null>()
+
+/** True while applying another tab's changes, which that tab has saved already. */
+let receiving = false
+
+const MAX_CLOSED = 500
+const closed: Closed = new Map()
+
+/** Add what other tabs closed. True when the saved list has everything that this tab knows. */
+function readClosed(): boolean {
+  let saved: Record<string, number> = {}
+  try {
+    saved = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '{}') ?? {}
+  } catch {
+    // Damaged, so written again with the next one closed
+  }
+  for (const [id, time] of Object.entries(saved)) {
+    if (typeof time === 'number') closed.set(id, Math.max(time, closed.get(id) ?? 0))
+  }
+  return [...closed].every(([id, time]) => saved[id] === time)
+}
+
+function saveClosed() {
+  if (readClosed()) return
+  const recent = [...closed].sort((a, b) => b[1] - a[1]).slice(0, MAX_CLOSED)
+  closed.clear()
+  for (const [id, time] of recent) closed.set(id, time)
+  write(CLOSED_KEY, () => Object.fromEntries(closed))
+}
+
+function shareList<T extends Shared, S extends Shared>(key: string, list: {
+  get: () => T[]
+  set: (items: T[]) => void
+  /** Open an item from another tab, or bring this tab's up to date. */
+  take: (theirs: S, mine: T | undefined) => T
+  save: () => void
+  tracker: EditTracker<T>
+}) {
+  function apply(items: MergedItem<T, S>[]) {
+    const next: T[] = []
+    for (const { mine, theirs } of items) {
+      try {
+        next.push(theirs ? list.take(theirs, mine) : mine!)
+      } catch (e) {
+        console.warn('Failed to read a change from another tab:', e)
+        if (mine) next.push(mine)
+      }
+    }
+    list.tracker.accept(next)
+    const current = list.get()
+    if (next.length !== current.length || next.some((item, i) => item !== current[i])) list.set(next)
+  }
+
+  sharedLists.set(key, {
+    receive: () => untracked(() => {
+      const raw = localStorage.getItem(key)
+      readClosed()
+      const mine = list.get()
+      // Cleared storage closes nothing. The fonts are written again with the next change
+      if (raw === null || raw === lastSeen.get(key) && !mine.some(item => isClosed(item, closed))) return false
+      lastSeen.set(key, raw)
+      let theirs: S[]
+      try {
+        theirs = JSON.parse(raw)
+        if (!Array.isArray(theirs)) return false
+      } catch {
+        return false
+      }
+      const { items, behind } = mergeLists(mine, theirs, closed)
+      const wasReceiving = receiving
+      receiving = true
+      try {
+        batch(() => apply(items))
+      } finally {
+        receiving = wasReceiving
+      }
+      return behind
+    }),
+    save: list.save,
+  })
+}
+
+/** Stamp what this tab edited and record what it closed. */
+function noteEdits<T extends Shared>(tracker: EditTracker<T>, items: T[]) {
+  if (tracker.update(items, closed)) saveClosed()
+}
+
+const tabId = uniqueId('tab')
+/** Storage is too full to say which tab is in use, so there is no telling them apart. */
+let unclaimed = false
+
+function isActiveTab(): boolean {
+  const active = localStorage.getItem(ACTIVE_KEY)
+  return unclaimed || active === null || active === tabId
+}
+
+function claimActiveTab() {
+  try {
+    localStorage.setItem(ACTIVE_KEY, tabId)
+    unclaimed = false
+  } catch {
+    unclaimed = true
+  }
+}
+
+function receiveAll() {
+  for (const list of sharedLists.values()) if (list.receive()) list.save()
+}
+
+/** The user has turned to this tab, so its windows are the ones to come back to. */
+function useThisTab() {
+  receiveAll()
+  if (isActiveTab()) return
+  claimActiveTab()
+  for (const key of [STORAGE_KEY, LAYOUT_KEY]) {
+    const read = latest.get(key)
+    if (read) store(key, read)
+  }
+}
+
+/** Follow what other tabs save from now on. */
+export function setupTabSync() {
+  // A tab opened in the background waits for its turn
+  if (typeof document === 'undefined' || document.hasFocus()) claimActiveTab()
+  if (typeof addEventListener === 'undefined') return
+  addEventListener('storage', ({ key }: StorageEvent) => {
+    // The list without the closed items is still to come
+    if (key === CLOSED_KEY) for (const list of sharedLists.values()) list.receive()
+    const list = key !== null && sharedLists.get(key)
+    if (list && list.receive()) {
+      saveClosed()
+      list.save()
+    }
+  })
+  // A tab the browser had suspended may have missed some changes
+  addEventListener('focus', useThisTab)
+  addEventListener('pageshow', receiveAll)
 }
 
 // --- Base64 helpers ---
@@ -255,16 +375,19 @@ export const restoreWarning = signal<string[]>([])
  * others with it, because the next autosave replaces them all. Unreadable ones
  * are set aside under a key of their own.
  */
-function restoreAll<S extends { fileName: string }, T>(key: string, rebuild: (stored: S) => T): { stored: S; value: T }[] {
+function restoreAll<S extends Shared & { fileName: string }, T>(key: string, rebuild: (stored: S) => T): { stored: S; value: T }[] {
   const restored: { stored: S; value: T }[] = []
   let raw: string | null = null
   try {
     raw = localStorage.getItem(key)
+    lastSeen.set(key, raw)
     if (!raw) return restored
     const items: S[] = JSON.parse(raw)
     if (!Array.isArray(items)) throw new Error('Not a list')
+    readClosed()
     const damaged: S[] = []
     for (const stored of items) {
+      if (stored && isClosed(stored, closed)) continue
       try {
         restored.push({ stored, value: rebuild(stored) })
       } catch (e) {
@@ -288,8 +411,10 @@ function setAside(key: string, damaged: unknown, names: string[]) {
 
 // --- Font persistence ---
 
-/** Rebuild a FontInstance from its stored form. */
-export function fontFromStored(s: StoredFont, fallbackCharset?: Charset): FontInstance {
+/** Rebuild a FontInstance from its stored form, with a new id unless one is given. */
+export function fontFromStored(
+  s: StoredFont, { id, fallbackCharset }: { id?: string; fallbackCharset?: Charset } = {},
+): FontInstance {
   const data = fromBase64(s.fontData)
   const font = createFont(
     data,
@@ -307,8 +432,10 @@ export function fontFromStored(s: StoredFont, fallbackCharset?: Charset): FontIn
       // Saved before codepages were per font: fall back to the remembered default
       charset: isCharset(s.charset) ? s.charset : fallbackCharset,
       color: fromStoredColor(s.color, data.length, s.glyphWidth ?? 8, s.glyphHeight ?? 8),
+      id,
     },
   )
+  font.edited = s.edited ?? 0
   if (s.fontName) font.fontName.value = s.fontName
   if (s.populatedGlyphs) font.populatedGlyphs.value = new Set(s.populatedGlyphs)
   if (s.hideEmpty != null) font.hideEmpty.value = s.hideEmpty
@@ -355,11 +482,17 @@ export function fontFromStored(s: StoredFont, fallbackCharset?: Charset): FontIn
 }
 
 /**
- * Restore fonts from localStorage. Fonts get fresh runtime ids, so `idMap`
- * maps each font's previous id to its new one (for remapping layouts/previews).
+ * Restore fonts from localStorage under the ids that other tabs know them by.
+ * Older saves have ids that aren't unique, so those fonts get new ones. `idMap`
+ * maps each font's saved id to the one it has now (for remapping layouts/previews).
  */
 export function loadFontsFromStorage(): { fonts: FontInstance[]; idMap: Map<string, string>; editorKeys: Set<string> } | null {
-  const restored = restoreAll(STORAGE_KEY, fontFromStored)
+  const used = new Set<string>()
+  const restored = restoreAll(STORAGE_KEY, (s: StoredFont) => {
+    const font = fontFromStored(s, { id: s.edited !== undefined && s.id && !used.has(s.id) ? s.id : undefined })
+    used.add(font.id)
+    return font
+  })
   if (restored.length === 0) return null
   const idMap = new Map<string, string>()
   for (const { stored, value } of restored) if (stored.id) idMap.set(stored.id, value.id)
@@ -370,6 +503,7 @@ export function loadFontsFromStorage(): { fonts: FontInstance[]; idMap: Map<stri
 export function toStoredFonts(fontList: FontInstance[]): StoredFont[] {
   return fontList.map(f => ({
     id: f.id,
+    edited: f.edited,
     fileName: f.fileName.value,
     fontName: f.fontName.value || undefined,
     startChar: f.startChar.value,
@@ -406,10 +540,6 @@ export function toStoredFonts(fontList: FontInstance[]): StoredFont[] {
   }))
 }
 
-export function saveFontsToStorage(fontList: FontInstance[]) {
-  store(STORAGE_KEY, () => toStoredFonts(fontList))
-}
-
 // --- Layout persistence ---
 
 export function loadLayoutFromStorage(): StoredLayout | null {
@@ -429,7 +559,9 @@ export function saveLayoutToStorage(
   storedPreviewSettings: StoredPreview[],
   focusedId: string,
 ) {
-  store(LAYOUT_KEY, () => toStoredLayout(windows, previews, storedPreviewSettings, focusedId))
+  const read = () => toStoredLayout(windows, previews, storedPreviewSettings, focusedId)
+  if (isActiveTab()) store(LAYOUT_KEY, read)
+  else latest.set(LAYOUT_KEY, read)
 }
 
 /** Serialize layout state to its storable form. */
@@ -454,8 +586,8 @@ export function toStoredLayout(
 const FONT_WINDOW_KEY = /^(grid|editor|variant)-(font-\d+)(-.*)?$/
 
 /**
- * Window layouts are keyed by runtime font ids ("grid-font-3"), but fonts are
- * given fresh ids whenever they are restored or imported. Rewrite the keys to
+ * Window layouts are keyed by font ids ("grid-font-3"), but fonts are given
+ * fresh ids when they are imported or restored from an older save. Rewrite the keys to
  * the new ids. Layouts of fonts that no longer exist are dropped, as are
  * layouts of extra glyph editors ("editor-font-3-2") unless they are listed in
  * `liveEditorKeys` (the editors saved with the fonts being restored), since
@@ -562,46 +694,42 @@ export function parseWorkspaceFile(json: string): WorkspaceFile {
 
 // --- Auto-save effect for fonts ---
 
-export function setupFontAutoSave(getFonts: () => FontInstance[]) {
-  claimAutosave()
+export function setupFontAutoSave(getFonts: () => FontInstance[], setFonts: (fonts: FontInstance[]) => void) {
+  const tracker = new EditTracker(sharedValues)
+  const save = () => store(STORAGE_KEY, () => untracked(() => toStoredFonts(getFonts())))
+  shareList<FontInstance, StoredFont>(STORAGE_KEY, {
+    get: getFonts,
+    set: setFonts,
+    save,
+    tracker,
+    take(theirs, mine) {
+      // Its editors are open in the other tab, not here
+      const font = fontFromStored({
+        ...theirs, editorOpen: false, trackerId: undefined, pinnedEditors: undefined, variant: undefined,
+      }, { id: theirs.id })
+      if (!mine) return font
+      receiveFont(mine, font)
+      return mine
+    },
+  })
   effect(() => {
     const allFonts = getFonts()
     for (const f of allFonts) {
-      // Access all reactive values we want to track
-      f.fontData.value
-      f.color.value
-      // Saving to a file changes only these, and must still be recorded
-      f.dirty.value
-      f.savedSnapshot.value
-      f.savedShape.value
-      f.savedColor.value
-      f.unsavedProps.value
-      f.fileName.value
-      f.fontName.value
-      f.startChar.value
-      f.glyphWidth.value
-      f.glyphHeight.value
-      f.meta.value
-      f.glyphMeta.value
-      f.baseline.value
-      f.ascender.value
-      f.capHeight.value
-      f.xHeight.value
-      f.numericHeight.value
-      f.descender.value
+      // Everything that is saved. Saving to a file changes only some of these,
+      // and must still be recorded
+      sharedValues(f)
       f.hideEmpty.value
       f.hideOutOfRange.value
-      f.spacing.value
-      f.tracking.value
-      f.populatedGlyphs.value
-      f.charIndex?.value
-      f.charset.value
       f.editorOpen.value
       f.trackerId.value
       f.pinnedEditors.value
       f.variant.value
     }
-    saveFontsToStorage(allFonts)
+    if (receiving) return
+    untracked(() => {
+      noteEdits(tracker, allFonts)
+      save()
+    })
   })
 }
 
@@ -630,6 +758,8 @@ export interface StoredContainerFont {
 export interface StoredContainer {
   originalPrc?: string // base64
   id: string
+  /** When it was last edited. Absent in saves from before tabs were kept in step. */
+  edited?: number
   fileName: string
   format: string
   meta: ContainerMeta | null
@@ -640,6 +770,7 @@ export interface StoredContainer {
 export function containerFromStored(sc: StoredContainer): FontContainer {
   return {
     id: sc.id,
+    edited: sc.edited,
     fileName: sc.fileName,
     format: sc.format,
     originalPrc: sc.originalPrc ? fromBase64(sc.originalPrc) : undefined,
@@ -677,6 +808,7 @@ export function loadContainersFromStorage(): FontContainer[] | null {
 export function toStoredContainers(containerList: FontContainer[]): StoredContainer[] {
   return containerList.map(c => ({
     id: c.id,
+    edited: c.edited ?? 0,
     fileName: c.fileName,
     format: c.format,
     originalPrc: c.originalPrc ? toBase64(c.originalPrc) : undefined,
@@ -702,18 +834,24 @@ export function toStoredContainers(containerList: FontContainer[]): StoredContai
   }))
 }
 
-function saveContainersToStorage(containerList: FontContainer[]) {
-  store(CONTAINER_KEY, () => toStoredContainers(containerList))
-}
-
-export function setupContainerAutoSave(getContainers: () => FontContainer[]) {
+export function setupContainerAutoSave(getContainers: () => FontContainer[], setContainers: (containers: FontContainer[]) => void) {
+  // A container is replaced when it changes
+  const tracker = new EditTracker<FontContainer>(c => [c])
+  const save = () => store(CONTAINER_KEY, () => untracked(() => toStoredContainers(getContainers())))
+  shareList<FontContainer, StoredContainer>(CONTAINER_KEY, {
+    get: getContainers,
+    set: setContainers,
+    save,
+    tracker,
+    take: containerFromStored,
+  })
   let timer: ReturnType<typeof setTimeout> | null = null
   effect(() => {
     const all = getContainers()
-    // Access the array to subscribe to changes
-    all.length
+    if (receiving) return
+    noteEdits(tracker, all)
     if (timer) clearTimeout(timer)
-    timer = setTimeout(() => saveContainersToStorage(all), 300)
+    timer = setTimeout(save, 300)
   })
 }
 

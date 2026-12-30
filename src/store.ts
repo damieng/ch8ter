@@ -11,7 +11,7 @@ import {
   charsetGlyphFilter as charsetGlyphFilterImpl,
   cpToUnicode, buildUnicodeReverse,
 } from './charsets'
-import { type FontInstance, type FontOptions, type SpacingMode, createFont } from './fontModel'
+import { type FontInstance, type FontOptions, type SpacingMode, createFont, uniqueId } from './fontModel'
 import { calcMissingMetrics, recalcMetrics, glyphCount, setSavedState } from './fontOps'
 import type { Archive } from './containers/archive'
 
@@ -28,7 +28,7 @@ import {
   type WindowRect, type StoredPreview,
   loadFontsFromStorage, loadLayoutFromStorage,
   loadContainersFromStorage,
-  setupFontAutoSave, setupLayoutAutoSave, setupContainerAutoSave,
+  setupFontAutoSave, setupLayoutAutoSave, setupContainerAutoSave, setupTabSync,
   buildWorkspaceFile, parseWorkspaceFile, fontFromStored, containerFromStored,
   remapWindowLayouts, remapWindowKey, savedEditorKeys,
 } from './persistence'
@@ -161,9 +161,14 @@ const needsBlankFont = !restored && (!restoredContainers || restoredContainers.l
 export const fonts = signal<FontInstance[]>(restored ?? (needsBlankFont ? [createFont()] : []))
 export const activeFontId = signal<string>(fonts.value.length > 0 ? fonts.value[0].id : '')
 
-// Auto-save fonts to localStorage
-setupFontAutoSave(() => fonts.value)
-
+// Auto-save fonts to localStorage, and follow the changes other tabs make
+setupFontAutoSave(() => fonts.value, next => {
+  const open = new Set(next.map(f => f.id))
+  const gone = fonts.value.filter(f => !open.has(f.id))
+  fonts.value = next
+  dropWindowLayouts(k => gone.some(f => isFontWindowKey(f.id, k)))
+  if (!open.has(activeFontId.value)) activeFontId.value = next[0]?.id ?? ''
+})
 
 function isEmptyUntitled(f: FontInstance): boolean {
   if (f.dirty.value) return false
@@ -381,7 +386,10 @@ export interface ContainerMeta {
 }
 
 export interface FontContainer {
+  /** The same in every tab. */
   id: string
+  /** When it was last edited. The latest edit wins between tabs. */
+  edited?: number
   /** Complete source database, including grayscale resources outside the bitmap editor. */
   originalPrc?: Uint8Array
   fileName: string
@@ -391,13 +399,6 @@ export interface FontContainer {
 }
 
 export const containers = signal<FontContainer[]>(restoredContainers ?? [])
-
-let nextContainerId = restoredContainers
-  ? restoredContainers.reduce((max, c) => {
-      const n = parseInt(c.id.replace('container-', ''))
-      return isNaN(n) ? max : Math.max(max, n)
-    }, 0) + 1
-  : 1
 
 export function addContainer(container: FontContainer) {
   containers.value = [...containers.value, container]
@@ -424,7 +425,7 @@ export function removeContainer(id: string) {
 }
 
 export function createContainerId(): string {
-  return `container-${nextContainerId++}`
+  return uniqueId('container')
 }
 
 // --- Archive windows ---
@@ -563,7 +564,14 @@ setupLayoutAutoSave(
 )
 
 // Auto-save containers to localStorage
-setupContainerAutoSave(() => containers.value)
+setupContainerAutoSave(() => containers.value, next => {
+  const open = new Set(next.map(c => c.id))
+  const gone = containers.value.filter(c => !open.has(c.id))
+  containers.value = next
+  dropWindowLayouts(k => gone.some(c => k === `container-${c.id}`))
+})
+
+setupTabSync()
 
 // --- Project export/import ---
 
@@ -595,7 +603,7 @@ export function importWorkspace(json: string): boolean {
 
   // Build everything before publishing any change. Even the default codepage is autosaved.
   const charset = isCharset(file.charset) ? file.charset : defaultCharset.value
-  const newFonts = file.fonts.map(f => fontFromStored(f, charset))
+  const newFonts = file.fonts.map(f => fontFromStored(f, { fallbackCharset: charset }))
   const newContainers = file.containers.map(containerFromStored)
 
   // Remap preview font references to the fresh runtime ids (fall back to
@@ -620,10 +628,6 @@ export function importWorkspace(json: string): boolean {
 
   // Keep runtime IDs ahead of imported ones before any windows remount.
   syncEditorCounter(newFonts)
-  nextContainerId = 1 + newContainers.reduce((max, c) => {
-    const n = parseInt(c.id.replace('container-', ''))
-    return isNaN(n) ? max : Math.max(max, n)
-  }, 0)
   nextPreviewId = 1 + settings.reduce((max, p) => {
     const n = parseInt(p.id.replace('preview-', ''))
     return isNaN(n) ? max : Math.max(max, n)
