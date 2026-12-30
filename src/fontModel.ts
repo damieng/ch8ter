@@ -29,7 +29,10 @@ export interface SavedShape {
 }
 
 export interface FontInstance {
+  /** The same in every tab that has the font open. */
   id: string
+  /** When the font was last edited, or 0 if it hasn't been. The latest edit wins between tabs. */
+  edited: number
   /** 1-bit pixels. These alone decide where there is ink. */
   fontData: Signal<Uint8Array>
   /** Color of each inked pixel, or null for a mono font. */
@@ -115,7 +118,10 @@ function nameFromFile(filename: string): string {
     .trim()
 }
 
-let nextFontId = 1
+/** An id that no other tab will come up with. */
+export function uniqueId(prefix: string): string {
+  return `${prefix}-${Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)}`
+}
 
 /** Everything about a font that isn't implied by its bitmap data and name. */
 export interface FontOptions {
@@ -129,6 +135,8 @@ export interface FontOptions {
   /** Codepage the font's byte positions map through; defaults to the remembered one. */
   charset?: Charset
   color?: FontColor | null
+  /** Set to open a font that other tabs know by this id. */
+  id?: string
 }
 
 export function createFont(
@@ -142,8 +150,8 @@ export function createFont(
   const {
     meta, encodings, baseline: baselineOverride, glyphMeta,
     spacing: spacingMode = 'monospace', tracking = 0, charset: charsetKey, color: sourceColor,
+    id = uniqueId('font'),
   } = options
-  const id = `font-${nextFontId++}`
   const w = width ?? 8
   const h = height ?? 8
   const bpg = glyphByteSize(w, h)
@@ -172,6 +180,7 @@ export function createFont(
   const defaultHideEmpty = data != null && numGlyphs > 0 && blankCount > numGlyphs / 2
   return {
     id,
+    edited: 0,
     fontData: signal(initial),
     color: signal<FontColor | null>(color),
     paint: { left: signal<Paint>(DEFAULT_INK), right: signal<Paint>(0) },

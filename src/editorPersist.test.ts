@@ -60,18 +60,19 @@ describe('glyph editor windows survive a reload', () => {
 
     const store = await import('./store')
     const f = store.fonts.value[0]
-    expect(f.id).toBe('font-1')
+    expect(f.id).not.toBe('font-4')
+    const editor = `editor-${f.id}`
     expect(f.editorOpen.value).toBe(true)
-    expect(f.trackerId.value).toBe('editor-font-1-3')
-    expect(f.pinnedEditors.value).toEqual([{ id: 'editor-font-1', glyph: 1 }, { id: 'editor-font-1-2', glyph: 3 }])
+    expect(f.trackerId.value).toBe(`${editor}-3`)
+    expect(f.pinnedEditors.value).toEqual([{ id: editor, glyph: 1 }, { id: `${editor}-2`, glyph: 3 }])
     const w = store.windowLayouts.value
-    expect(w['editor-font-1']).toMatchObject({ x: 1 })
-    expect(w['editor-font-1-2']).toMatchObject({ x: 5 })
-    expect(w['editor-font-1-3']).toMatchObject({ x: 9 })
-    expect(w['editor-font-1-9']).toBeUndefined()
+    expect(w[editor]).toMatchObject({ x: 1 })
+    expect(w[`${editor}-2`]).toMatchObject({ x: 5 })
+    expect(w[`${editor}-3`]).toMatchObject({ x: 9 })
+    expect(w[`${editor}-9`]).toBeUndefined()
 
     // The id counter moved past the restored suffixes
     store.openNewGlyphEditor(f, 0, true)
-    expect(f.trackerId.value).toBe('editor-font-1-4')
+    expect(f.trackerId.value).toBe(`${editor}-4`)
   })
 })

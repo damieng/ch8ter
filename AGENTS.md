@@ -101,7 +101,9 @@ LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Am
 
 ### Persistence (`persistence.ts`)
 
-Fonts and window layouts auto-save to localStorage. Write through `store()`, which stops saving once a newer tab has taken over, and read lists through `restoreAll()`, which sets damaged items aside instead of losing the whole list. The active charset persists separately under `ch8ter-charset`.
+Fonts and window layouts auto-save to localStorage. Write through `store()` and read lists through `restoreAll()`, which sets damaged items aside instead of losing the whole list.
+
+Fonts and containers are the same in every open tab (`tabSync.ts`). Each has an id that all tabs share (`uniqueId`) and an `edited` time. Writing a list first merges in what other tabs saved, the latest edit wins, and `ch8ter-closed` remembers closed items so that no tab brings them back. Changes arrive through `storage` events, and `receiveFont` applies them to the open `FontInstance` as one undo step. To share a new font field, add it to `CONTENT` or `SAVED` in `tabSync.ts` as well as to `StoredFont`. Windows, zoom and selection belong to each tab, and the tab used last saves its layout. The active charset persists separately under `ch8ter-charset`.
 
 ## Key patterns
 
