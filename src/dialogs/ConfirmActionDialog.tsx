@@ -24,7 +24,7 @@ export function ConfirmActionDialog({
     <DialogOverlay onClose={onCancel} label={title}>
       <div class="bg-white rounded-lg shadow-2xl border border-gray-300 p-5 flex flex-col gap-4 min-w-[320px] max-w-[480px]">
         <AlertTitle>{title}</AlertTitle>
-        <p class="text-sm text-gray-700 whitespace-pre-line">{message}</p>
+        <p class="text-sm text-gray-700 whitespace-pre-line max-h-[50vh] overflow-y-auto break-words">{message}</p>
         <DialogActions plain>
           <Button onClick={onCancel}>Cancel</Button>
           {alternative && (

@@ -9,7 +9,7 @@ import { BasePane } from './components/BasePane'
 import { editorTitle } from './components/EditorTitle'
 import { AppPane, AppTitleActions } from './panes/AppPane'
 import { FontStatusBar } from './components/FontStatusBar'
-import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, archives, removeArchive, closePinnedEditor, workspaceEpoch, variantWindowId } from './store'
+import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, unsavedContainerFonts, archives, removeArchive, closePinnedEditor, workspaceEpoch, variantWindowId } from './store'
 import { raiseWindow, getZIndex } from './windowStack'
 import { Type, Pencil, Archive, Eye, FolderArchive, WandSparkles } from 'lucide-preact'
 import { FontIcon } from './components/FontIcon'
@@ -17,6 +17,7 @@ import { PreviewPane } from './panes/PreviewPane'
 import { VariantPane } from './panes/VariantPane'
 import { ContainerPane, ContainerStatusBar } from './panes/ContainerPane'
 import { ArchivePane, ArchiveStatusBar } from './panes/ArchivePane'
+import { ConfirmActionDialog } from './dialogs/ConfirmActionDialog'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { sampleTexts } from './sampleTexts'
 import { findBackground, backgroundId } from './backgrounds'
@@ -29,7 +30,7 @@ function setFocus(id: string) {
 
 export function App() {
   const [confirmClose, setConfirmClose] = useState<{ fontId: string; font: typeof allFonts[0] } | null>(null)
-  const [confirmContainerClose, setConfirmContainerClose] = useState<{ containerId: string; font: typeof allFonts[0] } | null>(null)
+  const [confirmContainerClose, setConfirmContainerClose] = useState<{ id: string; name: string; message: string } | null>(null)
 
   const allFonts = fonts.value
   const workspaceBackground = findBackground(backgroundId.value)
@@ -48,13 +49,14 @@ export function App() {
     removeFont(fontId)
   }
 
-  function handleCloseContainer(containerId: string) {
-    const dirtyFont = allFonts.find(f => f.sourceContainerId === containerId && f.dirty.value)
-    if (dirtyFont) {
-      setConfirmContainerClose({ containerId, font: dirtyFont })
-      return
-    }
-    removeContainer(containerId)
+  function handleCloseContainer(id: string, name: string) {
+    const unsaved = unsavedContainerFonts(id)
+    if (!unsaved.length) return removeContainer(id)
+    const count = unsaved.length === 1 ? 'one font' : `${unsaved.length} fonts`
+    setConfirmContainerClose({
+      id, name,
+      message: `This will discard changes to ${count}.\n\n${unsaved.join('\n')}`,
+    })
   }
 
   return (
@@ -201,7 +203,7 @@ export function App() {
           zIndex={getZIndex(`container-${c.id}`)}
           icon={<Archive size={22} />}
           onFocus={() => setFocus(`container-${c.id}`)}
-          onClose={() => handleCloseContainer(c.id)}
+          onClose={() => handleCloseContainer(c.id, c.fileName)}
         >
           <ContainerPane container={c} />
         </BasePane>
@@ -244,10 +246,12 @@ export function App() {
         />
       )}
       {confirmContainerClose && (
-        <ConfirmDialog
-          font={confirmContainerClose.font}
+        <ConfirmActionDialog
+          title={`Close ${confirmContainerClose.name} and its fonts?`}
+          message={confirmContainerClose.message}
+          confirmLabel="Close without saving"
           onConfirm={() => {
-            removeContainer(confirmContainerClose.containerId)
+            removeContainer(confirmContainerClose.id)
             setConfirmContainerClose(null)
           }}
           onCancel={() => setConfirmContainerClose(null)}

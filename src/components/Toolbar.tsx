@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { Download } from 'lucide-preact'
 import {
   type FontInstance, type FontContainer,
-  containers, fonts, saveFont, fontToConversionData
+  containers, fonts, beginFontSave, fontToConversionData
 } from '../store'
 import { SourceExportDialog } from '../dialogs/SourceExportDialog'
 import { PngExportDialog } from '../dialogs/PngExportDialog'
@@ -13,14 +13,13 @@ import { FOK_FORMAT, fokPalettes } from '../fileFormats/fok'
 import { C64_ROM, screenOutputBase } from '../fileFormats/screenFontParser'
 import { ContainerSaveMenu, currentSaveFormat, SaveMenu } from './SaveMenu'
 import { download } from '../download'
-import { baseName } from '../fontLoad'
+import { baseName, type FontConversionData } from '../fontLoad'
 import { saveFontFileAsync, savesEverything, TEXT_FORMATS } from '../fontSave'
 import { inkLevels } from '../fileFormats/inkLevels'
 import { encodePng } from '../pngEncode'
 import { packBmFontAtlas, renderAtlas, bmFontDescriptorText } from '../fileFormats/bmFontWriter'
 
-async function exportBmFont(font: FontInstance, base: string) {
-  const conv = fontToConversionData(font)
+async function exportBmFont(conv: FontConversionData, base: string) {
   const atlas = packBmFontAtlas(conv)
   const pageFile = `${base}_0.png`
   // Game engines handle RGBA pages more widely than indexed ones.
@@ -73,11 +72,9 @@ export function SaveBar({ font }: { font: FontInstance }) {
   async function saveAs(formatKey: string, fileExt: string) {
     try {
       const base = baseName(font.fileName.value)
-      const pixels = font.fontData.value
-      const version = font.paintVersion.value
-      const data = fontToConversionData(font)
+      const { data, markSaved } = beginFontSave(font)
       if (formatKey === 'bmfont') {
-        await exportBmFont(font, base)
+        await exportBmFont(data, base)
       } else {
         if (formatKey === 'c64rom' && container && container.format === C64_ROM)
           data.c64Rom = containerBytes('c64rom', container, font)
@@ -90,8 +87,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
         download(new Blob([blobData], blobOpts), screenOutputBase(base, formatKey) + suffix + fileExt)
       }
       // A font saved without its color, or without some of its glyphs, still has something to lose.
-      // WOFF compression and PNG encoding can finish after the next edit.
-      if (savesEverything(formatKey, data) && pixels === font.fontData.value && version === font.paintVersion.value) saveFont(font)
+      if (savesEverything(formatKey, data)) markSaved()
     } catch (e) {
       setError((e as Error).message)
     }

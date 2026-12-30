@@ -404,6 +404,11 @@ export function addContainer(container: FontContainer) {
   storedFocusedId.value = `container-${container.id}`
 }
 
+/** All the work that closing this container would discard. */
+export function unsavedContainerFonts(id: string): string[] {
+  return fonts.value.filter(f => f.sourceContainerId === id && f.dirty.value).map(f => f.fileName.value)
+}
+
 export function removeContainer(id: string) {
   // Close all fonts that were opened from this container
   const childFontIds = fonts.value.filter(f => f.sourceContainerId === id).map(f => f.id)
@@ -588,14 +593,9 @@ export const workspaceEpoch = signal(0)
 export function importWorkspace(json: string): boolean {
   const file = parseWorkspaceFile(json)
 
-  // The workspace codepage seeds fonts that don't record their own (files
-  // exported before codepages were per font). It is not applied to fonts that
-  // do, and never remaps glyphs  —  the stored data is already laid out for it.
-  if (isCharset(file.charset)) {
-    defaultCharset.value = file.charset
-  }
-
-  const newFonts = file.fonts.map(fontFromStored)
+  // Build everything before publishing any change. Even the default codepage is autosaved.
+  const charset = isCharset(file.charset) ? file.charset : defaultCharset.value
+  const newFonts = file.fonts.map(f => fontFromStored(f, charset))
   const newContainers = file.containers.map(containerFromStored)
 
   // Remap preview font references to the fresh runtime ids (fall back to
@@ -608,36 +608,38 @@ export function importWorkspace(json: string): boolean {
   const remapFontId = (id: string | undefined) =>
     (id && idMap.get(id)) || fallbackFontId
 
-  // The stored fonts are already laid out for their codepage; restoreFonts
-  // restores each one's own without remapping any glyph data.
-  fonts.value = newFonts
-  activeFontId.value = newFonts.length > 0 ? newFonts[0].id : ''
-  containers.value = newContainers
-
-  // Window layouts and the focused window are keyed by font id, so they
-  // need the same old-id to new-id remapping as the previews
-  windowLayouts.value = remapWindowLayouts(file.layout.windows ?? {}, idMap, savedEditorKeys(file.fonts))
-  storedPreviews.value = (file.layout.previews ?? []).map(p => ({
+  const editorKeys = savedEditorKeys(file.fonts)
+  const layouts = remapWindowLayouts(file.layout.windows, idMap, editorKeys)
+  const settings = file.layout.previews.map(p => ({
     ...p,
     fontId: remapFontId(p.fontId),
     selectedFontId: p.selectedFontId ? remapFontId(p.selectedFontId) : undefined,
   }))
-  storedFocusedId.value = remapWindowKey(file.layout.focusedId ?? '', idMap) ?? ''
-  previews.value = storedPreviews.value.map(p => ({ id: p.id, fontId: p.fontId }))
+  const focusedId = remapWindowKey(file.layout.focusedId, idMap, editorKeys) ?? ''
+  const newPreviews = settings.map(p => ({ id: p.id, fontId: p.fontId }))
 
-  // Keep the runtime ID counters ahead of the restored ids so new
-  // fonts/containers/previews never collide with imported ones
+  // Keep runtime IDs ahead of imported ones before any windows remount.
   syncEditorCounter(newFonts)
-  workspaceEpoch.value++
-
   nextContainerId = 1 + newContainers.reduce((max, c) => {
     const n = parseInt(c.id.replace('container-', ''))
     return isNaN(n) ? max : Math.max(max, n)
   }, 0)
-  nextPreviewId = 1 + storedPreviews.value.reduce((max, p) => {
+  nextPreviewId = 1 + settings.reduce((max, p) => {
     const n = parseInt(p.id.replace('preview-', ''))
     return isNaN(n) ? max : Math.max(max, n)
   }, 0)
+
+  batch(() => {
+    defaultCharset.value = charset
+    fonts.value = newFonts
+    activeFontId.value = fallbackFontId
+    containers.value = newContainers
+    windowLayouts.value = layouts
+    storedPreviews.value = settings
+    storedFocusedId.value = focusedId
+    previews.value = newPreviews
+    workspaceEpoch.value++
+  })
 
   try {
     addRecipes(file.recipes)
@@ -818,6 +820,6 @@ function remapFontForCharset(font: FontInstance, oldCs: Charset, newCs: Charset)
 export {
   calcMissingMetrics, recalcMetrics, detectMetrics, glyphCount, getPixel, pixelColor, buttonPaint, newInkIndex,
   glyphAdvance, setGlyphAdvance, setPixel, isDirty, markDirty, markPropertiesDirty, saveFont,
-  resizeFont, fontToConversionData,
+  resizeFont, fontToConversionData, beginFontSave,
 } from './fontOps'
 export { glyphToText } from './glyphText'

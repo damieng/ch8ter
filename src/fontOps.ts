@@ -216,6 +216,27 @@ export function saveFont(font: FontInstance): Uint8Array {
   return snapshot
 }
 
+/**
+ * Take the download snapshot and only mark it saved if the same edits are
+ * still on screen when encoding finishes. Paint mutates the pixels in place.
+ */
+export function beginFontSave(font: FontInstance) {
+  const parts = [
+    font.fontData, font.paintVersion, font.color, font.glyphWidth, font.glyphHeight,
+    font.fileName, font.fontName, font.meta, font.glyphMeta, font.charIndex,
+    font.startChar, font.encodings, font.charset, font.populatedGlyphs,
+    font.spacing, font.tracking, font.baseline, font.ascender, font.descender,
+    font.capHeight, font.xHeight, font.numericHeight,
+  ]
+  const before = parts.map(part => part?.peek())
+  return {
+    data: fontToConversionData(font),
+    markSaved() {
+      if (parts.every((part, i) => part?.peek() === before[i])) saveFont(font)
+    },
+  }
+}
+
 /** Resize all glyphs in a font to new dimensions. */
 export function resizeFont(
   font: FontInstance,

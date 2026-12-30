@@ -92,6 +92,8 @@ export function packBmFontAtlas(data: FontWriteData, maxAtlasSize = 4096): BmFon
         placements.push({ id: item.id, x: 0, y: 0, width: 0, height: 0, xoffset: 0, yoffset: 0, xadvance: item.xadvance })
         continue
       }
+      // Starting a fresh row cannot fit a glyph wider than the atlas. Retry at the next width.
+      if (item.rect.w > scaleW) { overflow = true; break }
       if (x + item.rect.w > scaleW) {
         y += rowH
         x = 0

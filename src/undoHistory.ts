@@ -397,22 +397,42 @@ export function commitPaintStroke(font: FontInstance): boolean {
 
 // --- Advance widths ---
 
-let pendingAdvance: { font: FontInstance; index: number; before: GlyphMeta | null } | null = null
+type Advance = GlyphMeta['dwidth']
+interface AdvanceChange { index: number; before: Advance; after: Advance; superseded?: boolean }
 
-function pushAdvances(
-  font: FontInstance, name: string,
-  before: (readonly [number, GlyphMeta | null])[], after: (readonly [number, GlyphMeta | null])[],
-): UndoCommand {
-  const cmd: UndoCommand = {
+let pendingAdvance: { font: FontInstance; index: number; before: Advance } | null = null
+
+function equalAdvance(a: Advance, b: Advance) {
+  return a?.[0] === b?.[0] && a?.[1] === b?.[1]
+}
+
+function pushAdvances(font: FontInstance, name: string, changes: AdvanceChange[]): UndoCommand {
+  // Glyph Properties can change the same glyph without adding an undo step.
+  // Merge just DWIDTH into the current record, leaving later edits intact.
+  function apply(direction: 'before' | 'after') {
+    const meta = font.glyphMeta.value
+    const entries: [number, GlyphMeta | null][] = []
+    for (const change of changes) {
+      if (change.superseded) continue
+      const current = meta?.[change.index]
+      const expected = direction === 'before' ? change.after : change.before
+      if (!equalAdvance(current?.dwidth, expected)) {
+        // A later edit superseded this width. Redo must leave it alone too.
+        change.superseded = true
+        continue
+      }
+      const next = { ...current }
+      if (change[direction]) next.dwidth = change[direction]
+      else delete next.dwidth
+      entries.push([change.index, Object.keys(next).length ? next : null])
+    }
+    if (entries.length) writeGlyphMeta(font, entries)
+    markDirty(font)
+  }
+  const cmd = {
     name,
-    execute() {
-      writeGlyphMeta(font, after)
-      markDirty(font)
-    },
-    undo() {
-      writeGlyphMeta(font, before)
-      markDirty(font)
-    },
+    execute() { apply('after') },
+    undo() { apply('before') },
   }
   font.undoHistory.push(cmd)
   return cmd
@@ -420,7 +440,7 @@ function pushAdvances(
 
 /** Start dragging a glyph's advance guide, which sets it live through setGlyphAdvance. */
 export function beginAdvanceDrag(font: FontInstance, index: number) {
-  pendingAdvance = { font, index, before: font.glyphMeta.value?.[index] ?? null }
+  pendingAdvance = { font, index, before: font.glyphMeta.value?.[index]?.dwidth }
 }
 
 /** End the drag, as one undo step unless the advance is back where it was. */
@@ -429,9 +449,9 @@ export function commitAdvanceDrag(font: FontInstance) {
   pendingAdvance = null
   if (!drag || drag.font !== font) return
   const { index, before } = drag
-  const after = font.glyphMeta.value?.[index] ?? null
-  if (after?.dwidth?.[0] === before?.dwidth?.[0]) return
-  pushAdvances(font, 'Set advance', [[index, before]], [[index, after]])
+  const after = font.glyphMeta.value?.[index]?.dwidth
+  if (equalAdvance(before, after)) return
+  pushAdvances(font, 'Set advance', [{ index, before, after }])
 }
 
 /**
@@ -439,9 +459,10 @@ export function commitAdvanceDrag(font: FontInstance) {
  * indices to new advance values; glyphs without an entry keep theirs.
  */
 export function execSetAdvances(font: FontInstance, updates: Map<number, number>, name = 'Set advances') {
-  const before = [...updates.keys()].map(i => [i, font.glyphMeta.value?.[i] ?? null] as const)
-  const after = before.map(([i, meta]) => [i, { ...meta, dwidth: [updates.get(i)!, 0] } as GlyphMeta] as const)
-  pushAdvances(font, name, before, after).execute()
+  const changes = Array.from(updates, ([index, width]): AdvanceChange => ({
+    index, before: font.glyphMeta.value?.[index]?.dwidth, after: [width, 0],
+  }))
+  pushAdvances(font, name, changes).execute()
 }
 
 // --- Undo/Redo entry points ---

@@ -414,6 +414,49 @@ describe('advance widths and undo', () => {
     expect(advances(f)).toEqual([undefined, 7, 8])
   })
 
+  it('keeps properties edited on the same glyph after setting its advance', () => {
+    const f = makeFont(1)
+    execSetAdvances(f, new Map([[0, 5]]))
+    const props = { name: 'letter', bbx: [4, 6, 0, 1] as [number, number, number, number] }
+    f.glyphMeta.value = [{ ...props, dwidth: [5, 0] }]
+    undo(f)
+    expect(f.glyphMeta.value).toEqual([props])
+    expect(f.dirty.value).toBe(true)
+    redo(f)
+    expect(f.glyphMeta.value).toEqual([{ ...props, dwidth: [5, 0] }])
+  })
+
+  it('restores both advance components after a drag and keeps later properties', () => {
+    const f = makeFont(1)
+    f.glyphMeta.value = [{ dwidth: [4, 1] }]
+    beginAdvanceDrag(f, 0)
+    setGlyphAdvance(f, 0, 6)
+    commitAdvanceDrag(f)
+    f.glyphMeta.value = [{ dwidth: [6, 0], name: 'new' }]
+    undo(f)
+    expect(f.glyphMeta.value).toEqual([{ dwidth: [4, 1], name: 'new' }])
+    redo(f)
+    expect(f.glyphMeta.value).toEqual([{ dwidth: [6, 0], name: 'new' }])
+  })
+
+  it('leaves a newer DWIDTH from Glyph Properties alone', () => {
+    const f = makeFont(1)
+    execSetAdvances(f, new Map([[0, 5]]))
+    f.glyphMeta.value = [{ dwidth: [7, 0] }]
+    undo(f)
+    expect(advances(f)).toEqual([7])
+    redo(f)
+    expect(advances(f)).toEqual([7])
+
+    // Removing the width also supersedes the step, even though it matches its starting value.
+    f.glyphMeta.value = null
+    execSetAdvances(f, new Map([[0, 6]]))
+    f.glyphMeta.value = [{ name: 'letter' }]
+    undo(f)
+    redo(f)
+    expect(f.glyphMeta.value).toEqual([{ name: 'letter' }])
+  })
+
   it('makes one step of dragging the guide', () => {
     const f = makeFont(2)
     beginAdvanceDrag(f, 1)

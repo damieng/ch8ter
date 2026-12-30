@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   activeFontId, addFont, createFont, glyphCount, removeAllFonts, switchCharset, defaultCharset,
-  removeAllFontsAndContainers, fonts,
+  removeAllFontsAndContainers, fonts, unsavedContainerFonts,
   exportWorkspace, importWorkspace, addContainer, createContainerId, containers,
   previews, windowLayouts, updateWindowLayout, openPreview,
   openGlyphEditor, openNewGlyphEditor, closePinnedEditor, storedFocusedId, workspaceEpoch, recordGlyphClick, completeGlyphDoubleClick,
@@ -91,6 +91,21 @@ describe('charset switching', () => {
 
     expect(defaultCharset.value).toBe('amiga')
     expect(createFont(new Uint8Array(8)).charset.value).toBe('amiga')
+  })
+})
+
+describe('container close confirmation', () => {
+  it('lists all unsaved children and excludes clean or unrelated fonts', () => {
+    removeAllFontsAndContainers()
+    const id = createContainerId()
+    for (const name of ['first', 'clean', 'second', 'unrelated']) {
+      const font = createFont(undefined, name)
+      font.sourceContainerId = name === 'unrelated' ? createContainerId() : id
+      addFont(font)
+      if (name !== 'clean') execSetAdvances(font, new Map([[0, 5]]))
+    }
+    expect(unsavedContainerFonts(id)).toEqual(['first', 'second'])
+    expect(unsavedContainerFonts(createContainerId())).toEqual([])
   })
 })
 
@@ -247,6 +262,40 @@ describe('workspace export/import', () => {
     const { recipes: _, ...older } = JSON.parse(json)
     expect(importWorkspace(JSON.stringify(older))).toBe(true)
     expect(loadRecipes()).toHaveLength(2)
+  })
+
+  it('leaves open work, autosave and the default codepage intact when an import fails', () => {
+    const current = createFont()
+    addFont(current)
+    execSetAdvances(current, new Map([[0, 5]]))
+    openPreview(current.id)
+    defaultCharset.value = 'zx'
+    const saved = localStorage.getItem('ch8ter-fonts')
+    const epoch = workspaceEpoch.value
+    const file = { ...JSON.parse(exportWorkspace()), charset: 'cp437', fonts: [] }
+    for (const invalid of [
+      { fonts: {} }, { containers: null }, { layout: { previews: {} } },
+      { layout: { previews: [{}] } }, { layout: { focusedId: 3 } },
+      { containers: [{ fonts: [] }] }, { fonts: [{ fileName: 'bad', fontData: '!!!', startChar: 32 }] },
+    ]) {
+      expect(() => importWorkspace(JSON.stringify({ ...file, ...invalid }))).toThrow()
+      expect(fonts.value[0]).toBe(current)
+      expect(previews.value[0].fontId).toBe(current.id)
+      expect(localStorage.getItem('ch8ter-fonts')).toBe(saved)
+      expect(defaultCharset.value).toBe('zx')
+      expect(workspaceEpoch.value).toBe(epoch)
+    }
+  })
+
+  it('uses the imported codepage for older fonts without one', () => {
+    addFont(createFont())
+    const file = JSON.parse(exportWorkspace())
+    delete file.fonts[0].charset
+    file.charset = 'cpm'
+    defaultCharset.value = 'zx'
+    importWorkspace(JSON.stringify(file))
+    expect(fonts.value[0].charset.value).toBe('cpm')
+    expect(defaultCharset.value).toBe('cpm')
   })
 
   it('rejects JSON that is not a workspace file', () => {

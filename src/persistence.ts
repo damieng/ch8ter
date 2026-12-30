@@ -5,7 +5,7 @@ import type { FontMeta, GlyphMeta } from './fileFormats/bdfParser'
 import type { FontInstance, SavedShape, SpacingMode } from './fontModel'
 import { createFont } from './fontModel'
 import type { FontContainer, ContainerMeta } from './store'
-import { isCharset } from './charsets'
+import { type Charset, isCharset } from './charsets'
 import { type OpenVariant, type Recipe, readRecipes, upgradeRecipe, validSettings } from './recipes'
 import { glyphByteSize } from './bitUtils'
 import { type FontColor, type PaletteColor, type Swatches, indexBits, packIndices, unpackIndices } from './fontColor'
@@ -289,7 +289,7 @@ function setAside(key: string, damaged: unknown, names: string[]) {
 // --- Font persistence ---
 
 /** Rebuild a FontInstance from its stored form. */
-export function fontFromStored(s: StoredFont): FontInstance {
+export function fontFromStored(s: StoredFont, fallbackCharset?: Charset): FontInstance {
   const data = fromBase64(s.fontData)
   const font = createFont(
     data,
@@ -305,7 +305,7 @@ export function fontFromStored(s: StoredFont): FontInstance {
       spacing: s.spacing ?? 'monospace',
       tracking: s.tracking ?? 0,
       // Saved before codepages were per font: fall back to the remembered default
-      charset: isCharset(s.charset) ? s.charset : undefined,
+      charset: isCharset(s.charset) ? s.charset : fallbackCharset,
       color: fromStoredColor(s.color, data.length, s.glyphWidth ?? 8, s.glyphHeight ?? 8),
     },
   )
@@ -532,13 +532,29 @@ export function parseWorkspaceFile(json: string): WorkspaceFile {
   if (file.version > 1) {
     throw new Error(`Workspace file version ${file.version} is newer than this app supports`)
   }
+  // An invalid list must never be treated as a request to replace the workspace with an empty one.
+  if (!Array.isArray(file.fonts) || !Array.isArray(file.containers) ||
+      file.fonts.some((f: StoredFont) => typeof f?.fileName !== 'string' || typeof f.fontData !== 'string' || !Number.isInteger(f.startChar)) ||
+      file.containers.some((c: StoredContainer) => typeof c?.id !== 'string' || typeof c.fileName !== 'string' || !Array.isArray(c.fonts))) {
+    throw new Error('Invalid workspace fonts or containers')
+  }
+  const layout = file.layout ?? {}
+  const { windows = {}, previews = [], focusedId = '' } = layout
+  if (typeof layout !== 'object' || Array.isArray(layout) ||
+      !windows || typeof windows !== 'object' || Array.isArray(windows) ||
+      Object.values(windows).some(rect => !rect || typeof rect !== 'object' || Array.isArray(rect)) ||
+      typeof focusedId !== 'string' || !Array.isArray(previews) ||
+      previews.some((p: StoredPreview) => typeof p?.id !== 'string' || typeof p.fontId !== 'string' ||
+        (p.textKey != null && typeof p.textKey !== 'string'))) {
+    throw new Error('Invalid workspace window or preview layout')
+  }
   return {
     app: 'ch8ter',
     version: 1,
     exported: typeof file.exported === 'string' ? file.exported : '',
-    fonts: Array.isArray(file.fonts) ? file.fonts : [],
-    containers: Array.isArray(file.containers) ? file.containers : [],
-    layout: file.layout && typeof file.layout === 'object' ? file.layout : { windows: {}, previews: [], focusedId: '' },
+    fonts: file.fonts,
+    containers: file.containers,
+    layout: { windows, previews, focusedId },
     charset: typeof file.charset === 'string' ? file.charset : undefined,
     recipes: readRecipes(file.recipes),
   }
