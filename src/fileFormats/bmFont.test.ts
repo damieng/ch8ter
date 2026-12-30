@@ -136,6 +136,14 @@ describe('bmFontWriter', () => {
     expect(desc.chars[1].xadvance).toBe(9)
   })
 
+  it('fits a wide, shallow glyph even when the area estimate is too small', () => {
+    const data = { ...makeWriteData(), glyphWidth: 32, glyphHeight: 1, glyphCount: 1, fontData: new Uint8Array(4).fill(255) }
+    const atlas = packBmFontAtlas(data)
+    expect(atlas.scaleW).toBeGreaterThanOrEqual(32)
+    expect(renderAtlas(data, atlas).pixels.filter(Boolean)).toHaveLength(32)
+    expect(() => packBmFontAtlas(data, 16)).toThrow(/maximum size/)
+  })
+
   it('renders atlas pixels at the placed positions', () => {
     const data = makeWriteData()
     const atlas = packBmFontAtlas(data)

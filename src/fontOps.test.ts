@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   glyphCount, getPixel, setPixel, glyphAdvance, setGlyphAdvance,
   isDirty, markDirty, saveFont, resizeFont, calcMissingMetrics, recalcMetrics,
-  fontToConversionData, detectMetrics, buttonPaint,
+  fontToConversionData, detectMetrics, buttonPaint, beginFontSave, markPropertiesDirty,
 } from './fontOps'
+import { saveFontFileAsync } from './fontSave'
 import { glyphToText } from './glyphText'
 import { createFont } from './fontModel'
 import { bpr } from './bitUtils'
@@ -12,6 +13,49 @@ import { bpr } from './bitUtils'
 function makeFont(count = 96, start = 32, w = 8, h = 8) {
   return createFont(new Uint8Array(count * h * bpr(w)), 'test.bin', start, w, h)
 }
+
+describe('finishing a font download', () => {
+  it('keeps a newer advance unsaved while WOFF is being compressed', async () => {
+    const f = makeFont()
+    f.spacing.value = 'proportional'
+    setGlyphAdvance(f, 0, 5)
+    const { data, markSaved } = beginFontSave(f)
+    const pending = saveFontFileAsync('woff', data)
+    setGlyphAdvance(f, 0, 7)
+    await pending
+    markSaved()
+    expect(data.glyphMeta?.[0]?.dwidth).toEqual([5, 0])
+    expect(f.dirty.value).toBe(true)
+    expect(f.savedShape.value.glyphMeta).toBeNull()
+  })
+
+  it('keeps changes to properties, metrics, colors and in-place paint unsaved', () => {
+    const f = makeFont()
+    for (const edit of [
+      () => { f.fontName.value = 'Edited' },
+      () => { f.baseline.value-- },
+      () => { f.color.value = { pixels: new Uint8Array(96 * 64), palette: [{ rgba: 0 }, { rgba: 255 }] } },
+      () => { setPixel(f, 0, 0, 0, true) },
+    ]) {
+      markPropertiesDirty(f)
+      const { markSaved } = beginFontSave(f)
+      edit()
+      markSaved()
+      expect(f.dirty.value).toBe(true)
+      expect(f.unsavedProps.value).toBe(true)
+    }
+  })
+
+  it('marks an unchanged export saved even when the selection moves', () => {
+    const f = makeFont()
+    setGlyphAdvance(f, 0, 5)
+    const { markSaved } = beginFontSave(f)
+    f.selectedGlyphs.value = new Set([1])
+    markSaved()
+    expect(f.dirty.value).toBe(false)
+    expect(isDirty(f)).toBe(false)
+  })
+})
 
 /** Blank font in test data. */
 describe('isDirty / markDirty / saveFont', () => {
