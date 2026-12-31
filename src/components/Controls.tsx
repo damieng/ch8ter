@@ -19,8 +19,8 @@ export function ControlGroup({ surface, label, layout, end, children }: {
   )
 }
 
-export function ExternalLink({ href }: { href: string }) {
-  return <a class="control-link" href={href} target="_blank" rel="noopener noreferrer">{href}</a>
+export function ExternalLink({ href, children }: { href: string; children?: ComponentChildren }) {
+  return <a class="control-link" href={href} target="_blank" rel="noopener noreferrer">{children ?? href}</a>
 }
 
 export function ControlDivider() {
@@ -107,6 +107,54 @@ export function MenuItem({ children, onSelect, onPoint, shortcut, selected, labe
       {children}
       {shortcut && <span class="control-shortcut">{shortcut}</span>}
     </Button>
+  )
+}
+
+/** Sections of a panel, of which one shows at a time. The children are the section that is picked. */
+export function Tabs<T extends string>({ id, label, value, tabs, height, onChange, children }: {
+  id: string
+  label: string
+  value: T
+  tabs: readonly { value: T; label: string }[]
+  /** The same for every section, in pixels. Longer ones scroll. */
+  height: number
+  onChange: (value: T) => void
+  children: ComponentChildren
+}) {
+  function handlePanelKeyDown(e: KeyboardEvent) {
+    // Keys that scroll do not reach the glyph shortcuts
+    if (/^(Arrow|Page|Home$|End$)/.test(e.key)) e.stopPropagation()
+  }
+
+  function handleKeyDown(e: JSX.TargetedKeyboardEvent<HTMLElement>) {
+    const index = tabs.findIndex(tab => tab.value === value)
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    // The arrow keys also shift the pixels of a glyph
+    e.stopPropagation()
+    const to = (next + tabs.length) % tabs.length
+    onChange(tabs[to].value);
+    (e.currentTarget.children[to] as HTMLElement).focus()
+  }
+
+  return (
+    <>
+      <div role="tablist" aria-label={label} class="control-tabs" onKeyDown={handleKeyDown}>
+        {tabs.map(tab => (
+          <button key={tab.value} type="button" role="tab" id={`${id}-${tab.value}`} class="control-tab"
+            aria-selected={tab.value === value} aria-controls={`${id}-panel`} tabIndex={tab.value === value ? 0 : -1}
+            onClick={() => onChange(tab.value)}>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {/* A new element for each section, so that it starts at the top */}
+      <div key={value} role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${value}`} tabIndex={0}
+        class="control-tab-panel" style={{ height }} onKeyDown={handlePanelKeyDown}>
+        {children}
+      </div>
+    </>
   )
 }
 

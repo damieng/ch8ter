@@ -70,11 +70,11 @@ export function App() {
       <Fragment key={workspaceEpoch.value}>
       {/* App pane */}
       <BasePane
-        kind="workspace" title={{ text: 'Ch8ter' }} titleActions={<AppTitleActions />}
+        kind="workspace" title={{ text: 'Ch8ter', detail: 'Online Bitmap Font Editor' }} titleActions={<AppTitleActions />}
         windowId="ch8ter"
         initialX={16}
         initialY={16}
-        initialW={420}
+        initialW={Math.min(420, window.innerWidth - 32)}
         zIndex={getZIndex('ch8ter')}
         icon={<Type size={22} />}
         iconLabel="Ch8ter"
@@ -129,7 +129,7 @@ export function App() {
           <BasePane
             kind="font" title={() => ({ text: `Font — ${font.fileName.value}`, detail: `(${font.spacing.value})` })}
             windowId={`grid-${font.id}`}
-            initialX={420 + i * 30}
+            initialX={444 + i * 30}
             initialY={16 + i * 30}
             initialW={700}
             initialH={600}
