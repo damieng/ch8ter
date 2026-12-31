@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
 import { FilePlus, FolderOpen, PencilRuler, CircleHelp } from "lucide-preact"
+import { IS_MAC, shortcutKeys } from "../shortcuts"
 import { theme, toggleTheme } from "../theme"
 import {
   openFont,
@@ -125,18 +126,19 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.lha .lzh .zip .rar', name: 'Archives (pick files to open)' },
 ]
 
+/** Alternatives are separated by a comma. `Mod` is Command on a Mac and Ctrl elsewhere. */
 const HOTKEYS: { key: string; desc: string }[] = [
-  { key: 'Ctrl+Z', desc: 'Undo' },
-  { key: 'Ctrl+Y', desc: 'Redo' },
-  { key: 'Ctrl+A', desc: 'Select all glyphs' },
-  { key: 'Ctrl+C', desc: 'Copy glyph' },
-  { key: 'Ctrl+X', desc: 'Cut glyph' },
-  { key: 'Ctrl+V', desc: 'Paste glyph' },
+  { key: 'Mod+Z', desc: 'Undo' },
+  { key: IS_MAC ? 'Mod+Shift+Z' : 'Mod+Y, Mod+Shift+Z', desc: 'Redo' },
+  { key: 'Mod+A', desc: 'Select all glyphs' },
+  { key: 'Mod+C', desc: 'Copy glyph' },
+  { key: 'Mod+X', desc: 'Cut glyph' },
+  { key: 'Mod+V', desc: 'Paste glyph' },
   { key: 'Delete', desc: 'Delete selected glyphs' },
-  { key: '↑ ↓ ← →', desc: '↑ ↓ ← →' },
-  { key: 'Ctrl+↑ ↓ ← →', desc: 'Navigate glyph grid' },
-  { key: 'Ctrl/Alt+Click', desc: 'Pick a color for that mouse button in the pixel editor' },
-  { key: 'Ctrl+Shift+Drag', desc: 'Erase in the pixel editor' },
+  { key: '↑ ↓ ← →', desc: 'Shift glyph pixels' },
+  { key: 'Mod+↑ ↓ ← →', desc: 'Navigate glyph grid' },
+  { key: IS_MAC ? 'Alt+Click' : 'Mod+Click, Alt+Click', desc: 'Pick a color for that mouse button in the pixel editor' },
+  { key: 'Mod+Shift+Drag', desc: 'Erase in the pixel editor' },
   { key: 'A-Z, 0-9', desc: 'Jump to that glyph' },
 ]
 
@@ -790,10 +792,10 @@ export function AppPane() {
                       {h.key.split(', ').map((combo, ci) => (
                         <span key={ci}>
                           {ci > 0 && <span class="text-gray-400 mx-1">/</span>}
-                          {combo.split('+').map((k, j) => (
+                          {shortcutKeys(combo).map((k, j) => (
                             <span key={j}>
-                              {j > 0 && <span class="text-gray-400 mx-0.5">+</span>}
-                              <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-gray-600 font-mono text-[10px] shadow-sm">{k.trim()}</kbd>
+                              {j > 0 && <span class="text-gray-400 mx-0.5">{IS_MAC ? '' : '+'}</span>}
+                              <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-gray-600 font-mono text-[10px] shadow-sm">{k}</kbd>
                             </span>
                           ))}
                         </span>

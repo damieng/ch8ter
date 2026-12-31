@@ -98,18 +98,18 @@ Variable fonts are saved without color. All options use the font's character map
 - Interactive pixel editor opens on glyph click and follows the selection. Double-click a glyph to open another editor and leave the first on its glyph
 - Drawing tools: pencil, line, rectangle, ellipse and flood fill (Shift fills shapes)
 - Paint in color: choose **Color** when creating a font, or **Color** in **Tools → Restyle Font...** to open a color copy of a one-color font. Its shapes stay in the text color until you paint them. **Mono** there opens a one-color copy of a color font. The two swatches in the pixel editor's toolbar are the colors of the left and right mouse buttons, and the arrows between them swap the two. The right button erases until you give it a color
-- Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Ctrl+click or Alt+click picks one for that mouse button. Picking a transparent pixel makes the button erase
+- Open a swatch to choose one of the font's colors, with those you drew with last first, or mix any other with lightness, chroma, hue and opacity ([OKLCH](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)) sliders. A new color joins the palette when you first draw with it. The eyedropper beside the colors takes the color of the next pixel you click in any pixel editor, and Ctrl+click or Alt+click (Option+click on a Mac) picks one for that mouse button. Picking a transparent pixel makes the button erase
 - Choose a palette to draw from in the font window's **Palette** menu, which color fonts have: any color, or those of a machine such as the Commodore 64 or ZX Spectrum. Colors the font has already change to the nearest in it, as one undo step, and the color swatches offer the rest. Machine colors are arranged with the grays first, then by hue from dark to light, and large palettes show a column for each hue. A palette from a file keeps its own order. Colors only join the font when you draw with them. The magnet in a swatch changes a color you mixed to the nearest one. The ZX Spectrum Next has 512 colors, too many to list, so with its palette the sliders snap to the nearest one as you move them. A font holds up to 255 colors
 - **Load Palette...** in the same menu opens GIMP (`.gpl`), JASC and Windows (`.pal`), Photoshop (`.act`), Lospec (`.hex`) and Paint.NET (`.txt`) palettes, and the bare `.pal` files that console emulators use. **Save Palette** writes `.gpl`, `.pal` or `.hex`. These files don't keep opacity
-- Starting on a pixel that already has the button's color erases it. The checkered swatch erases, and so does holding Ctrl+Shift with either button and any tool. Fill replaces one connected color
+- Starting on a pixel that already has the button's color erases it. The checkered swatch erases, and so does holding Ctrl+Shift (Command+Shift on a Mac) with either button and any tool. Fill replaces one connected color
 - Adjustable zoom on both the pixel editor and the character grid
 - Per-glyph transforms: flip horizontal/vertical, rotate CW/CCW, invert, shift in all directions, center horizontally
-- Multi-select glyphs with click, Shift+click range, Ctrl+click toggle
+- Multi-select glyphs with click, Shift+click range, Ctrl+click (Command+click on a Mac) toggle
 - Quick select by category: all, numbers, uppercase, lowercase, symbols, invert selection
 - **Filter** hides empty glyphs, those outside the character set, or both
 - Batch transforms on entire selections
 - Clipboard support: copy/paste/cut glyph data as ASCII art. A color glyph lists its colors below the art. Pasting it into another font uses that font's nearest colors, and pasting a mono glyph into a color font uses the current color
-- Undo/redo with up to 100 steps per font (Ctrl+Z / Ctrl+Y) plus a browsable undo history
+- Undo/redo with up to 100 steps per font (Ctrl+Z / Ctrl+Y, or ⌘Z / ⇧⌘Z on a Mac) plus a browsable undo history
 - Metric guidelines in the editor: baseline, ascender, cap height, x-height, numeric height, descender. Set them by hand or detect them from the glyphs
 - View and edit the properties of a font and its glyphs, such as names and the original metrics
 - Compare any two open fonts glyph-by-glyph with difference highlighting
@@ -133,7 +133,7 @@ Variable fonts are saved without color. All options use the font's character map
   - **Spacing** can stay, become proportional, or become monospace at a chosen width, aligned left, center or right. **Monospace** also places every glyph again in a font that already is, which makes room for a shadow
   - **Expand as necessary** makes the cell wide and tall enough for every changed glyph. Without it a monospace cell keeps its size and cuts off what doesn’t fit
   - **Colors** are chosen by what the steps need, or set to **Mono** or **Color**. **Anti-alias** smooths slopes and strokes with translucent shades, from crisp at 10% to soft at 100%, and allows weight in quarter pixels. Above 50% straight edges soften a little too. Shades of the text color save as 4 bit grayscale BDF and YAFF
-- **Recipes** keep the steps and settings in the browser to use on other fonts, and name the copy. Arcade Title, Racer, Fighter, Chrome, Starship, Steel, Blue Steel, Goblin, Neon Sign, Inkwell, Comic Book, Ember, Bubblegum, Slime, Candy Cane, Frost and Sunset are built in. The menu shows “Az” from the font as every recipe draws it, and the preview shows the one you point at. Yours come after the built-in ones. The last 8 you created a variant with that aren't saved are below them. The disk icon beside the menu has the commands for them. After changing one of yours, save over it there, or save it as another. **New Recipe** clears the steps and settings. Ctrl+Z brings back a recipe you just deleted, and the undo history of the font lists it. **Export Recipes** saves one or all of yours as a file to share, and **Import Recipes...** adds those in a recipe or workspace file. It never replaces one you have: a different recipe of the same name gets a number
+- **Recipes** keep the steps and settings in the browser to use on other fonts, and name the copy. Arcade Title, Racer, Fighter, Chrome, Starship, Steel, Blue Steel, Goblin, Neon Sign, Inkwell, Comic Book, Ember, Bubblegum, Slime, Candy Cane, Frost and Sunset are built in. The menu shows “Az” from the font as every recipe draws it, and the preview shows the one you point at. Yours come after the built-in ones. The last 8 you created a variant with that aren't saved are below them. The disk icon beside the menu has the commands for them. After changing one of yours, save over it there, or save it as another. **New Recipe** clears the steps and settings. Ctrl+Z (⌘Z on a Mac) brings back a recipe you just deleted, and the undo history of the font lists it. **Export Recipes** saves one or all of yours as a file to share, and **Import Recipes...** adds those in a recipe or workspace file. It never replaces one you have: a different recipe of the same name gets a number
 - Resize all glyphs with configurable anchor (top/center/bottom, left/center/right)
 - Copy uppercase to lowercase, or lowercase to uppercase
 
@@ -185,20 +185,23 @@ Choose **Color → All Colors** to import a color font. This is selected for you
 
 ### Keyboard shortcuts
 
-| Key | Action |
-|-----|--------|
-| Ctrl+A | Select all glyphs |
-| Ctrl+Z | Undo |
-| Ctrl+Y | Redo |
-| Ctrl+C | Copy glyph as ASCII art |
-| Ctrl+V | Paste glyph from ASCII art |
-| Ctrl+X | Cut glyph |
-| Ctrl+Arrow | Navigate between glyphs in the grid |
-| Arrow keys | Shift active glyph pixels in that direction |
-| Delete | Delete the selected glyphs |
-| Ctrl+Click or Alt+Click | Pick a color for that mouse button from a color font in the pixel editor |
-| Ctrl+Shift+Drag | Erase in the pixel editor |
-| Any character | Jump to that glyph in the grid |
+The app shows the keys of the platform it runs on.
+
+| Windows and Linux | Mac | Action |
+|-----|-----|--------|
+| Ctrl+A | ⌘A | Select all glyphs |
+| Ctrl+Z | ⌘Z | Undo |
+| Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
+| Ctrl+C | ⌘C | Copy glyph as ASCII art |
+| Ctrl+V | ⌘V | Paste glyph from ASCII art |
+| Ctrl+X | ⌘X | Cut glyph |
+| Ctrl+Arrow | ⌘ Arrow | Navigate between glyphs in the grid |
+| Arrow keys | Arrow keys | Shift active glyph pixels in that direction |
+| Delete | ⌫ | Delete the selected glyphs |
+| Ctrl+Click or Alt+Click | ⌥ Click | Pick a color for that mouse button from a color font in the pixel editor |
+| Right button | Right button or ⌃ Click | Draw with the right button's color in the pixel editor |
+| Ctrl+Shift+Drag | ⇧⌘ Drag | Erase in the pixel editor |
+| Any character | Any character | Jump to that glyph in the grid |
 
 ## CLI
 

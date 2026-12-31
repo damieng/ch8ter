@@ -9,6 +9,7 @@ import { visibleGlyphIndices } from '../glyphVisibility'
 import { execClearGlyph, execDeleteSelection, execPasteGlyph, execTransformGlyph, isEditing, undo, redo } from '../undoHistory'
 import { COLOR_SYSTEMS } from '../colorSystems'
 import { GlyphTile } from '../components/GlyphTile'
+import { historyKey, isDeleteKey, modKey } from '../shortcuts'
 import { isDialogOpen } from '../components/DialogOverlay'
 import { SaveBar } from '../components/Toolbar'
 import { ToolsDropdown } from '../components/ToolsDropdown'
@@ -164,13 +165,13 @@ export function FontPane({ font }: Props) {
             active={i === activeIdx}
             muted={csFilter != null && !csFilter(i)}
             onClick={(e: MouseEvent) => {
-              const plain = !e.shiftKey && !(e.ctrlKey || e.metaKey)
+              const plain = !e.shiftKey && !modKey(e)
               // First click of a (double-)click: remember what the tracking
               // editor was showing, so a double-click can leave it pinned there.
               if (e.detail <= 1) {
                 recordGlyphClick(font, e.clientX, e.clientY, font.lastClickedGlyph.value, font.editorOpen.value)
               }
-              selectGlyph(font, i, e.shiftKey, e.ctrlKey || e.metaKey)
+              selectGlyph(font, i, e.shiftKey, modKey(e))
               activeFontId.value = font.id
               if (plain && e.detail === 2) {
                 if (!completeGlyphDoubleClick(font, e.clientX, e.clientY)) openGlyphEditor(font)
@@ -196,34 +197,30 @@ export function FontPane({ font }: Props) {
       if (e.defaultPrevented || target.closest('[role="dialog"], [role="combobox"], [data-surface="popup"], [data-surface="desktop"], [data-surface="variant"]')) return
       const tag = target.tagName
       if (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return
-      const ctrl = e.ctrlKey || e.metaKey
+      const mod = modKey(e)
       // Choosing a tool or color leaves its radio button focused, which has no use for shortcuts
       const radio = target instanceof HTMLInputElement && target.type === 'radio'
-      if ((tag === 'INPUT' && !(radio && ctrl)) || tag === 'SELECT' || tag === 'TEXTAREA') return
+      if ((tag === 'INPUT' && !(radio && mod)) || tag === 'SELECT' || tag === 'TEXTAREA') return
 
       const active = font.lastClickedGlyph.value
       // toLowerCase so shortcuts work with CapsLock or Shift held (key becomes 'Z')
       const key = e.key.toLowerCase()
 
-      if (ctrl && key === 'z') {
-        undo(font)
+      const direction = historyKey(e)
+      if (direction) {
+        if (direction === 'undo') undo(font)
+        else redo(font)
         e.preventDefault()
         return
       }
 
-      if (ctrl && key === 'y') {
-        redo(font)
-        e.preventDefault()
-        return
-      }
-
-      if (ctrl && key === 'a') {
+      if (mod && key === 'a') {
         selectAll(font)
         e.preventDefault()
         return
       }
 
-      if (ctrl && key === 'c') {
+      if (mod && key === 'c') {
         const text = glyphToText(font, active)
         // Clipboard API is unavailable in non-secure contexts and can reject
         // on denied permission; don't crash the handler or leak rejections.
@@ -234,7 +231,7 @@ export function FontPane({ font }: Props) {
         return
       }
 
-      if (ctrl && key === 'x') {
+      if (mod && key === 'x') {
         const text = glyphToText(font, active)
         try {
           navigator.clipboard?.writeText(text).catch(() => {})
@@ -244,7 +241,7 @@ export function FontPane({ font }: Props) {
         return
       }
 
-      if (ctrl && key === 'v') {
+      if (mod && key === 'v') {
         try {
           navigator.clipboard?.readText().then(text => {
             execPasteGlyph(font, active, text)
@@ -254,14 +251,16 @@ export function FontPane({ font }: Props) {
         return
       }
 
-      if (e.key === 'Delete') {
+      if (isDeleteKey(e)) {
         execDeleteSelection(font)
         e.preventDefault()
         return
       }
 
-      // Ctrl+Arrow: navigate glyphs in the grid
-      if (ctrl && e.key.startsWith('Arrow')) {
+      // Ctrl or Command with an arrow: navigate glyphs in the grid
+      if (mod && e.key.startsWith('Arrow')) {
+        // Even with nowhere to go, as browsers on a Mac leave the page for Command+Left
+        e.preventDefault()
         const nav = gridNavRef.current
         const slot = nav.visibleIndices.indexOf(active)
         if (slot < 0) return
@@ -273,7 +272,6 @@ export function FontPane({ font }: Props) {
         if (newSlot >= 0 && newSlot < nav.visibleCount) {
           selectGlyph(font, nav.visibleIndices[newSlot], false, false)
         }
-        e.preventDefault()
         return
       }
 
@@ -282,7 +280,7 @@ export function FontPane({ font }: Props) {
         ArrowUp: shiftUp, ArrowDown: shiftDown,
         ArrowLeft: shiftLeft, ArrowRight: shiftRight,
       }
-      if (shiftMap[e.key]) {
+      if (shiftMap[e.key] && !e.ctrlKey && !e.metaKey) {
         execTransformGlyph(font, active, shiftMap[e.key], 'Shift')
         e.preventDefault()
         return

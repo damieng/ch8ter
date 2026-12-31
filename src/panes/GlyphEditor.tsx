@@ -1,6 +1,6 @@
 import { TransformButtons } from '../components/TransformButtons'
 import { Button, Choice, ControlDivider, ControlGroup } from '../components/Controls'
-import { PaintColors, holdsEyedropper, pickPaint, picking } from '../components/PaintColors'
+import { PaintColors, holdsEraser, holdsEyedropper, pickPaint, picking } from '../components/PaintColors'
 import { useId, useRef, useEffect, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { Pencil, Slash, Square, Circle, PaintBucket, Info } from 'lucide-preact'
@@ -10,6 +10,7 @@ import { getCharMetrics, Metric } from '../charMetrics'
 import { CHECKER_CSS } from '../checkerboard'
 import { entryStyle } from '../fontColor'
 import { execUsePaint, noteColorUse } from '../palette'
+import { mouseButton } from '../shortcuts'
 import { linePixels, rectPixels, ellipsePixels, floodFill } from '../glyphShapes'
 import { GlyphPropertiesDialog } from '../dialogs/GlyphPropertiesDialog'
 
@@ -95,11 +96,11 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     return ink
   }
 
-  /** Starting on the button's own color erases it, as does Ctrl+Shift anywhere. */
+  /** Starting on the button's own color erases it, as do the eraser keys anywhere. */
   function strokeColor(x: number, y: number, e: MouseEvent): number {
-    const button = PAINT_BUTTONS[e.button as 0 | 2]
+    const button = PAINT_BUTTONS[mouseButton(e) as 0 | 2]
     stroke.current = { button: e.button, added: false }
-    if (e.ctrlKey && e.shiftKey || buttonPaint(font, button) === pixelColor(font, idx, x, y)) return 0
+    if (holdsEraser(e) || buttonPaint(font, button) === pixelColor(font, idx, x, y)) return 0
     const { ink, added } = execUsePaint(font, button)
     stroke.current.added = added
     return ink
@@ -111,13 +112,13 @@ export function GlyphEditor({ font, glyph }: { font: FontInstance; glyph?: numbe
     // open the extra editor rather than painting
     if (completeGlyphDoubleClick(font, e.clientX, e.clientY)) return
     if (!(e.button in PAINT_BUTTONS) || painting.current !== null) return
-    blockMenu.current = e.button === 2
+    blockMenu.current = mouseButton(e) === 2
     const target = picking.value
     if (target) {
       pickPaint(target.font, target.button, font, pixelColor(font, idx, x, y))
       picking.value = null
     } else if (color && holdsEyedropper(e)) {
-      pickPaint(font, PAINT_BUTTONS[e.button as 0 | 2], font, pixelColor(font, idx, x, y))
+      pickPaint(font, PAINT_BUTTONS[mouseButton(e) as 0 | 2], font, pixelColor(font, idx, x, y))
     } else handleCell(x, y, e)
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bpr, getBit, setBit } from './bitUtils'
-import { holdsEyedropper, pickPaint } from './components/PaintColors'
+import { holdsEraser, holdsEyedropper, pickPaint } from './components/PaintColors'
 import { execFillSpecial, specialGlyphs } from './fillSpecial'
 import { snapColor } from './fontColor'
 import { floodFill } from './glyphShapes'
@@ -148,11 +148,22 @@ describe('a color for each mouse button', () => {
 
   it('picks with Ctrl or Alt held, but not Ctrl+Shift, which erases', () => {
     const keys = { ctrlKey: false, shiftKey: false, altKey: false }
-    expect(holdsEyedropper(keys)).toBe(false)
-    expect(holdsEyedropper({ ...keys, shiftKey: true })).toBe(false)
-    expect(holdsEyedropper({ ...keys, ctrlKey: true })).toBe(true)
-    expect(holdsEyedropper({ ...keys, altKey: true })).toBe(true)
-    expect(holdsEyedropper({ ...keys, ctrlKey: true, shiftKey: true })).toBe(false)
+    expect(holdsEyedropper(keys, false)).toBe(false)
+    expect(holdsEyedropper({ ...keys, shiftKey: true }, false)).toBe(false)
+    expect(holdsEyedropper({ ...keys, ctrlKey: true }, false)).toBe(true)
+    expect(holdsEyedropper({ ...keys, altKey: true }, false)).toBe(true)
+    expect(holdsEyedropper({ ...keys, ctrlKey: true, shiftKey: true }, false)).toBe(false)
+    expect(holdsEraser({ ...keys, metaKey: false, ctrlKey: true, shiftKey: true }, false)).toBe(true)
+  })
+
+  it('picks with Option on a Mac and erases with Command+Shift, leaving Ctrl as the right button', () => {
+    const keys = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }
+    expect(holdsEyedropper({ ...keys, altKey: true }, true)).toBe(true)
+    expect(holdsEyedropper({ ...keys, ctrlKey: true }, true)).toBe(false)
+    const erasing = { ...keys, metaKey: true, shiftKey: true }
+    expect(holdsEyedropper(erasing, true)).toBe(false)
+    expect(holdsEraser(erasing, true)).toBe(true)
+    expect(holdsEraser({ ...keys, ctrlKey: true, shiftKey: true }, true)).toBe(false)
   })
 
   it('adds a new color when it is painted, as part of the same undo step', () => {
