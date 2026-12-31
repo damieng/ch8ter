@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import ts from 'typescript'
-import { Button, Choice, MenuItem } from './components/Controls'
+import { Button, Choice, MenuItem, Tabs } from './components/Controls'
 import { SortHeader } from './components/TableControls'
 import { Dropdown, Select } from './components/Dropdown'
 import { TitleBar, fullTitle } from './components/TitleBar'
@@ -60,6 +60,35 @@ describe('control semantics', () => {
     expect(radio.type).toBe('input')
     expect(radio.props).toMatchObject({ name: 'tools', type: 'radio', checked: true, 'aria-label': 'Line' })
     expect(Button({ label: 'Invert pixels', pressed: false }).props['aria-pressed']).toBe(false)
+  })
+})
+
+describe('tabs', () => {
+  const tabs = ['a', 'b', 'c'].map(value => ({ value, label: value.toUpperCase() }))
+  const list = (value: string, onChange = vi.fn()) =>
+    Tabs({ id: 'help', label: 'Help', value, tabs, height: 100, onChange, children: 'Panel' }).props.children[0].props
+
+  it('puts only the picked tab in the tab order', () => {
+    const items = list('b').children.map((tab: { props: object }) => tab.props)
+    expect(items.map((p: { tabIndex: number }) => p.tabIndex)).toEqual([-1, 0, -1])
+    expect(items[1]).toMatchObject({ role: 'tab', 'aria-selected': true, 'aria-controls': 'help-panel' })
+  })
+
+  it('moves with the arrow keys, around the ends, without reaching the glyph shortcuts', () => {
+    const press = (value: string, key: string) => {
+      const onChange = vi.fn()
+      const focus = vi.fn()
+      const event = { key, preventDefault: vi.fn(), stopPropagation: vi.fn(), currentTarget: { children: tabs.map(() => ({ focus })) } }
+      list(value, onChange).onKeyDown(event)
+      expect(event.stopPropagation).toHaveBeenCalledTimes(focus.mock.calls.length)
+      return onChange.mock.calls[0]?.[0]
+    }
+    expect(press('a', 'ArrowRight')).toBe('b')
+    expect(press('c', 'ArrowRight')).toBe('a')
+    expect(press('a', 'ArrowLeft')).toBe('c')
+    expect(press('a', 'End')).toBe('c')
+    expect(press('c', 'Home')).toBe('a')
+    expect(press('a', 'Tab')).toBeUndefined()
   })
 })
 
@@ -138,7 +167,7 @@ it('routes standard controls and popup indicators through shared components', ()
     TitleBar: ['./components/BasePane.tsx', './components/DialogHeader.tsx'],
   }
   const shared = new Set([
-    'Button', 'Choice', 'ControlGroup', 'ControlDivider', 'MenuItem', 'MenuTiles', 'MenuHeading', 'MenuSeparator',
+    'Button', 'Choice', 'Tabs', 'ControlGroup', 'ControlDivider', 'MenuItem', 'MenuTiles', 'MenuHeading', 'MenuSeparator',
     'ExternalLink', 'Dropdown', 'AnchoredPopup', 'SubMenu', 'Select', 'Field', 'TextField', 'NumberField', 'SizeField',
     'CheckboxField', 'RadioGroup', 'RangeField', 'ColorField', 'AngleField', 'OffsetField', 'StopsField', 'CodeArea', 'CanvasTextInput',
     'SortHeader', 'DataRow', 'TitleBar', 'DialogHeader', 'DialogActions', 'AlertTitle',

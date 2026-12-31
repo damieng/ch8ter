@@ -66,7 +66,7 @@ html.dark {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.title-text .title-detail { flex-shrink: 1; white-space: pre; font-weight: 400; }
+.title-text .title-detail { flex-shrink: 1; white-space: pre; font-weight: 400; letter-spacing: normal; }
 [data-title-kind="workspace"] .title-text { flex: 0 1 auto; font-weight: 900; letter-spacing: -.025em; }
 
 [data-title-kind="dialog"] {

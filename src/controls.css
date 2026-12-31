@@ -303,6 +303,21 @@ html.dark {
 
 .history-future { color: var(--control-muted); }
 
+.control-tabs { display: flex; flex-wrap: wrap; gap: 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--control-edge); }
+.control-tab {
+  margin-bottom: -1px;
+  padding: 8px 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--control-muted);
+  font-size: var(--label);
+  font-weight: 500;
+}
+.control-tab:hover { color: var(--control-ink); }
+.control-tab[aria-selected="true"] { border-color: var(--control-selected); color: var(--control-ink); font-weight: 600; }
+/* No taller than the screen allows, below the title and buttons of its window. */
+.control-tab-panel { max-height: 50vh; overflow-y: auto; scrollbar-gutter: stable; padding-inline-end: 8px; }
+:is(.control-tab, .control-tab-panel):focus-visible { outline: 2px solid var(--control-focus); outline-offset: -2px; }
+
 /* Content buttons share focus, selection and hover with the toolbar. */
 .control[data-intent="tile"] { flex-direction: column; gap: 2px; padding: 4px; font-weight: 400; }
 .control-tiles { display: grid; grid-template-columns: repeat(4, 90px); gap: 4px; padding: 4px 8px; }
@@ -353,6 +368,7 @@ html.dark {
 
 @media (pointer: coarse) {
   .control { min-height: 44px; min-width: 44px; }
+  .control-tab { min-height: 44px; }
   .palette-columns { --chip-min: 32px; }
 }
 @media (forced-colors: active) {

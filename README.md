@@ -17,6 +17,7 @@ Try it now at https://damieng.github.io/ch8ter/
 - Workspace export/import: save all open fonts, containers, previews, layout and saved recipes as one JSON file
 - Warns before closing the browser with unsaved fonts
 - Light and dark UI themes, and desktop backgrounds from the Amiga, Atari ST, Macintosh and Windows
+- Open a font file from a web address with **Open → Web Address…**, if its site allows other pages to read its files
 - Open a font from a link, with a preview to confirm before it is added: end the address with `#url=` and the address of a font file, or `#name=Foo.ch8&data=` and the file in Base64. A site has to allow other pages to read its files for `#url=` to work
 - Monospace and proportional spacing modes
 

@@ -1,9 +1,9 @@
 import { pickFile } from "../components/Fields"
 import { download } from "../download"
-import { useEffect, useRef, useState, useId } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
-import { FilePlus, FolderOpen, Monitor, CircleHelp } from "lucide-preact"
+import { FilePlus, FolderOpen, PencilRuler, CircleHelp } from "lucide-preact"
 import { theme, toggleTheme } from "../theme"
 import {
   openFont,
@@ -33,7 +33,7 @@ import { OpenLinkDialog } from "../dialogs/OpenLinkDialog"
 import { readBmFont, buildFontFromPage, isBmFont, isBmFontPage, type PixelSource } from "../fileFormats/bmFontParser"
 import { parseTga } from "../fileFormats/tgaParser"
 import { imageToData } from "../fileFormats/pngImport"
-import { Button, Choice, ControlDivider, ControlGroup, ExternalLink, MenuItem, MenuSeparator } from "../components/Controls"
+import { Button, ControlGroup, MenuItem, MenuSeparator, Tabs } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
 import { PngImportDialog } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
@@ -43,6 +43,8 @@ import { ConfirmActionDialog } from "../dialogs/ConfirmActionDialog"
 import CHANGELOG from "../change-log.json"
 import { Dropdown } from "../components/Dropdown"
 import { SubMenu } from "../components/SubMenu"
+import { About } from "../components/About"
+import { OpenUrlDialog } from "../dialogs/OpenUrlDialog"
 import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
 import { decodePng } from "../pngDecode"
@@ -80,9 +82,17 @@ function urlFileName(url: string): string {
   }
 }
 
-const showChangelog = signal(false)
-const showHotkeys = signal(false)
-const helpTab = signal<'shortcuts' | 'formats' | 'codepages'>('shortcuts')
+const showHelp = signal(false)
+const HELP_TABS = [
+  { value: 'about', label: 'About' },
+  { value: 'shortcuts', label: 'Shortcuts' },
+  { value: 'formats', label: 'Formats' },
+  { value: 'codepages', label: 'Codepages' },
+  { value: 'changelog', label: 'Changelog' },
+] as const
+/** Fits all the shortcuts. */
+const HELP_HEIGHT = 280
+const helpTab = signal<typeof HELP_TABS[number]['value']>('about')
 
 const FORMATS: { exts: string; name: string }[] = [
   { exts: '.draw',         name: 'Acorn Draw' },
@@ -130,39 +140,36 @@ const HOTKEYS: { key: string; desc: string }[] = [
   { key: 'A-Z, 0-9', desc: 'Jump to that glyph' },
 ]
 
+/** The version opens the help area at the changelog, and the "?" at the other tabs. */
 export function AppTitleActions() {
+  const inChangelog = helpTab.value === 'changelog'
+
+  function toggle(e: MouseEvent, tab: typeof helpTab.value, showing: boolean) {
+    e.stopPropagation()
+    // Dragging the window by a button isn't a click on it
+    if (e.detail && wasDragged(e)) return
+    if (!showing) helpTab.value = tab
+    showHelp.value = !showing
+  }
+
+  const changelog = showHelp.value && inChangelog
+  const help = showHelp.value && !inChangelog
   return (
     <>
       <span class="flex-1" />
-      <Button intent="quiet" expanded={showChangelog.value} controls="app-changelog"
-        onMouseDown={notePress}
-        onClick={(e) => {
-          e.stopPropagation()
-          // Dragging the window by this label isn't a click on it
-          if (e.detail && wasDragged(e)) return
-          showChangelog.value = !showChangelog.value
-        }}
-        title="Show changelog"
-      >
+      <Button intent="quiet" expanded={changelog} controls="app-help" title="Changelog"
+        onMouseDown={notePress} onClick={e => toggle(e, 'changelog', changelog)}>
         v{APP_VERSION}
       </Button>
-      <span class="flex-1" />
-      <Button intent="quiet" expanded={showHotkeys.value} controls="app-help" icon={<CircleHelp />}
-        onMouseDown={notePress}
-        onClick={(e) => {
-          e.stopPropagation()
-          if (e.detail && wasDragged(e)) return
-          showHotkeys.value = !showHotkeys.value
-        }}
-        label="Keyboard shortcuts"
-      />
+      <Button intent="quiet" expanded={help} controls="app-help" label="Help" icon={<CircleHelp />}
+        onMouseDown={notePress} onClick={e => toggle(e, 'about', help)} />
     </>
   )
 }
 
 export function AppPane() {
   const [showNewDialog, setShowNewDialog] = useState(false)
-  const helpGroup = useId()
+  const [showUrlDialog, setShowUrlDialog] = useState(false)
 
   // Warn before leaving with unsaved fonts
   useEffect(() => {
@@ -653,7 +660,7 @@ export function AppPane() {
   return (
     <div>
       <ControlGroup surface="workspace" label="Workspace commands">
-        <Button onClick={() => setShowNewDialog(true)} label="New font" icon={<FilePlus />} />
+        <Button onClick={() => setShowNewDialog(true)} icon={<FilePlus />}>New</Button>
         {showNewDialog && (
           <NewFontDialog onClose={() => setShowNewDialog(false)} />
         )}
@@ -738,8 +745,19 @@ export function AppPane() {
             onCancel={() => setConfirmAction(null)}
           />
         )}
-        <Button onClick={handleOpen} label="Open font file" icon={<FolderOpen />} />
-        <Dropdown label="Workspace" icon={<Monitor />} iconOnly>
+        {showUrlDialog && createPortal(
+          <OpenUrlDialog onOpen={openFontUrl} onClose={() => setShowUrlDialog(false)} />,
+          document.body,
+        )}
+        <Dropdown label="Open" icon={<FolderOpen />}>
+          {close => (
+            <>
+              {menuItem('This Computer…', handleOpen, close)}
+              {menuItem('Web Address…', () => setShowUrlDialog(true), close)}
+            </>
+          )}
+        </Dropdown>
+        <Dropdown label="Workspace" icon={<PencilRuler />}>
           {(close) => (
             <>
               {menuItem('Export Workspace…', handleExportWorkspace, close)}
@@ -759,81 +777,66 @@ export function AppPane() {
             </>
           )}
         </Dropdown>
-        <ControlDivider />
-        <div class="flex flex-col">
-          <span class="text-sm text-gray-600">Online Bitmap Font Editor</span>
-          <ExternalLink href="https://github.com/damieng/ch8ter" />
-        </div>
       </ControlGroup>
-      {showChangelog.value && (
-        <div id="app-changelog" class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2 max-h-48 overflow-y-auto">
-          {CHANGELOG.map((release) => (
-            <div key={release.version} class="mb-2 last:mb-0">
-              <div class="text-xs font-bold text-gray-600">
-                v{release.version} - {release.date}
-              </div>
-              <ul class="text-xs text-gray-500 ml-3 list-disc">
-                {release.changes.map((c, i) => (
-                  <li key={i}>{c}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
-      {showHotkeys.value && (
+      {showHelp.value && (
         <div id="app-help" data-surface="row" class="px-3 pb-3 border-t border-gray-200 mt-1 pt-2">
-          <ControlGroup label="Help section">
-            {(['shortcuts', 'formats', 'codepages'] as const).map(tab => (
-              <Choice key={tab} name={helpGroup} checked={helpTab.value === tab}
-                onChange={() => { helpTab.value = tab }}
-              >
-                {tab[0].toUpperCase() + tab.slice(1)}
-              </Choice>
+          <Tabs id="help" label="Help" height={HELP_HEIGHT} tabs={HELP_TABS} value={helpTab.value} onChange={tab => { helpTab.value = tab }}>
+            {helpTab.value === 'about' && <About version={APP_VERSION} />}
+            {helpTab.value === 'shortcuts' && (
+              <table class="text-xs w-full">
+                {HOTKEYS.map((h, i) => (
+                  <tr key={i}>
+                    <td class="pr-3 py-0.5 whitespace-nowrap">
+                      {h.key.split(', ').map((combo, ci) => (
+                        <span key={ci}>
+                          {ci > 0 && <span class="text-gray-400 mx-1">/</span>}
+                          {combo.split('+').map((k, j) => (
+                            <span key={j}>
+                              {j > 0 && <span class="text-gray-400 mx-0.5">+</span>}
+                              <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-gray-600 font-mono text-[10px] shadow-sm">{k.trim()}</kbd>
+                            </span>
+                          ))}
+                        </span>
+                      ))}
+                    </td>
+                    <td class="py-0.5 text-gray-600">{h.desc}</td>
+                  </tr>
+                ))}
+              </table>
+            )}
+            {helpTab.value === 'formats' && (
+              <table class="text-xs w-full">
+                {FORMATS.map((f, i) => (
+                  <tr key={i}>
+                    <td class="py-0.5 text-gray-600">{f.name}</td>
+                    <td class="py-0.5 text-gray-500 font-mono text-right">{f.exts || '(none)'}</td>
+                  </tr>
+                ))}
+              </table>
+            )}
+            {helpTab.value === 'codepages' && (
+              <table class="text-xs w-full">
+                {sortedCharsets().map(([key, def]) => (
+                  <tr key={key}>
+                    <td class="py-0.5 text-gray-600">{def.label}</td>
+                    <td class="py-0.5 text-gray-500 font-mono text-right">{key}</td>
+                  </tr>
+                ))}
+              </table>
+            )}
+            {helpTab.value === 'changelog' && CHANGELOG.map(release => (
+              <div key={release.version} class="mb-2 last:mb-0">
+                <div class="text-xs font-bold text-gray-600">
+                  v{release.version} - {release.date}
+                </div>
+                <ul class="text-xs text-gray-500 ml-4 list-disc">
+                  {release.changes.map((c, i) => (
+                    <li key={i}>{c}</li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ControlGroup>
-          {helpTab.value === 'shortcuts' && (
-            <table class="text-xs w-full">
-              {HOTKEYS.map((h, i) => (
-                <tr key={i}>
-                  <td class="pr-3 py-0.5 whitespace-nowrap">
-                    {h.key.split(', ').map((combo, ci) => (
-                      <span key={ci}>
-                        {ci > 0 && <span class="text-gray-400 mx-1">/</span>}
-                        {combo.split('+').map((k, j) => (
-                          <span key={j}>
-                            {j > 0 && <span class="text-gray-400 mx-0.5">+</span>}
-                            <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-gray-600 font-mono text-[10px] shadow-sm">{k.trim()}</kbd>
-                          </span>
-                        ))}
-                      </span>
-                    ))}
-                  </td>
-                  <td class="py-0.5 text-gray-600">{h.desc}</td>
-                </tr>
-              ))}
-            </table>
-          )}
-          {helpTab.value === 'formats' && (
-            <table class="text-xs w-full">
-              {FORMATS.map((f, i) => (
-                <tr key={i}>
-                  <td class="py-0.5 text-gray-600">{f.name}</td>
-                  <td class="py-0.5 text-gray-500 font-mono text-right">{f.exts || '(none)'}</td>
-                </tr>
-              ))}
-            </table>
-          )}
-          {helpTab.value === 'codepages' && (
-            <table class="text-xs w-full">
-              {sortedCharsets().map(([key, def]) => (
-                <tr key={key}>
-                  <td class="py-0.5 text-gray-600">{def.label}</td>
-                  <td class="py-0.5 text-gray-500 font-mono text-right">{key}</td>
-                </tr>
-              ))}
-            </table>
-          )}
+          </Tabs>
         </div>
       )}
     </div>
