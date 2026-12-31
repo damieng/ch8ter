@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.0.0",
+    "date": "2026-12-29",
+    "changes": [
+      "Upgrading: if fonts are still open from an earlier version, open them again from their original files before saving. Baselines are now read differently, and an Amiga font saved from the old copy ends up two rows out",
+      "Draw fonts in up to 255 colors, with a color for each mouse button, an eyedropper and sliders to mix your own",
+      "Choose a palette from a classic machine, or load one from GIMP, JASC, Photoshop, Lospec or Paint.NET",
+      "Use Tools → Restyle Font to make a copy with outlines, shadows, gradients, highlights, drips and more, with a live preview and 17 recipes to start from",
+      "Save your own recipes, and export them to share",
+      "Stack fonts into one color font with Tools → Combine Fonts, or separate its colors with Tools → Split Font",
+      "Export color fonts to TrueType, PostScript, WOFF, UFO, Glyphs, BMFont, Amiga and PNG, with OpenType SVG for Adobe apps",
+      "Open color fonts from the Amiga, BMFont and Aseprite, and open and save ZX Spectrum Next FoaK fonts",
+      "Open and save Game Boy and NES tiles, and grayscale BDF and YAFF fonts",
+      "Open fonts from DOS .com loaders by Font Mania, VFONT, VGAFONT and COURDOS, and from HP 100LX and 200LX FCL files",
+      "Open DEGAS fonts, Atari ST system font replacements, Graphos III and other MSX fonts with a BSAVE header, and binary BMFont files with TGA pages",
+      "Save GEOS fonts as standard CVT files, and use the new CP852 codepage",
+      "Baselines, advance widths, names and line heights now survive converting between formats",
+      "Autosave keeps the rest of your work if part of it is damaged, and several open tabs no longer overwrite each other",
+      "A font stays marked as unsaved when the chosen format leaves out some of its glyphs",
+      "Undo now covers dragging the advance guide, and leaves later changes to other glyphs alone",
+      "Drop several PNG or RAW files at once to import them one after another",
+      "Damaged font files show an error instead of freezing the tab"
+    ]
+  },
+  {
     "version": "0.12.0",
     "date": "2026-12-20",
     "changes": [

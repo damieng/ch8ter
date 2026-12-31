@@ -1,7 +1,7 @@
 {
-  "name": "webfonter",
+  "name": "ch8ter",
   "private": true,
-  "version": "0.12.0",
+  "version": "1.0.0",
   "type": "module",
   "packageManager": "pnpm@11.21.0",
   "scripts": {
