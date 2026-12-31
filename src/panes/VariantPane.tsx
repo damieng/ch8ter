@@ -25,6 +25,7 @@ import {
   MAX_RECENT, addRecipes, describeImport, describeRecipe, execDeleteRecipe, loadRecipes, loadUnsavedRecipes, parseRecipeFile, recipeFile, recipeOptions,
   recipeSettings, rememberRecipe, saveRecipe,
 } from '../recipes'
+import { historyKey } from '../shortcuts'
 import { type FontInstance, glyphCount } from '../store'
 import { inkColors, sampleGlyphs } from '../variantSample'
 import {
@@ -491,7 +492,7 @@ export function VariantPane({ font }: { font: FontInstance }) {
 
   /** Only takes back what was done to the recipes here. Edits to the font are for its own windows to undo. */
   function undoOnRecipes(e: JSX.TargetedKeyboardEvent<HTMLFormElement>) {
-    const direction = !(e.ctrlKey || e.metaKey) ? null : e.key.toLowerCase() === 'z' ? 'undo' : e.key.toLowerCase() === 'y' ? 'redo' : null
+    const direction = historyKey(e)
     // Number fields undo their own typing
     if (!direction || (e.target instanceof HTMLInputElement && e.target.type === 'number')) return
     if (!font.undoHistory.next(direction)?.onRecipes) return

@@ -2,6 +2,7 @@ import { MenuItem, MenuSeparator } from './Controls'
 import { MousePointer } from 'lucide-preact'
 import { type FontInstance } from '../store'
 import { selectAll, selectNone, selectNumbers, selectUppercase, selectLowercase, selectSymbols, invertSelection } from '../selection'
+import { shortcutLabel } from '../shortcuts'
 import { Dropdown } from './Dropdown'
 
 export function SelectDropdown({ font }: { font: FontInstance }) {
@@ -13,7 +14,7 @@ export function SelectDropdown({ font }: { font: FontInstance }) {
     <Dropdown icon={<MousePointer />} label="Select">
       {(close) => (
         <>
-          {item('All', () => selectAll(font), 'Ctrl+A', close)}
+          {item('All', () => selectAll(font), shortcutLabel('Mod+A'), close)}
           {item('Numbers 0-9', () => selectNumbers(font), undefined, close)}
           {item('Uppercase A-Z', () => selectUppercase(font), undefined, close)}
           {item('Lowercase a-z', () => selectLowercase(font), undefined, close)}

@@ -5,6 +5,7 @@ import { type Paint, type PaintButton, cssColor, rgbaFromHex, snapColor } from '
 import { type Oklch, MAX_CHROMA, oklchFromRgba, rgbaFromOklch } from '../oklch'
 import { colorsByUse, swapPaint } from '../palette'
 import { colorLabel } from '../splitFont'
+import { IS_MAC, modKey } from '../shortcuts'
 import { type FontInstance, buttonPaint } from '../store'
 import { snapMixed, snapsMixed } from '../systemPalettes'
 import { Button, ControlGroup, MenuHeading, MenuSeparator } from './Controls'
@@ -125,9 +126,14 @@ export function PaintColors({ font }: { font: FontInstance }) {
   )
 }
 
-/** Whether the keys held make a click pick a color. Ctrl+Shift erases instead. */
-export function holdsEyedropper(e: Pick<MouseEvent, 'ctrlKey' | 'shiftKey' | 'altKey'>): boolean {
-  return e.altKey || e.ctrlKey && !e.shiftKey
+/** Whether the keys held make a click pick a color. On a Mac only Option does, as Ctrl+click is the right button. */
+export function holdsEyedropper(e: Pick<MouseEvent, 'ctrlKey' | 'shiftKey' | 'altKey'>, mac = IS_MAC): boolean {
+  return e.altKey || !mac && e.ctrlKey && !e.shiftKey
+}
+
+/** Whether the keys held make every tool erase. */
+export function holdsEraser(e: Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>, mac = IS_MAC): boolean {
+  return modKey(e, mac) && e.shiftKey
 }
 
 /** Give a mouse button the color of a pixel, which can be in another font. A transparent pixel makes it erase. */

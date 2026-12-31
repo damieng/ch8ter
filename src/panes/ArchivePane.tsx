@@ -5,6 +5,7 @@ import type { ArchiveWindow } from '../store'
 import { entryFileName, mightOpen, siblingImages, type ArchiveEntry } from '../containers/archive'
 import { isBmFont } from '../fileFormats/bmFontParser'
 import { openFiles, showOpenError } from '../fileOpener'
+import { modKey } from '../shortcuts'
 
 type SortKey = 'name' | 'size' | 'date'
 
@@ -55,7 +56,7 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
       setSelected(new Set(sorted.slice(lo, hi + 1)))
       return
     }
-    if (e.ctrlKey || e.metaKey) {
+    if (modKey(e)) {
       const next = new Set(selected)
       if (next.has(entry)) next.delete(entry)
       else next.add(entry)
@@ -120,7 +121,7 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
       document.getElementById(rowId(next))?.scrollIntoView({ block: 'nearest' })
       return
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    if (modKey(e) && e.key.toLowerCase() === 'a') {
       e.preventDefault()
       setSelected(new Set(sorted))
     }

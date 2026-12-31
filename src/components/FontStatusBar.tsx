@@ -2,6 +2,7 @@ import { Button } from './Controls'
 import { CharsetSelect } from './CharsetSelect'
 import { useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
+import { shortcutLabel } from '../shortcuts'
 import { type FontInstance, glyphCount, switchCharset } from '../store'
 import { FontPropertiesDialog } from '../dialogs/FontPropertiesDialog'
 
@@ -12,7 +13,7 @@ export function FontStatusBar({ font }: { font: FontInstance }) {
   const propCount = Object.keys(font.meta.value?.properties ?? {}).length
   const hint = selSize > 1
     ? `${selSize} glyphs selected`
-    : 'Click to select, Shift+click for range, Ctrl+click to toggle'
+    : `Click to select, ${shortcutLabel('Shift+click')} for range, ${shortcutLabel('Mod+click')} to toggle`
 
   return (
     <>
