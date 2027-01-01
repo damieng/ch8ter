@@ -7,6 +7,7 @@
 
 import { batch } from '@preact/signals'
 import { getBit, setBit, clearBit, bpr as calcBpr, glyphByteSize } from './bitUtils'
+import { isBlank } from './glyphVisibility'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 import {
   calcAllMetrics, calcAscender, calcCapHeight, calcXHeight, calcNumericHeight, calcDescender,
@@ -70,6 +71,14 @@ export function recalcMetrics(font: FontInstance) {
 export function glyphCount(font: FontInstance): number {
   const bpg = bytesPerGlyph(font)
   return bpg > 0 ? Math.floor(font.fontData.value.length / bpg) : 0
+}
+
+/** Every slot but the empty ones in the gaps of a font, which the grid leaves out too. */
+export function glyphSlots(font: FontInstance): number[] {
+  const all = Array.from({ length: glyphCount(font) }, (_, g) => g), populated = font.populatedGlyphs.value
+  if (!populated) return all
+  const data = font.fontData.value, size = bytesPerGlyph(font), meta = font.glyphMeta.value
+  return all.filter(g => populated.has(g) || !!meta?.[g] || !isBlank(data, g * size, size))
 }
 
 export function getPixel(font: FontInstance, glyphIndex: number, x: number, y: number): boolean {

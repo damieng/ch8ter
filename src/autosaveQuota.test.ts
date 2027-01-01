@@ -111,6 +111,44 @@ describe('autosave with full browser storage', () => {
     expect((await import('./persistence')).autosaveWarning.value).toBe(true)
   })
 
+  /** How often the fonts were written, or tried to be, while something ran. */
+  function fontSaves(run: () => void) {
+    const before = localStorage.setItem
+    let count = 0
+    localStorage.setItem = (key, value) => {
+      if (key === 'ch8ter-fonts') count++
+      before.call(localStorage, key, value)
+    }
+    try {
+      run()
+      vi.runAllTimers()
+    } finally {
+      localStorage.setItem = before
+    }
+    return count
+  }
+
+  it('saves once for a restyled copy, with or without room for it', async () => {
+    const store = await import('./store')
+    const { createVariant } = await import('./createVariants')
+    const font = open(store, 'small.ch8', 96)
+    vi.runAllTimers()
+    const restyle = () => { createVariant(font, { steps: [{ type: 'weight', x: 1, y: 0 }] }) }
+    expect(fontSaves(restyle)).toBe(1)
+    expect(savedNames()).toHaveLength(2)
+    limitStorage(1000)
+    expect(fontSaves(restyle)).toBe(1)
+  })
+
+  it('does not try large fonts again for a write that makes no room', async () => {
+    const store = await import('./store')
+    limitStorage(20_000)
+    open(store, 'big.ch8', 4096)
+    vi.runAllTimers()
+    expect(fontSaves(() => store.updateWindowLayout('grid-1', { x: 1, y: 2, w: 300, h: 400 }))).toBe(0)
+    expect(localStorage.getItem('ch8ter-layout')).toContain('grid-1')
+  })
+
   const container = (numChars: number) => [{
     id: 'container-1', fileName: 'big.fon', format: 'FON', meta: null,
     fonts: [{
