@@ -11,7 +11,8 @@ import { AppPane, AppTitleActions } from './panes/AppPane'
 import { FontStatusBar } from './components/FontStatusBar'
 import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, unsavedContainerFonts, archives, removeArchive, closePinnedEditor, workspaceEpoch, variantWindowId } from './store'
 import { raiseWindow, getZIndex } from './windowStack'
-import { Type, Pencil, Archive, Eye, FolderArchive, WandSparkles } from 'lucide-preact'
+import { FolderArchive } from 'lucide-preact'
+import { AppIcon, ContainerIcon, EditGlyphIcon, PreviewIcon, RestyleIcon } from './components/icons'
 import { FontIcon } from './components/FontIcon'
 import { PreviewPane } from './panes/PreviewPane'
 import { VariantPane } from './panes/VariantPane'
@@ -76,7 +77,7 @@ export function App() {
         initialY={16}
         initialW={Math.min(420, window.innerWidth - 32)}
         zIndex={getZIndex('ch8ter')}
-        icon={<Type size={22} />}
+        icon={<AppIcon size={22} />}
         iconLabel="Ch8ter"
         onFocus={() => setFocus('ch8ter')}
       >
@@ -98,7 +99,7 @@ export function App() {
               initialH={440}
               resizable
               zIndex={getZIndex(ed.id)}
-              icon={<Pencil size={22} />}
+              icon={<EditGlyphIcon size={22} />}
               onFocus={() => focusFont(ed.id, font.id)}
               onClose={() => closePinnedEditor(font, ed.id)}
             >
@@ -118,7 +119,7 @@ export function App() {
               initialH={440}
               resizable
               zIndex={getZIndex(font.trackerId.value)}
-              icon={<Pencil size={22} />}
+              icon={<EditGlyphIcon size={22} />}
               onFocus={() => focusFont(font.trackerId.value, font.id)}
               onClose={() => { font.editorOpen.value = false }}
             >
@@ -156,7 +157,7 @@ export function App() {
               initialH={Math.min(580, window.innerHeight - 106)}
               resizable
               zIndex={getZIndex(variantWindowId(font))}
-              icon={<WandSparkles size={22} />}
+              icon={<RestyleIcon size={22} />}
               onFocus={() => focusFont(variantWindowId(font), font.id)}
               onClose={() => { font.variant.value = null }}
             >
@@ -201,7 +202,7 @@ export function App() {
           resizable
           statusBar={<ContainerStatusBar container={c} />}
           zIndex={getZIndex(`container-${c.id}`)}
-          icon={<Archive size={22} />}
+          icon={<ContainerIcon size={22} />}
           onFocus={() => setFocus(`container-${c.id}`)}
           onClose={() => handleCloseContainer(c.id, c.fileName)}
         >
@@ -229,7 +230,7 @@ export function App() {
           initialH={450}
           resizable
           zIndex={getZIndex(p.id)}
-          icon={<Eye size={22} />}
+          icon={<PreviewIcon size={22} />}
           onFocus={() => setFocus(p.id)}
           onClose={() => closePreview(p.id)}
         >

@@ -1,6 +1,6 @@
 import { NumberField, RangeField, submitFields } from '../components/Fields'
 import { Button, ControlGroup, ControlDivider } from '../components/Controls'
-import { Contrast, ChartNoAxesColumn } from 'lucide-preact'
+import { InvertIcon, ScrubIcon } from '../components/icons'
 import { Dropdown, Select } from '../components/Dropdown'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { openFont } from '../store'
@@ -321,7 +321,7 @@ export function RawImportDialog({ file, onClose }: Props) {
             onChange={layout => setSettings(s => ({ ...s, layout }))} />
           <div class="relative flex items-start gap-1">
             <NumberField label="Skip" unit="bytes" value={settings.headerSkip} onChange={v => setSettings(s => ({ ...s, headerSkip: v }))} min={0} max={maxSkip} />
-            <Dropdown label="Scrub skip offset" icon={<ChartNoAxesColumn />} iconOnly>
+            <Dropdown label="Scrub skip offset" icon={<ScrubIcon />} iconOnly>
               {close => (
                 <div class="px-3 py-2 w-72">
                   <RangeField label="Skip offset" min={0} max={maxSkip} value={settings.headerSkip}
@@ -343,7 +343,7 @@ export function RawImportDialog({ file, onClose }: Props) {
           <NumberField label="Chars" value={Math.min(settings.numChars, availableAfterSkip)} onChange={v => setSettings(s => ({ ...s, numChars: v }))} min={0} max={availableAfterSkip} />
           <ControlDivider />
           <ControlGroup label="Pixel and byte order">
-            <Button icon={<Contrast />} label="Invert pixels" pressed={settings.invert}
+            <Button icon={<InvertIcon />} label="Invert pixels" pressed={settings.invert}
               onClick={() => setSettings(s => ({ ...s, invert: !s.invert }))} />
             {tiled ? (settings.tilesWide > 1 && settings.tilesHigh > 1 &&
               <Button title={settings.columnMajor ? 'Tiles run down each column (click for along each row)' : 'Tiles run along each row (click for down each column)'}

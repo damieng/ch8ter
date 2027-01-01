@@ -2,7 +2,7 @@ import { CanvasTextInput } from '../components/Fields'
 import { Button, ControlGroup } from '../components/Controls'
 import { Select } from '../components/Dropdown'
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks'
-import { Download, TextQuote, Type } from 'lucide-preact'
+import { FontChoiceIcon, SampleTextIcon, SaveImageIcon } from '../components/icons'
 import { fonts, storedPreviews, updatePreviewSettings } from '../store'
 import { sampleTexts } from '../sampleTexts'
 import { COLOR_SYSTEMS } from '../colorSystems'
@@ -331,9 +331,9 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
   return (
     <div class="flex flex-col h-full">
       <ControlGroup surface="preview" label="Preview commands">
-        <Select icon={<Type />} label="Preview font" value={font?.id ?? selectedFontId} onChange={setSelectedFontId}
+        <Select icon={<FontChoiceIcon />} label="Preview font" value={font?.id ?? selectedFontId} onChange={setSelectedFontId}
           options={allFonts.map(f => ({ value: f.id, label: f.fileName.value }))} />
-        <Select icon={<TextQuote />} label="Sample text" value={textKey} onChange={setTextKey}
+        <Select icon={<SampleTextIcon />} label="Sample text" value={textKey} onChange={setTextKey}
           options={sampleOptions} />
         <ColorSwatch
           fg={fg}
@@ -350,7 +350,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
           }}
         />
         <ControlGroup label="Export and zoom" end>
-          <Button icon={<Download />} onClick={handleExportPreviewPng} label="Export preview as PNG" />
+          <Button icon={<SaveImageIcon />} onClick={handleExportPreviewPng} label="Export preview as PNG" />
           <ZoomControl value={zoom} onChange={setZoom} max={8} />
         </ControlGroup>
       </ControlGroup>

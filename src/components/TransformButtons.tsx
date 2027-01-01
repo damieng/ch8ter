@@ -1,8 +1,5 @@
-import {
-  FlipHorizontal, FlipVertical, Contrast, RotateCw, RotateCcw,
-  ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
-} from 'lucide-preact'
-import { CenterHIcon } from './CenterHIcon'
+import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-preact'
+import { CenterIcon, FlipXIcon, FlipYIcon, InvertIcon, RotateCCWIcon, RotateCWIcon } from './icons'
 import { Button, ControlGroup } from './Controls'
 import {
   type GlyphTransform, flipXBytes, flipYBytes, invertBytes, rotateCWBytes, rotateCCWBytes,
@@ -10,16 +7,16 @@ import {
 } from '../glyphTransforms'
 
 const transforms = [
-  [FlipHorizontal, flipXBytes, 'Flip X'],
-  [FlipVertical, flipYBytes, 'Flip Y'],
-  [Contrast, invertBytes, 'Invert'],
-  [RotateCw, rotateCWBytes, 'Rotate CW'],
-  [RotateCcw, rotateCCWBytes, 'Rotate CCW'],
+  [FlipXIcon, flipXBytes, 'Flip X'],
+  [FlipYIcon, flipYBytes, 'Flip Y'],
+  [InvertIcon, invertBytes, 'Invert'],
+  [RotateCWIcon, rotateCWBytes, 'Rotate CW'],
+  [RotateCCWIcon, rotateCCWBytes, 'Rotate CCW'],
   [ArrowUp, shiftUp, 'Shift Up'],
   [ArrowDown, shiftDown, 'Shift Down'],
   [ArrowLeft, shiftLeft, 'Shift Left'],
   [ArrowRight, shiftRight, 'Shift Right'],
-  [CenterHIcon, centerHorizontalBytes, 'Center H'],
+  [CenterIcon, centerHorizontalBytes, 'Center H'],
 ] as const
 
 export function TransformButtons({ selection, apply }: {

@@ -2,7 +2,8 @@ import { type ComponentChildren, type JSX, Fragment } from 'preact'
 import { batch } from '@preact/signals'
 import { createPortal } from 'preact/compat'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Eye, EyeOff, GripVertical, Plus, X } from 'lucide-preact'
+import { Eye, EyeOff, GripVertical, Plus, X } from 'lucide-preact'
+import { CornerIcon } from '../components/icons'
 import { checkerPattern } from '../checkerboard'
 import { Button, Choice, ControlGroup, MenuItem, MenuSeparator } from '../components/Controls'
 import { DialogActions } from '../components/DialogHeader'
@@ -298,8 +299,8 @@ function InnerFields({ step, onChange }: { step: InnerStep; onChange: (step: Ste
 }
 
 const CORNERS = [
-  { value: 'Top Left', label: 'Top Left', icon: <ArrowUpLeft />, x: -1, y: -1 }, { value: 'Top Right', label: 'Top Right', icon: <ArrowUpRight />, x: 1, y: -1 },
-  { value: 'Bottom Left', label: 'Bottom Left', icon: <ArrowDownLeft />, x: -1, y: 1 }, { value: 'Bottom Right', label: 'Bottom Right', icon: <ArrowDownRight />, x: 1, y: 1 },
+  { value: 'Top Left', label: 'Top Left', icon: <CornerIcon />, x: -1, y: -1 }, { value: 'Top Right', label: 'Top Right', icon: <CornerIcon right />, x: 1, y: -1 },
+  { value: 'Bottom Left', label: 'Bottom Left', icon: <CornerIcon bottom />, x: -1, y: 1 }, { value: 'Bottom Right', label: 'Bottom Right', icon: <CornerIcon right bottom />, x: 1, y: 1 },
 ] as const
 
 function ShineFields({ step, onChange }: { step: ShineStep; onChange: (step: Step) => void }) {

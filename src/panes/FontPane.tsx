@@ -1,7 +1,7 @@
 import { Button, ControlGroup } from '../components/Controls'
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
-import { Eye, Maximize2 } from 'lucide-preact'
+import { MetricsIcon, PreviewIcon } from '../components/icons'
 import { type FontInstance, glyphCount, bytesPerGlyph, activeFontId, openPreview, openGlyphEditor, recordGlyphClick, completeGlyphDoubleClick, fontHasVisibleWindow, charCodeFromKey, glyphToText, CHARSETS, charsetGlyphFilter } from '../store'
 import { selectGlyph, selectAll } from '../selection'
 import { shiftUp, shiftDown, shiftLeft, shiftRight } from '../glyphTransforms'
@@ -27,7 +27,7 @@ function SizeButton({ font }: { font: FontInstance }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button icon={<Maximize2 />} title="Glyph metrics" onClick={() => setOpen(true)}>
+      <Button icon={<MetricsIcon />} title="Glyph metrics" onClick={() => setOpen(true)}>
         {font.glyphWidth.value}×{font.glyphHeight.value}
       </Button>
       {open && createPortal(
@@ -48,7 +48,7 @@ function PreviewButton({ font }: { font: FontInstance }) {
   }
 
   return (
-    <Button icon={<Eye />} onClick={handleClick}>Preview</Button>
+    <Button icon={<PreviewIcon />} onClick={handleClick}>Preview</Button>
   )
 }
 

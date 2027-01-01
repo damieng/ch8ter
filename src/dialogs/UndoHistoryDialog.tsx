@@ -7,7 +7,7 @@ import { type UndoHistoryEntry } from '../undoHistory'
 import { MenuItem } from '../components/Controls'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader } from '../components/DialogHeader'
-import { CornerDownLeft, CornerDownRight } from 'lucide-preact'
+import { RedoIcon, UndoIcon } from '../components/icons'
 
 export function UndoHistoryDialog({ font, onClose }: { font: FontInstance; onClose: () => void }) {
   const [, setTick] = useState(0)
@@ -43,7 +43,7 @@ export function UndoHistoryDialog({ font, onClose }: { font: FontInstance; onClo
                     )}
                     <li>
                       <MenuItem onSelect={() => jump(entry)}
-                        icon={entry.state === 'past' ? <CornerDownLeft /> : <CornerDownRight />}
+                        icon={entry.state === 'past' ? <UndoIcon /> : <RedoIcon />}
                         shortcut={`${entry.state === 'past' ? '-' : '+'}${entry.steps}`}
                         title={`${entry.state === 'past' ? 'Undo' : 'Redo'} ${entry.steps} step${entry.steps === 1 ? '' : 's'} to here`}>
                         <span class={entry.state === 'future' ? 'history-future' : undefined}>{entry.name}</span>

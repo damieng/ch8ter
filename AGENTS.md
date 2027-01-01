@@ -34,6 +34,7 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 - Use the native field components in `src/components/Fields.tsx`, `SizeField` and `PropertyFields`. Give every input a name. Set `data-surface="row"` on compact groups and keep field styles in `src/fields.css`. Use `submitFields` for forms with validation.
 - Supply the pane kind, title text and optional lower-priority detail to `BasePane`. Use `DialogActions` for footer actions. Use `DialogHeader` or `AlertTitle` inside `DialogOverlay` so the visible heading names the dialog. Theme the shared title bar in `src/titles.css`.
 - Read Ctrl or Command, undo keys, the delete key and Mac Ctrl+click through `shortcuts.ts`, and write shortcuts in the interface with its `shortcutLabel` or `shortcutKeys` (`'Mod+A'`), so that both suit the platform
+- Ch8ter's own icons are in `src/components/icons.tsx`, drawn on a 16 × 16 grid: solid squares are the pixels of a glyph and lines are the tool acting on them. Use those for font actions and Lucide for actions every program has, such as open, close and copy.
 - Menu labels are Title Case ("Export Workspace…", "Set Advances…", "Compare Fonts...")
 - Dialogs use `DialogHeader`, a blue title bar that always has a ✕. The ✕ runs the `onClose` of the surrounding `DialogOverlay`, the same as Escape, so it closes and discards edits. Form dialogs add a Cancel/primary-action footer, action dialogs add an action footer and viewer dialogs need no footer. Alerts and confirmations use `AlertTitle` and stay plain, with no ✕. `src/dialogChrome.test.ts` checks this and lists the alerts.
 
@@ -41,7 +42,7 @@ Never use PowerShell's `Get-Content`/`Set-Content`/`-replace` (or `>` redirectio
 
 - Preact + @preact/signals + TypeScript + Tailwind CSS v4 + Vite
 - Vitest for testing (config in `vite.config.ts`, setup in `src/testSetup.ts`)
-- Lucide icons (lucide-preact)
+- Lucide icons (lucide-preact) beside Ch8ter's own
 
 ## Architecture
 

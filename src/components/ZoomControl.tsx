@@ -1,5 +1,5 @@
 import { RangeField } from './Fields'
-import { ZoomIn } from 'lucide-preact'
+import { ZoomIcon } from './icons'
 import { Dropdown } from './Dropdown'
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
 export function ZoomControl({ value, onChange, min = 1, max = 10 }: Props) {
   return (
     <Dropdown
-      icon={<ZoomIn />} label={`${value * 100}%`} title="Zoom"
+      icon={<ZoomIcon />} label={`${value * 100}%`} title="Zoom"
       align="right"
     >
       {() => (
