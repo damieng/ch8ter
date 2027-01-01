@@ -157,6 +157,22 @@ minimum match length quirk that the reader retries for (UnZip does not
 implement it, so it cannot check such a fixture). Genuine PKZIP 1.x archives
 would be a welcome addition.
 
+## `iso/` — 3 files, ~14 KB
+
+One folder written as three disc images by the `tar` of Windows 11 (bsdtar
+3.8.9, libarchive 3.8.9), then compressed with `gzip -9 -n`. The contents were
+made up for these tests, so no third-party data is involved.
+
+| File | Options after `--format iso9660 --options` | Exercises |
+| --- | --- | --- |
+| `rockridge.iso.gz` | `rockridge=useful,joliet` | Rock Ridge names chosen over Joliet, a 200-letter name, a folder moved for being too deep |
+| `joliet.iso.gz` | `!rockridge,joliet=long` | Joliet names |
+| `plain.iso.gz` | `!rockridge,!joliet` | 8.3 names with versions, and no deep folder, which plain discs can't hold |
+
+The folder has `fonts/thin.ch8` (2,048 bytes, each its offset × 37),
+`fonts/topaz/8`, `readme.txt` (4,800 bytes), an empty file, one name with an
+accent and 80 small files that fill several sectors of records.
+
 ## Adding fixtures here
 
 Keep files small (a few KB where possible), verify the licence permits

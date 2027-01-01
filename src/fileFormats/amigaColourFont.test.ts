@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { loadFontFile } from '../fontLoad'
 import { describeOpenedFile } from '../openFile'
 import { saveFontFile } from '../fontSave'
-import { mightOpen, openArchive } from '../containers/archive'
+import { openArchive } from '../containers/archive'
+import { fileKind } from '../fileTypes'
 import { writeAmigaFont, writeAmigaFontIndex } from './amigaFontWriter'
 import { parseAmigaFont } from './amigaFontParser'
 import { fontToConversionData, createFont } from '../store'
@@ -275,7 +276,7 @@ describe('writing Amiga colour fonts', () => {
     const lha = saveFontFile('amiga', font) as Uint8Array
     const archive = await openArchive('LHA', lha)
     const entry = archive.entries.find(e => e.path.endsWith('2.8C'))!
-    expect(mightOpen(entry.path)).toBe(true)
+    expect(fileKind(entry.path)).toBe('font')
     const out = describeOpenedFile('2.8C', buffer(await archive.extract(entry)))
     expect(out.kind).toBe('font')
     if (out.kind === 'font') expect(Array.from(out.descriptor.result.color!.pixels)).toEqual(Array.from(font.color!.pixels))

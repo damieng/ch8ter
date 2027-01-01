@@ -1,17 +1,24 @@
 import { DataRow, SortHeader, useTableSort } from '../components/TableControls'
-import { useState, useRef } from 'preact/hooks'
+import { useMemo, useState, useRef } from 'preact/hooks'
 import { signal } from '@preact/signals'
 import type { ArchiveWindow } from '../store'
-import { entryFileName, mightOpen, siblingImages, type ArchiveEntry } from '../containers/archive'
+import { entryFileName, siblingImages, type Archive, type ArchiveEntry } from '../containers/archive'
+import type { ArchiveFont } from '../containers/archiveFonts'
+import { Button, ControlGroup } from '../components/Controls'
 import { isBmFont } from '../fileFormats/bmFontParser'
 import { openFiles, showOpenError } from '../fileOpener'
 import { modKey } from '../shortcuts'
 
 type SortKey = 'name' | 'size' | 'date'
 
+/** Rows to show at first, and to add each time. A disc can hold tens of thousands of files. */
+const PAGE = 1000
+
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
 function compareEntries(a: ArchiveEntry, b: ArchiveEntry, key: SortKey): number {
   switch (key) {
-    case 'name': return a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' })
+    case 'name': return byName.compare(a.path, b.path)
     case 'size': return a.size - b.size
     case 'date': return (a.timestamp?.getTime() ?? 0) - (b.timestamp?.getTime() ?? 0)
   }
@@ -37,23 +44,26 @@ function setExtracting(id: string, on: boolean) {
 }
 
 export function ArchivePane({ win }: { win: ArchiveWindow }) {
-  const { archive } = win
+  const listed = win.fonts.found.value
   const sort = useTableSort<SortKey>('name')
-  const [selected, setSelected] = useState<Set<ArchiveEntry>>(new Set())
-  const anchor = useRef<ArchiveEntry | null>(null)
+  const [selected, setSelected] = useState<Set<ArchiveFont>>(new Set())
+  const anchor = useRef<ArchiveFont | null>(null)
   const busy = useRef(false)
 
-  const sorted = [...archive.entries].sort((a, b) => {
+  const [limit, setLimit] = useState(PAGE)
+
+  const sorted = useMemo(() => [...listed].sort((a, b) => {
     const cmp = compareEntries(a, b, sort.key)
     return sort.ascending ? cmp : -cmp
-  })
+  }), [listed, sort.key, sort.ascending])
+  const shown = sorted.slice(0, limit)
 
-  function select(entry: ArchiveEntry, e: MouseEvent) {
-    if (e.shiftKey && anchor.current) {
-      const from = sorted.indexOf(anchor.current)
-      const to = sorted.indexOf(entry)
+  function select(entry: ArchiveFont, e: MouseEvent) {
+    const from = anchor.current ? shown.indexOf(anchor.current) : -1
+    if (e.shiftKey && from >= 0) {
+      const to = shown.indexOf(entry)
       const [lo, hi] = from < to ? [from, to] : [to, from]
-      setSelected(new Set(sorted.slice(lo, hi + 1)))
+      setSelected(new Set(shown.slice(lo, hi + 1)))
       return
     }
     if (modKey(e)) {
@@ -67,29 +77,32 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
     anchor.current = entry
   }
 
-  async function extractFile(entry: ArchiveEntry): Promise<File> {
+  async function extractFile(archive: Archive, entry: ArchiveEntry): Promise<File> {
     const bytes = await archive.extract(entry)
     return new File([bytes as BlobPart], entryFileName(entry.path))
   }
 
   /** Pull the entries out and open them as one batch, like a multi-file drop. */
-  async function openEntries(list: ArchiveEntry[]) {
+  async function openEntries(list: ArchiveFont[]) {
     if (busy.current || list.length === 0) return
     busy.current = true
     setExtracting(win.id, true)
     try {
       const files: File[] = []
-      const included = new Set(list)
+      const included = new Set<string>()
       // One at a time: the RAR decoder can only work on one entry at once
-      for (const entry of list) {
-        const file = await extractFile(entry)
+      for (const font of list) {
+        const { archive, entry } = await font.locate()
+        const file = await extractFile(archive, entry)
         files.push(file)
         // A BMFont descriptor needs its texture pages, which sit beside it
         if (entry.path.toLowerCase().endsWith('.fnt') && isBmFont(await file.arrayBuffer())) {
           for (const page of siblingImages(archive.entries, entry.path)) {
-            if (included.has(page)) continue
-            included.add(page)
-            files.push(await extractFile(page))
+            // Pages are known by their whole path, as an archive can be unpacked twice
+            const path = font.path.slice(0, -entry.path.length) + page.path
+            if (included.has(path)) continue
+            included.add(path)
+            files.push(await extractFile(archive, page))
           }
         }
       }
@@ -108,13 +121,13 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
     if ((e.target as HTMLElement).closest('button')) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      openEntries(sorted.filter(s => selected.has(s)))
+      openEntries(shown.filter(s => selected.has(s)))
       return
     }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      const current = anchor.current ? sorted.indexOf(anchor.current) : -1
-      const next = sorted[Math.max(0, Math.min(sorted.length - 1, current + (e.key === 'ArrowDown' ? 1 : -1)))]
+      const current = anchor.current ? shown.indexOf(anchor.current) : -1
+      const next = shown[Math.max(0, Math.min(shown.length - 1, current + (e.key === 'ArrowDown' ? 1 : -1)))]
       if (!next) return
       anchor.current = next
       setSelected(new Set([next]))
@@ -123,14 +136,19 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
     }
     if (modKey(e) && e.key.toLowerCase() === 'a') {
       e.preventDefault()
-      setSelected(new Set(sorted))
+      setSelected(new Set(shown))
     }
   }
 
-  const rowId = (entry: ArchiveEntry) => `${win.id}-row-${archive.entries.indexOf(entry)}`
+  const index = useMemo(() => new Map(listed.map((entry, i) => [entry, i])), [listed])
+  const rowId = (entry: ArchiveFont) => `${win.id}-row-${index.get(entry)}`
 
-  if (archive.entries.length === 0) {
-    return <div class="p-3 text-sm text-gray-500">This archive contains no files.</div>
+  if (listed.length === 0) {
+    return (
+      <div class="p-3 text-sm text-gray-500">
+        {win.fonts.progress.value ? 'Looking for fonts in the archives inside…' : 'No fonts found in this archive.'}
+      </div>
+    )
   }
 
   return (
@@ -144,14 +162,13 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
           </tr>
         </thead>
         <tbody>
-          {sorted.map(entry => {
+          {shown.map(entry => {
             const isSelected = selected.has(entry)
-            const dim = !mightOpen(entry.path)
             return (
               <DataRow
-                key={entry.path}
+                key={rowId(entry)}
                 id={rowId(entry)}
-                selected={isSelected} muted={dim}
+                selected={isSelected}
                 onClick={(e) => select(entry, e)}
                 onDblClick={() => openEntries([entry])}
                 title={`${entry.path}\n${entry.method}, ${entry.compressedSize.toLocaleString()} bytes packed${entry.encrypted ? '\nEncrypted' : ''}\nDouble-click to open`}
@@ -167,19 +184,34 @@ export function ArchivePane({ win }: { win: ArchiveWindow }) {
           })}
         </tbody>
       </table>
+      {shown.length < sorted.length && (
+        <ControlGroup surface="row" label="More files">
+          <Button onClick={() => setLimit(limit + PAGE)}>Show More</Button>
+          <span class="text-xs text-gray-400">{shown.length.toLocaleString()} of {sorted.length.toLocaleString()} files shown</span>
+        </ControlGroup>
+      )}
     </div>
   )
 }
 
 export function ArchiveStatusBar({ win }: { win: ArchiveWindow }) {
-  const n = win.archive.entries.length
+  const n = win.fonts.found.value.length
+  const progress = win.fonts.progress.value
+  const unread = win.fonts.unread.value
   return (
     <>
       <span>
-        {win.archive.format} {'·'} {n} file{n !== 1 ? 's' : ''}
+        {win.format} {'·'} {n.toLocaleString()} font file{n !== 1 ? 's' : ''}
+        {unread.length > 0 && (
+          <span title={unread.slice(0, 20).join('\n') + (unread.length > 20 ? '\n…' : '')}>
+            {' · '}{unread.length.toLocaleString()} inside could not be read
+          </span>
+        )}
       </span>
       <span class="text-gray-400">
-        {extracting.value.has(win.id) ? 'Extracting…' : 'Double-click a file to open it'}
+        {extracting.value.has(win.id) ? 'Extracting…'
+          : progress ? `Looking inside ${(progress.done + 1).toLocaleString()} of ${progress.total.toLocaleString()} archives…`
+          : 'Double-click a file to open it'}
       </span>
     </>
   )

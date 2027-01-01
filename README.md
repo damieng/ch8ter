@@ -70,7 +70,8 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
-| Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
+| Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the fonts inside, including those in archives within it; double-click one to open it (web UI only) |
+| [CD and DVD images](docs/containers/iso.md) | `.iso`, raw `.bin` | ✓ | ✗ | ISO 9660 with Joliet or Rock Ridge names. Opens like an archive, without loading the whole disc (web UI only) |
 
 **Save Container As** (the download icon above a collection) saves every listed font in one file. The menu puts the source format first when available. Depending on the collection, you can choose Windows FON, DOS CPI, Fonts4OS5 PRC, GEOS CVT, Spectrum TAP, FoaK or a disk image. Opening a row makes an independent copy. Edits to that copy stay in its font window.
 

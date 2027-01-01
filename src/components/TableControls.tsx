@@ -30,10 +30,9 @@ export function SortHeader<Key extends string>({ label, col, sort, right }: {
 
 type RowProps = Pick<JSX.HTMLAttributes<HTMLTableRowElement>, 'id' | 'onClick' | 'onDblClick' | 'title' | 'tabIndex' | 'onKeyDown'> & {
   selected?: boolean
-  muted?: boolean
   children: ComponentChildren
 }
 
-export function DataRow({ selected, muted, ...props }: RowProps) {
-  return <tr {...props} class="data-row" aria-selected={selected} data-muted={muted || undefined} />
+export function DataRow({ selected, ...props }: RowProps) {
+  return <tr {...props} class="data-row" aria-selected={selected} />
 }

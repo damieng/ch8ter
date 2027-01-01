@@ -167,7 +167,7 @@ export function App() {
         </Fragment>
       ))}
 
-      {/* Archive windows: pick files out of an LHA/ZIP/RAR */}
+      {/* Archive windows: pick files out of an LHA/ZIP/RAR/ISO */}
       {archives.value.map((a, i) => (
         <BasePane
           key={a.id}
