@@ -5,6 +5,8 @@
  */
 
 import { signal, type Signal } from '@preact/signals'
+import { PACK2_HEAD, isPack2 } from './pack2'
+import { unpackFile } from './singleFile'
 import { detectArchive, openArchive, type Archive, type ArchiveEntry } from './archive'
 import { fileKind } from '../fileTypes'
 import { describeOpenedFile } from '../openFile'
@@ -28,6 +30,8 @@ export interface ArchiveFonts {
 const MAX_DEPTH = 4
 /** An inner archive is held in memory whole. */
 const MAX_INNER_BYTES = 256 * 1024 * 1024
+/** Files to look at the start of at once. */
+const STARTS = 64
 /** Time between updates of the list, and between breaks for the page to respond, in ms. */
 const SHOW_EVERY = 250
 const BREAK_EVERY = 30
@@ -88,15 +92,29 @@ export function findFonts(root: Archive): ArchiveFonts {
       },
     })
 
+    const unknown: { entry: ArchiveEntry; index: number }[] = []
     const inside: { entry: ArchiveEntry; index: number; kind: 'mixed' | 'archive' }[] = []
     archive.entries.forEach((entry, index) => {
       const kind = fileKind(entry.path)
       if (kind === 'font') add(entry, index)
-      else if (kind === 'mixed' || kind === 'archive') inside.push({ entry, index, kind })
+      else if (kind) inside.push({ entry, index, kind })
+      else if (archive.readStart) unknown.push({ entry, index })
     })
     if (depth === 0) {
       show()
-      if (inside.length) progress.value = { done: 0, total: inside.length }
+      if (inside.length || unknown.length) progress.value = { done: 0, total: Math.max(1, inside.length) }
+    }
+
+    // Packed files of OS/2 have no extension of their own
+    for (let i = 0; i < unknown.length; i += STARTS) {
+      await pause()
+      if (stopped) return
+      const packed = await Promise.all(unknown.slice(i, i + STARTS).map(async ({ entry, index }) => {
+        // One that can't be read is none of ours
+        const start = await archive.readStart!(entry, PACK2_HEAD).catch(() => new Uint8Array())
+        return isPack2(start) ? [{ entry, index, kind: 'archive' as const }] : []
+      }))
+      inside.push(...packed.flat())
     }
 
     for (const [done, { entry, index, kind }] of inside.entries()) {
@@ -107,9 +125,8 @@ export function findFonts(root: Archive): ArchiveFonts {
         if (entry.size > MAX_INNER_BYTES) throw new Error('Too large to look inside')
         if (kind === 'mixed') {
           // A floppy of another system, say, or a program that isn't a font loader
-          const bytes = await archive.extract(entry)
-          const name = entry.path.slice(entry.path.lastIndexOf('/') + 1)
-          if (describeOpenedFile(name, bytes.slice().buffer).kind !== 'error') add(entry, index)
+          const { name, data } = await unpackFile(entry.path.slice(entry.path.lastIndexOf('/') + 1), await archive.extract(entry))
+          if (describeOpenedFile(name, data.slice().buffer).kind !== 'error') add(entry, index)
         } else {
           if (depth >= MAX_DEPTH) throw new Error('Nested too deeply')
           await search(await openInner(archive, entry), reopener(reopen, index), `${prefix}${entry.path}/`, depth + 1)

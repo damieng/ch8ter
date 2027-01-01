@@ -93,13 +93,13 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 - `PreviewPane.tsx` — Text preview with color system rendering
 - `VariantPane.tsx` — Restyle Font window of one font. Its settings live in `font.variant`, which is null while it is closed, and are stored with the font
 - `ContainerPane.tsx` — Multi-font container browser (FON, CPI, TAP, GEOS, TTF strikes, FOK palettes)
-- `ArchivePane.tsx` — LHA/ZIP/RAR/ISO listing of the fonts that `findFonts` (`containers/archiveFonts.ts`) finds, by file name (`fileTypes.ts`) and through nested archives; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`
+- `ArchivePane.tsx` — LHA/ZIP/RAR/ISO/PACK2 listing of the fonts that `findFonts` (`containers/archiveFonts.ts`) finds, by file name (`fileTypes.ts`) and through nested archives; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`
 - `BasePane.tsx` — Draggable/resizable window container shared by all panes
 - `Toolbar.tsx` — Save/export dropdown, glyph transforms, source export
 
 ### Container formats (`src/containers/`)
 
-LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts), plus `zip.ts` (stored/deflate via `DecompressionStream`, PKZIP 1.x shrink/implode via `zipLegacy.ts`) and `rar.ts` (node-unrar-js WASM, dynamically imported so it stays out of the main bundle). `iso.ts` reads CD and DVD images (ISO 9660, Joliet, Rock Ridge, also as raw sectors) through a `ByteSource`, so a dropped disc is read from its `File` as needed and never loaded whole. `archive.ts` puts all four behind one list-then-extract interface; the app opens an archive window (`archives` signal in `store.ts`, in memory only, not persisted) instead of a font.
+LHA archive support for loading fonts from `.lha`/`.lzh` archives (common for Amiga fonts), plus `zip.ts` (stored/deflate via `DecompressionStream`, PKZIP 1.x shrink/implode via `zipLegacy.ts`) and `rar.ts` (node-unrar-js WASM, dynamically imported so it stays out of the main bundle). `iso.ts` reads CD and DVD images (ISO 9660, Joliet, Rock Ridge, also as raw sectors) through a `ByteSource`, so a dropped disc is read from its `File` as needed and never loaded whole. `pack2.ts` reads the packed files of OS/2's installer, which are known by content because they go by any name. `singleFile.ts` opens the file inside one that holds a single file. `archive.ts` puts all five behind one list-then-extract interface; the app opens an archive window (`archives` signal in `store.ts`, in memory only, not persisted) instead of a font.
 
 ### Persistence (`persistence.ts`)
 

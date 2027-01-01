@@ -22,6 +22,8 @@ export function fileKind(path: string): 'font' | 'mixed' | 'archive' | null {
   const dot = base.lastIndexOf('.')
   if (dot < 0) return null
   const ext = base.slice(dot + 1)
+  // Windows install disks have the last letter of a compressed file's extension changed
+  if (ext === 'fo_') return 'font'
   // Gzip packs a single file, which keeps its name
   if (ext === 'gz') return fileKind(path.slice(0, -3)) && 'font'
   if (FONTS.includes(ext)) return 'font'

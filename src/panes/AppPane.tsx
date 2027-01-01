@@ -26,6 +26,7 @@ import {
 import { detectArchive, openArchive, type ArchiveFormat } from "../containers/archive"
 import { findFonts } from "../containers/archiveFonts"
 import { ISO_HEAD } from "../containers/iso"
+import { unpackFile } from "../containers/singleFile"
 import { OPEN_ACCEPT } from "../fileTypes"
 import { registerFileOpener } from "../fileOpener"
 import { autosaveWarning, clearCh8terStorage, parseWorkspaceFile, restoreWarning } from "../persistence"
@@ -114,6 +115,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.2bpp .gb .gbc', name: 'Game Boy tiles' },
   { exts: '.psf',          name: 'Linux console' },
   { exts: '.chr .nes',     name: 'NES tiles' },
+  { exts: '.fon',          name: 'OS/2' },
   { exts: '.pdb',          name: 'PalmOS' },
   { exts: '.prc',          name: 'Palm OS Fonts4OS5' },
   { exts: '.com .cpi .cpx .fnt', name: 'PC DOS' },
@@ -244,16 +246,17 @@ export function AppPane() {
   }
 
   /**
-   * Open a file's bytes: archives (LHA/ZIP/RAR/ISO) get a window listing their
+   * Open a file's bytes: archives (LHA/ZIP/RAR/ISO/PACK2) get a window listing their
    * fonts to pick from; anything else goes to the font pipeline.
    */
-  async function openBuffer(name: string, buf: ArrayBuffer) {
-    const format = detectArchive(name, new Uint8Array(buf))
+  async function openBuffer(fileName: string, buf: ArrayBuffer) {
+    const { name, data } = await unpackFile(fileName, new Uint8Array(buf))
+    const format = detectArchive(name, data)
     if (!format) {
-      openFontBuffer(name, buf)
+      openFontBuffer(name, data.byteLength === data.buffer.byteLength ? data.buffer as ArrayBuffer : data.slice().buffer)
       return
     }
-    await openAsArchive(name, format, new Uint8Array(buf))
+    await openAsArchive(name, format, data)
   }
 
   async function openAsArchive(name: string, format: ArchiveFormat, source: Uint8Array | Blob) {

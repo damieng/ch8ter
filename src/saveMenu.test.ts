@@ -36,10 +36,10 @@ describe('Save As menu', () => {
 
   it('offers all writers and preserves shared extensions', async () => {
     const rows = menu()
-    expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS & Windows')
+    expect(rows.find(row => row.name === 'Windows Font')?.group).toBe('DOS, Windows & OS/2')
     expect(rows.find(row => row.name === 'ZX Spectrum FZX')?.group).toBe('ZX Spectrum')
     for (const row of rows) await row.select()
-    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(45)
+    expect(new Set(saveAs.mock.calls.map(args => args[0])).size).toBe(46)
     expect(rows.filter(row => row.group === 'Palm OS').map(row => row.name)).toEqual(['Palm OS Bitmap', 'Fonts4OS5'])
     expect(saveAs).toHaveBeenCalledWith('prc', '.prc')
     for (const key of ['dsk', 'cpcdsk']) expect(saveAs).toHaveBeenCalledWith(key, '.dsk')

@@ -36,6 +36,8 @@ export interface IsoFile {
 export interface Iso {
   files: IsoFile[]
   read(file: IsoFile): Promise<Uint8Array>
+  /** The first bytes of a file, or all of one that is shorter. */
+  readStart(file: IsoFile, length: number): Promise<Uint8Array>
 }
 
 const SECTOR = 2048
@@ -302,6 +304,7 @@ export async function openIso(source: ByteSource): Promise<Iso> {
 
   return {
     files,
+    readStart: ({ extents: [first] }, length) => readExtent({ ...first, length: Math.min(length, first.length) }),
     async read(file) {
       if (file.extents.length === 1) return readExtent(file.extents[0])
       const out = new Uint8Array(file.size)

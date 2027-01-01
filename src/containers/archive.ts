@@ -1,6 +1,6 @@
 /**
  * One interface over the archive formats a user might drop (LHA/LZH, ZIP,
- * RAR, and ISO disc images): list what's inside, then pull out individual files
+ * RAR, ISO disc images and PACK2 files of OS/2): list what's inside, then pull out individual files
  * on demand so only the ones the user picks are ever decompressed.
  */
 
@@ -10,10 +10,11 @@ import { crc16 } from './lhaCrc'
 import { isZip, parseZip, extractZipEntry, zipMethodName, type ZipEntry } from './zip'
 import { isRar, listRar, extractRarEntry, type RarEntry } from './rar'
 import { isIso, openIso, byteSource, type IsoFile } from './iso'
+import { isPack2, listPack2, unpack2, type Pack2File } from './pack2'
 import type { LhaRawHeader } from './lhaTypes'
 import { isBmFontPage } from '../fileFormats/bmFontParser'
 
-export type ArchiveFormat = 'LHA' | 'ZIP' | 'RAR' | 'ISO'
+export type ArchiveFormat = 'LHA' | 'ZIP' | 'RAR' | 'ISO' | 'PACK2'
 
 export interface ArchiveEntry {
   /** Full path inside the archive, '/'-separated. */
@@ -32,6 +33,8 @@ export interface Archive {
   /** Files only; directory entries are dropped (their paths show the structure). */
   entries: ArchiveEntry[]
   extract(entry: ArchiveEntry): Promise<Uint8Array>
+  /** The first bytes of a file, where the format can read them without the rest. */
+  readStart?(entry: ArchiveEntry, length: number): Promise<Uint8Array>
 }
 
 function hasExt(name: string, exts: string[]): boolean {
@@ -52,6 +55,8 @@ function isLha(d: Uint8Array): boolean {
  * The first `ISO_HEAD` bytes are enough to find a disc image.
  */
 export function detectArchive(name: string, data: Uint8Array): ArchiveFormat | null {
+  // These go by any name, such as BUNDLE or SYSMONO.BMP
+  if (isPack2(data)) return 'PACK2'
   if (hasExt(name, LHA_EXTS)) return 'LHA'
   if (hasExt(name, ['.zip'])) return 'ZIP'
   if (hasExt(name, ['.rar'])) return 'RAR'
@@ -166,6 +171,29 @@ async function openDisc(source: Uint8Array | Blob): Promise<Archive> {
       if (!f) throw new Error(`${entry.path} is not in this archive`)
       return iso.read(f)
     },
+    async readStart(entry, length) {
+      const f = byEntry.get(entry)
+      if (!f) throw new Error(`${entry.path} is not in this archive`)
+      return iso.readStart(f, length)
+    },
+  }
+}
+
+function openPack2(data: Uint8Array): Archive {
+  const byEntry = new Map<ArchiveEntry, Pack2File>()
+  const entries = listPack2(data).map(f => {
+    const entry: ArchiveEntry = { ...f, method: 'PACK2', encrypted: false }
+    byEntry.set(entry, f)
+    return entry
+  })
+  return {
+    format: 'PACK2',
+    entries,
+    async extract(entry) {
+      const f = byEntry.get(entry)
+      if (!f) throw new Error(`${entry.path} is not in this archive`)
+      return unpack2(data, f)
+    },
   }
 }
 
@@ -180,6 +208,7 @@ export async function openArchive(format: ArchiveFormat, source: Uint8Array | Bl
     case 'LHA': return openLha(data)
     case 'ZIP': return openZip(data)
     case 'RAR': return openRar(data)
+    case 'PACK2': return openPack2(data)
   }
 }
 

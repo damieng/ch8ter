@@ -50,4 +50,4 @@ Rock Ridge names come first, then Joliet, then the plain ones, which lose their 
 
 - UDF, which many DVDs use. Some of them have a small ISO 9660 part too, which holds only a readme
 - HFS, used by Mac discs. Discs for both Mac and PC open, without the resource forks
-- Microsoft `.cab` and compressed `.fo_` files, which hold the fonts on many Windows discs, so the fonts in them are not listed
+- Microsoft `.cab` files, which hold the fonts on many Windows discs, so the fonts in them are not listed

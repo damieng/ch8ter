@@ -43,6 +43,7 @@ const formats = {
   ega: ['EGA/VGA', '.com'],
   windows: ['Windows Font', '.fnt'],
   fon: ['Windows Library', '.fon'],
+  os2: ['OS/2 Library', '.fon'],
   psf: ['Linux PSF2', '.psf'],
   psf1: ['Linux PSF1', '.psf'],
   pcf: ['X11 PCF', '.pcf'],
@@ -83,6 +84,7 @@ export function currentSaveFormat(fileName: string, charset: string, format?: st
       if (format === 'Amstrad CPC DSK') return 'cpcdsk'
       if (format === 'ZX Spectrum +3 DSK') return 'dsk'
       return charset === 'cpc' ? 'cpcdsk' : 'dsk'
+    case '.fon': return format?.startsWith('OS/2') ? 'os2' : 'fon'
     case '.fnt':
       if (format?.startsWith('Windows FNT')) return 'windows'
       if (format === 'Atari 8-Bit') return 'atari8'
@@ -192,11 +194,12 @@ export function SaveMenu({ is8x8, color, gray, current, saveAs, openDialog, clos
         {is8x8 && item('c64rom')}
         {item('geos')}
       </SubMenu>
-      <SubMenu label="DOS & Windows">
+      <SubMenu label="DOS, Windows & OS/2">
         {item('cpi')}
         {item('ega')}
         {item('windows')}
         {item('fon')}
+        {item('os2')}
       </SubMenu>
       <SubMenu label="Linux & X11">
         {item('psf')}
