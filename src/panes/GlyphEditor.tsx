@@ -2,10 +2,8 @@ import { TransformButtons } from '../components/TransformButtons'
 import { Button, Choice, ControlDivider, ControlGroup } from '../components/Controls'
 import { PaintColors, holdsEraser, holdsEyedropper, pickPaint, picking } from '../components/PaintColors'
 import { useId, useRef, useEffect, useState } from 'preact/hooks'
-import type { ComponentType } from 'preact'
 import { createPortal } from 'preact/compat'
-import { Pencil, PaintBucket } from 'lucide-preact'
-import { EllipseToolIcon, type IconProps, LineToolIcon, PropertiesIcon, RectangleToolIcon } from '../components/icons'
+import { EllipseToolIcon, FillToolIcon, LineToolIcon, PencilToolIcon, PropertiesIcon, RectangleToolIcon } from '../components/icons'
 import { type FontInstance, buttonPaint, pixelColor, setPixel, glyphAdvance, setGlyphAdvance, completeGlyphDoubleClick } from '../store'
 import { beginAdvanceDrag, beginPaintStroke, commitAdvanceDrag, commitPaintStroke, execTransformGlyph } from '../undoHistory'
 import { getCharMetrics, Metric } from '../charMetrics'
@@ -18,12 +16,12 @@ import { GlyphPropertiesDialog } from '../dialogs/GlyphPropertiesDialog'
 
 type Tool = 'pencil' | 'line' | 'rect' | 'ellipse' | 'fill'
 
-const TOOLS: { id: Tool; icon: ComponentType<IconProps>; label: string }[] = [
-  { id: 'pencil', icon: Pencil, label: 'Pencil' },
+const TOOLS: { id: Tool; icon: typeof PencilToolIcon; label: string }[] = [
+  { id: 'pencil', icon: PencilToolIcon, label: 'Pencil' },
   { id: 'line', icon: LineToolIcon, label: 'Line' },
   { id: 'rect', icon: RectangleToolIcon, label: 'Rectangle (Shift = filled)' },
   { id: 'ellipse', icon: EllipseToolIcon, label: 'Ellipse (Shift = filled)' },
-  { id: 'fill', icon: PaintBucket, label: 'Fill' },
+  { id: 'fill', icon: FillToolIcon, label: 'Fill' },
 ]
 /** The mouse buttons that draw, by their number in mouse events. */
 const PAINT_BUTTONS = { 0: 'left', 2: 'right' } as const

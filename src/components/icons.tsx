@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact'
 
-export type IconProps = { size?: number | string }
+export type IconProps = { size?: number }
 
 function Icon({ size = 16, children }: IconProps & { children: ComponentChildren }) {
   return <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">{children}</svg>
@@ -87,7 +87,7 @@ export const RestyleIcon = (props: IconProps) => <Icon {...props}>
   <Pixels rows="....../..##../.#...#/.....#/.###.#/.#...#/.#...#" x={2} y={1} opacity={.45} />
 </Icon>
 
-/** The window that edits a glyph. The pencil tool keeps the plain pencil. */
+/** The window that edits a glyph. */
 export const EditGlyphIcon = (props: IconProps) => <Icon {...props}>
   <Line d="M7.5 2h-4A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14h9a1.5 1.5 0 0 0 1.5-1.5v-4M14.4 3.4 9.6 8.2l-2.6.8.8-2.6 4.8-4.8a1.27 1.27 0 0 1 1.8 1.8z" />
   <Fill d="M4 10h2v2H4zM6 10h2v2H6zM4 8h2v2H4z" />
@@ -97,6 +97,12 @@ export const EditGlyphIcon = (props: IconProps) => <Icon {...props}>
 export const ContainerIcon = (props: IconProps) => <Icon {...props}>
   <Line d="M2.7 3.7h7.6a1 1 0 0 1 1 1v8.9a1 1 0 0 1-1 1H2.7a1 1 0 0 1-1-1V4.7a1 1 0 0 1 1-1zM5 1.4h8.3a1 1 0 0 1 1 1v9.2" />
   <Pixels rows={F} x={4} y={5} />
+</Icon>
+
+/** A pencil leaving pixels behind. */
+export const PencilToolIcon = (props: IconProps) => <Icon {...props}>
+  <Line d="M14 4.6 7.2 11.4 4 12l.6-3.2L11.4 2A1.84 1.84 0 0 1 14 4.6zM9.8 3.6l2.6 2.6" />
+  <Fill d="M1 13h4v2H1z" />
 </Icon>
 
 export const LineToolIcon = (props: IconProps) => <Icon {...props}>
@@ -109,6 +115,12 @@ export const RectangleToolIcon = (props: IconProps) => <Icon {...props}>
 
 export const EllipseToolIcon = (props: IconProps) => <Icon {...props}>
   <Pixels rows="..###../.#...#./#.....#/#.....#/#.....#/.#...#./..###.." x={1} y={1} />
+</Icon>
+
+/** A tipped bucket of pixels. */
+export const FillToolIcon = (props: IconProps) => <Icon {...props}>
+  <Line d="M7 2.5 12.5 8l-4.8 4.8a1 1 0 0 1-1.4 0L2.2 8.7a1 1 0 0 1 0-1.4zM4.8.9 7 3.1" />
+  <Fill d="M2.5 8h10l-5 5h-1zM13 10h2v4h-2z" />
 </Icon>
 
 export const PropertiesIcon = (props: IconProps) => <Icon {...props}>
@@ -170,6 +182,16 @@ export const ScrubIcon = (props: IconProps) => <Icon {...props}>
   <Fill d="M6 1.5h3v7H6z" />
   <Fill d="M1 11h2v3.5H1zM4 11h2v3.5H4z" opacity={.35} />
   <Fill d="M7 11h2v3.5H7zM10 11h2v3.5h-2zM13 11h2v3.5h-2z" />
+</Icon>
+
+/** The font a text is in. */
+export const FontChoiceIcon = (props: IconProps) => <Icon {...props}>
+  <Pixels rows="#####/#..../#..../####./#..../#..../#...." x={3} y={1} />
+</Icon>
+
+/** Lines of words. */
+export const SampleTextIcon = (props: IconProps) => <Icon {...props}>
+  <Pixels rows="###.###/......./#.#####/......./####.##/......./###...." x={1} y={1} />
 </Icon>
 
 export const SaveImageIcon = (props: IconProps) => <Icon {...props}>
