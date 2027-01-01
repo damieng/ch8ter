@@ -117,10 +117,11 @@ export const EllipseToolIcon = (props: IconProps) => <Icon {...props}>
   <Pixels rows="..###../.#...#./#.....#/#.....#/#.....#/.#...#./..###.." x={1} y={1} />
 </Icon>
 
-/** A tipped bucket of pixels. */
+/** A tipped bucket, with its paint level and a checkerboard of pixels spreading out below the lip. */
 export const FillToolIcon = (props: IconProps) => <Icon {...props}>
-  <Line d="M7 2.5 12.5 8l-4.8 4.8a1 1 0 0 1-1.4 0L2.2 8.7a1 1 0 0 1 0-1.4zM4.8.9 7 3.1" />
-  <Fill d="M2.5 8h10l-5 5h-1zM13 10h2v4h-2z" />
+  <Line d="M7.3 1 1.6 5.8Q2.1 8.9 4.5 10.8L11.5 8.2A4.2 1.7 60 1 0 7.3 1A4.2 1.7 60 0 0 11.5 8.2" />
+  <Fill d="M1.95 7.3H9.7l1.8.9-7 2.6Q2.7 9.4 1.95 7.3z" />
+  <Pixels rows="..#../.#.#./#.#.#" x={6} y={10} />
 </Icon>
 
 export const PropertiesIcon = (props: IconProps) => <Icon {...props}>
