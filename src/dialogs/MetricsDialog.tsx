@@ -1,7 +1,7 @@
 import { NumberField, submitFields } from '../components/Fields'
 import { Button, Choice, ControlGroup } from '../components/Controls'
 import { useId, useState } from 'preact/hooks'
-import { Ruler } from 'lucide-preact'
+import { DetectIcon } from '../components/icons'
 import { type FontInstance, detectMetrics, resizeFont, markPropertiesDirty } from '../store'
 import { DialogOverlay } from '../components/DialogOverlay'
 import { DialogHeader, DialogActions } from '../components/DialogHeader'
@@ -74,7 +74,7 @@ export function MetricsDialog({ font, onClose }: Props) {
       <div data-surface="row" class="flex items-start gap-2">
         <NumberField key={`${revisions.all ?? 0}-${revisions[label] ?? 0}`} label={label}
           value={value} onChange={setValue} min={min} max={max} />
-        <Button icon={<Ruler />} onClick={detect} label={`Auto-detect ${label.toLowerCase()}`} />
+        <Button icon={<DetectIcon />} onClick={detect} label={`Auto-detect ${label.toLowerCase()}`} />
       </div>
     )
   }

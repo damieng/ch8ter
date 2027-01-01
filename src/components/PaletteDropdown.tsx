@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
-import { Palette } from 'lucide-preact'
+import { PaletteIcon } from './icons'
 import { download } from '../download'
 import { ErrorDialog } from '../dialogs/ErrorDialog'
 import { PALETTE_EXTENSIONS, PALETTE_WRITERS, readPalette } from '../fileFormats/paletteFiles'
@@ -33,7 +33,7 @@ export function PaletteDropdown({ font, color }: { font: FontInstance; color: Fo
   }
 
   return (
-    <Dropdown label="Palette" iconOnly icon={<Palette />} title={swatches ? `Palette: ${swatches.name}` : 'Palette'}
+    <Dropdown label="Palette" iconOnly icon={<PaletteIcon />} title={swatches ? `Palette: ${swatches.name}` : 'Palette'}
       extra={error !== null && createPortal(
         <ErrorDialog title="Failed to load palette" message={error} onClose={() => setError(null)} />,
         document.body,

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { Download } from 'lucide-preact'
+import { SaveIcon } from './icons'
 import {
   type FontInstance, type FontContainer,
   containers, fonts, beginFontSave, fontToConversionData
@@ -50,7 +50,7 @@ export function ContainerSaveBar({ container }: { container: FontContainer }) {
   }
   return (
     <>
-      <Dropdown icon={<Download />} label="Save Container As" iconOnly>
+      <Dropdown icon={<SaveIcon />} label="Save Container As" iconOnly>
         {close => <ContainerSaveMenu container={container} saveAs={saveAs} close={close} />}
       </Dropdown>
       {error !== null && <ErrorDialog title="Failed to save container" message={error} onClose={() => setError(null)} />}
@@ -95,7 +95,7 @@ export function SaveBar({ font }: { font: FontInstance }) {
 
   return (
     <>
-      <Dropdown icon={<Download />} label="Save As" iconOnly>
+      <Dropdown icon={<SaveIcon />} label="Save As" iconOnly>
         {close => <SaveMenu is8x8={is8x8} color={!!font.color.value} gray={!!inkLevels(font.color.value)} current={current} saveAs={saveAs} openDialog={setDialog} close={close} />}
       </Dropdown>
       {dialog === 'source' && <SourceExportDialog font={font} onClose={() => setDialog(null)} />}

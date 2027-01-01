@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
-import { Save } from 'lucide-preact'
+import { BookmarkIcon } from './icons'
 import { Button, ControlGroup, MenuHeading, MenuItem, MenuSeparator, MenuTiles } from './Controls'
 import { DialogActions, DialogHeader } from './DialogHeader'
 import { DialogOverlay } from './DialogOverlay'
@@ -177,7 +177,7 @@ export function PresetMenu<T extends { name: string }>({
       {picture ? (
         <ControlGroup label={label}>
           <Dropdown label={label} align={align}>{choices}</Dropdown>
-          <Dropdown label={`Manage ${label}`} icon={<Save />} iconOnly align={align}>{commands}</Dropdown>
+          <Dropdown label={`Manage ${label}`} icon={<BookmarkIcon />} iconOnly align={align}>{commands}</Dropdown>
         </ControlGroup>
       ) : <Dropdown label={label} align={align}>{close => <>{choices(close)}{commands(close)}</>}</Dropdown>}
       {/* Keep the form outside the one of the surrounding dialog. */}

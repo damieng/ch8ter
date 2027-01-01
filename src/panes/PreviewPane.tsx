@@ -2,7 +2,8 @@ import { CanvasTextInput } from '../components/Fields'
 import { Button, ControlGroup } from '../components/Controls'
 import { Select } from '../components/Dropdown'
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks'
-import { Download, TextQuote, Type } from 'lucide-preact'
+import { TextQuote, Type } from 'lucide-preact'
+import { SaveImageIcon } from '../components/icons'
 import { fonts, storedPreviews, updatePreviewSettings } from '../store'
 import { sampleTexts } from '../sampleTexts'
 import { COLOR_SYSTEMS } from '../colorSystems'
@@ -350,7 +351,7 @@ export function PreviewPane({ previewId, initialFontId }: Props) {
           }}
         />
         <ControlGroup label="Export and zoom" end>
-          <Button icon={<Download />} onClick={handleExportPreviewPng} label="Export preview as PNG" />
+          <Button icon={<SaveImageIcon />} onClick={handleExportPreviewPng} label="Export preview as PNG" />
           <ZoomControl value={zoom} onChange={setZoom} max={8} />
         </ControlGroup>
       </ControlGroup>

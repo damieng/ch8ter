@@ -3,7 +3,8 @@ import { download } from "../download"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { signal } from "@preact/signals"
 import { createPortal } from "preact/compat"
-import { FilePlus, FolderOpen, PencilRuler, CircleHelp } from "lucide-preact"
+import { FolderOpen, CircleHelp } from "lucide-preact"
+import { NewFontIcon, WorkspaceIcon } from "../components/icons"
 import { IS_MAC, shortcutKeys } from "../shortcuts"
 import { theme, toggleTheme } from "../theme"
 import {
@@ -662,7 +663,7 @@ export function AppPane() {
   return (
     <div>
       <ControlGroup surface="workspace" label="Workspace commands">
-        <Button onClick={() => setShowNewDialog(true)} icon={<FilePlus />}>New</Button>
+        <Button onClick={() => setShowNewDialog(true)} icon={<NewFontIcon />}>New</Button>
         {showNewDialog && (
           <NewFontDialog onClose={() => setShowNewDialog(false)} />
         )}
@@ -759,7 +760,7 @@ export function AppPane() {
             </>
           )}
         </Dropdown>
-        <Dropdown label="Workspace" icon={<PencilRuler />}>
+        <Dropdown label="Workspace" icon={<WorkspaceIcon />}>
           {(close) => (
             <>
               {menuItem('Export Workspace…', handleExportWorkspace, close)}
