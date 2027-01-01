@@ -1,5 +1,6 @@
 // Font variant generators — create new fonts derived from an existing one.
 
+import { batch } from '@preact/signals'
 import { getBit, bpr as calcBpr, glyphByteSize } from './bitUtils'
 import { type Raster, FULL, Inks, crop, drawCrisp, drawSmooth, inkBounds, isSoft, marginFor, packInk } from './glyphRaster'
 import { isFixedWidth } from './unicodeRanges'
@@ -7,7 +8,7 @@ import { cpToUnicode } from './charsets'
 import { type FontColor, type PaletteColor, MAX_COLORS, inkIndex, nearestEntry, rgbaFromHex } from './fontColor'
 import { type Step, COLOR_WORDS, activeSteps, stepWords, usesColor } from './variantSteps'
 import { starterPalette } from './palette'
-import { type FontInstance, openFont, glyphAdvance, glyphCount, bytesPerGlyph, markDirty } from './store'
+import { type FontInstance, openFont, glyphAdvance, glyphCount, glyphSlots, bytesPerGlyph, markDirty } from './store'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 
 export type HorizontalAlign = 'left' | 'center' | 'right'
@@ -226,23 +227,23 @@ export function createVariant(font: FontInstance, options: VariantOptions, name 
   if (suffix === 'color') return openRecolored(font, fileName, { palette: starterPalette(), pixels: new Uint8Array(0) })
 
   const count = glyphCount(font)
-  const { width, height, baseline, spacing, palette, glyphs } = renderVariant(font, options, Array.from({ length: count }, (_, g) => g))
+  const slots = glyphSlots(font)
+  const { width, height, baseline, spacing, palette, glyphs } = renderVariant(font, options, slots.length ? slots : [0])
   const size = glyphByteSize(width, height)
   const data = new Uint8Array(count * size)
   const pixels = new Uint8Array(palette ? count * width * height : 0)
-  glyphs.forEach((glyph, g) => {
+  const oldMeta = font.glyphMeta.value
+  const glyphMeta = new Array<GlyphMeta | null>(count).fill(null)
+  slots.forEach((g, i) => {
+    const glyph = glyphs[i]
     data.set(packInk(glyph), g * size)
     if (palette) pixels.set(glyph.px, g * width * height)
-  })
-
-  const oldMeta = font.glyphMeta.value
-  // Boxes and scalable widths described the old shapes
-  const glyphMeta = glyphs.map(({ advance }, g): GlyphMeta | null => {
+    // Boxes and scalable widths described the old shapes
     const name = oldMeta?.[g]?.name
-    if (spacing === 'monospace' && name === undefined) return null
-    return { ...(name !== undefined && { name }), ...(spacing === 'proportional' && { dwidth: [advance, 0] as [number, number] }) }
+    if (spacing === 'monospace' && name === undefined) return
+    glyphMeta[g] = { ...(name !== undefined && { name }), ...(spacing === 'proportional' && { dwidth: [glyph.advance, 0] as [number, number] }) }
   })
-  return openUnsaved(openFont(data, fileName, font.startChar.value, width, height, {
+  return openUnsaved(() => openFont(data, fileName, font.startChar.value, width, height, {
     charset: font.charset.value,
     encodings: font.encodings.value?.slice(),
     populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
@@ -255,12 +256,15 @@ export function createVariant(font: FontInstance, options: VariantOptions, name 
   }))
 }
 
-/** Compare a new copy against a blank font, so that closing it asks to save. */
-function openUnsaved(copy: FontInstance): FontInstance {
-  copy.savedSnapshot.value = new Uint8Array(copy.fontData.value.length)
-  copy.savedColor.value = null
-  markDirty(copy)
-  return copy
+/** Open a copy and compare it against a blank font, so that closing it asks to save. Autosave sees it as one change. */
+function openUnsaved(open: () => FontInstance): FontInstance {
+  return batch(() => {
+    const copy = open()
+    copy.savedSnapshot.value = new Uint8Array(copy.fontData.value.length)
+    copy.savedColor.value = null
+    markDirty(copy)
+    return copy
+  })
 }
 
 /**
@@ -268,20 +272,22 @@ function openUnsaved(copy: FontInstance): FontInstance {
  * keeps the cell, metrics and glyph slots, and asks before closing unsaved.
  */
 export function openRecolored(font: FontInstance, fileName: string, color: FontColor | null, ink = font.fontData.value.slice()): FontInstance {
-  const copy = openFont(ink, fileName, font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, {
-    color,
-    meta: structuredClone(font.meta.value) ?? undefined,
-    encodings: font.encodings.value?.slice(),
-    glyphMeta: structuredClone(font.glyphMeta.value) ?? undefined,
-    spacing: font.spacing.value,
-    tracking: font.tracking.value,
-    charset: font.charset.value,
-    populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
-    hideEmpty: font.hideEmpty.value,
+  return openUnsaved(() => {
+    const copy = openFont(ink, fileName, font.startChar.value, font.glyphWidth.value, font.glyphHeight.value, {
+      color,
+      meta: structuredClone(font.meta.value) ?? undefined,
+      encodings: font.encodings.value?.slice(),
+      glyphMeta: structuredClone(font.glyphMeta.value) ?? undefined,
+      spacing: font.spacing.value,
+      tracking: font.tracking.value,
+      charset: font.charset.value,
+      populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
+      hideEmpty: font.hideEmpty.value,
+    })
+    // Detection could find others, above all in ink that is only part of each letter
+    for (const metric of ['baseline', 'ascender', 'capHeight', 'xHeight', 'numericHeight', 'descender'] as const) {
+      copy[metric].value = font[metric].value
+    }
+    return copy
   })
-  // Detection could find others, above all in ink that is only part of each letter
-  for (const metric of ['baseline', 'ascender', 'capHeight', 'xHeight', 'numericHeight', 'descender'] as const) {
-    copy[metric].value = font[metric].value
-  }
-  return openUnsaved(copy)
 }

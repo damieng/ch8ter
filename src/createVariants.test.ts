@@ -171,6 +171,45 @@ describe('variants of a color font', () => {
   })
 })
 
+describe('a font with gaps', () => {
+  beforeEach(() => { removeAllFonts() })
+
+  /** An A, a space and a blank glyph with its own width, far apart. */
+  function withGaps() {
+    const font = makeFont(8, 8, 5000, 0)
+    font.populatedGlyphs.value = new Set([32, 65])
+    font.spacing.value = 'proportional'
+    font.glyphMeta.value = Array.from({ length: 5000 }, (_, g) => g === 32 ? { dwidth: [3, 0] } : g === 65 ? { dwidth: [6, 0] } : g === 4000 ? { dwidth: [5, 0] } : null)
+    setPixel(font, 65, 2, 2, true)
+    return font
+  }
+
+  it('draws its glyphs in their slots and keeps the gaps empty', () => {
+    const source = withGaps()
+    const copy = createVariant(source, { bold: 1 })!
+    expect(glyphCount(copy)).toBe(5000)
+    expect(getPixel(copy, 65, 2, 2) && getPixel(copy, 65, 3, 2)).toBe(true)
+    expect([32, 65, 4000].map(g => glyphAdvance(copy, g))).toEqual([3, 7, 5])
+    expect([...copy.populatedGlyphs.value!]).toEqual([32, 65])
+    // A width would make the grid show a gap as a glyph
+    expect(copy.glyphMeta.value!.flatMap((meta, g) => meta ? [g] : [])).toEqual([32, 65, 4000])
+  })
+
+  it('draws a glyph that was added without being recorded as one', () => {
+    const source = withGaps()
+    setPixel(source, 3000, 1, 1, true)
+    source.populatedGlyphs.value = new Set([32, 65])
+    expect(getPixel(createVariant(source, { bold: 1 })!, 3000, 2, 1)).toBe(true)
+  })
+
+  it('copies a font without any glyphs', () => {
+    const source = makeFont(8, 8, 300, 0)
+    source.populatedGlyphs.value = new Set()
+    const copy = createVariant(source, { bold: 1 })!
+    expect([copy.glyphWidth.value, copy.glyphHeight.value, glyphCount(copy)]).toEqual([8, 8, 300])
+  })
+})
+
 describe('bold', () => {
   beforeEach(() => { removeAllFonts() })
 

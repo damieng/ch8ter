@@ -14,7 +14,7 @@ export interface VisibilityInput {
   glyphMeta: (GlyphMeta | null)[] | null
 }
 
-function isBlank(data: Uint8Array, offset: number, len: number): boolean {
+export function isBlank(data: Uint8Array, offset: number, len: number): boolean {
   for (let b = 0; b < len; b++) if (data[offset + b] !== 0) return false
   return true
 }

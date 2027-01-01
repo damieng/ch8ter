@@ -134,8 +134,8 @@ const ACTIVE_KEY = 'ch8ter-active-tab'
 /** True from the moment autosave starts failing until the user has been told, or it works again. */
 export const autosaveWarning = signal(false)
 
-/** Keys whose last write failed, with what to write when there is room again. */
-const failing = new Map<string, () => unknown>()
+/** Keys whose last write failed, with what to write when there is room again and how much the other keys held then. */
+const failing = new Map<string, { read: () => unknown; others: number }>()
 
 /** What each key was last asked to hold. */
 const latest = new Map<string, () => unknown>()
@@ -152,6 +152,20 @@ export function clearCh8terStorage() {
   resetting = true
 }
 
+/** Characters that the keys other than this one take up. Infinite when storage can't be read. */
+function othersSize(key: string): number {
+  let size = 0
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const other = localStorage.key(i)!
+      if (other !== key) size += other.length + (localStorage.getItem(other)?.length ?? 0)
+    }
+  } catch {
+    return Infinity
+  }
+  return size
+}
+
 function write(key: string, read: () => unknown): boolean {
   try {
     sharedLists.get(key)?.receive()
@@ -165,7 +179,7 @@ function write(key: string, read: () => unknown): boolean {
       console.warn('Autosave failed:', e)
       autosaveWarning.value = true
     }
-    failing.set(key, read)
+    failing.set(key, { read, others: othersSize(key) })
     return false
   }
 }
@@ -175,13 +189,14 @@ function write(key: string, read: () => unknown): boolean {
  * characters for a whole site, which a couple of large fonts exceed. This runs
  * inside effects, so an error would surface in whatever code changed a font, or
  * stop the app from starting. A failed write leaves the previous save in place
- * and is tried again after any other write, which may have made room for it.
+ * and is tried again after another write once the other keys take up less room.
+ * Until then it would fail again, and large fonts take long to prepare.
  */
 function store(key: string, read: () => unknown) {
   if (resetting) return
   latest.set(key, read)
   if (!write(key, read)) return
-  for (const [other, readOther] of [...failing]) write(other, readOther)
+  for (const [other, { read: readOther, others }] of [...failing]) if (othersSize(other) < others) write(other, readOther)
   if (failing.size === 0) autosaveWarning.value = false
 }
 

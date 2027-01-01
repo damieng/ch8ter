@@ -1,4 +1,5 @@
 import { type ComponentChildren, type JSX, Fragment } from 'preact'
+import { batch } from '@preact/signals'
 import { createPortal } from 'preact/compat'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Eye, EyeOff, GripVertical, Plus, X } from 'lucide-preact'
@@ -502,9 +503,12 @@ export function VariantPane({ font }: { font: FontInstance }) {
 
   function handleCreate() {
     // The font can have changed since the preview was drawn
-    if (!createVariant(font, recipeOptions(font, settings), name)) return
-    rememberRecipe(settings, name)
-    font.variant.value = null
+    // Every change to a font saves them all, so the copy and the closing of this window count as one
+    batch(() => {
+      if (!createVariant(font, recipeOptions(font, settings), name)) return
+      rememberRecipe(settings, name)
+      font.variant.value = null
+    })
   }
 
   return (
