@@ -8,7 +8,6 @@ import { NewFontIcon, WorkspaceIcon } from "../components/icons"
 import { IS_MAC, shortcutKeys } from "../shortcuts"
 import { theme, toggleTheme } from "../theme"
 import {
-  openFont,
   addContainer,
   createContainerId,
   defaultCharset,
@@ -21,12 +20,14 @@ import {
   fonts,
   arrangeWindows,
   addArchive,
+  openLibrary,
   type ContainerFont,
 } from "../store"
 import { detectArchive, openArchive } from "../containers/archive"
 import { registerFileOpener } from "../fileOpener"
 import { autosaveWarning, clearCh8terStorage, parseWorkspaceFile, restoreWarning } from "../persistence"
-import { loadFontFile, type FontConversionData } from "../fontLoad"
+import { loadFontFile } from "../fontLoad"
+import { openLoadResult } from "../openLoadResult"
 import { describeOpenedFile, type FontDescriptor, type OpenOutcome } from "../openFile"
 import { DialogHeader, DialogActions } from "../components/DialogHeader"
 import { DialogOverlay } from "../components/DialogOverlay"
@@ -35,7 +36,7 @@ import { OpenLinkDialog } from "../dialogs/OpenLinkDialog"
 import { readBmFont, buildFontFromPage, isBmFont, isBmFontPage, type PixelSource } from "../fileFormats/bmFontParser"
 import { parseTga } from "../fileFormats/tgaParser"
 import { imageToData } from "../fileFormats/pngImport"
-import { Button, ControlGroup, MenuItem, MenuSeparator, Tabs } from "../components/Controls"
+import { Button, ControlGroup, MenuHeading, MenuItem, MenuSeparator, Tabs } from "../components/Controls"
 import { NewFontDialog } from "../dialogs/NewFontDialog"
 import { PngImportDialog } from "../dialogs/PngImportDialog"
 import { RawImportDialog } from "../dialogs/RawImportDialog"
@@ -47,6 +48,7 @@ import { Dropdown } from "../components/Dropdown"
 import { SubMenu } from "../components/SubMenu"
 import { About } from "../components/About"
 import { OpenUrlDialog } from "../dialogs/OpenUrlDialog"
+import { LIBRARIES } from "../library"
 import { BackgroundMenu } from "../components/BackgroundMenu"
 import { notePress, wasDragged } from "../clickUnlessDragged"
 import { decodePng } from "../pngDecode"
@@ -206,32 +208,6 @@ export function AppPane() {
     onConfirm: () => void
   } | null>(null)
 
-  function applyLoadResult(name: string, result: FontConversionData) {
-    const charsetKey = result.detectedCharset
-    const options = isCharset(charsetKey) ? charsetKey : undefined
-    // Only this font's codepage is set; other open fonts keep theirs
-    if (options) defaultCharset.value = options
-    openFont(
-      result.fontData, name, result.startChar,
-      result.glyphWidth, result.glyphHeight,
-      {
-        meta: result.meta ?? undefined,
-        encodings: result.encodings ?? undefined,
-        color: result.color,
-        baseline: result.baseline,
-        glyphMeta: result.glyphMeta ?? undefined,
-        spacing: result.spacingMode,
-        tracking: result.tracking,
-        charset: options,
-        populated: result.populated,
-        useCalcMissing: result.useCalcMissing,
-        // GDOS files record their own vertical metrics; detection must not win
-        ascender: result.source === 'gdos' ? result.ascender : undefined,
-        descender: result.source === 'gdos' ? result.descender : undefined,
-      },
-    )
-  }
-
   /**
    * Open a file's bytes as fonts. Deciding what the file contains is done by
    * describeOpenedFile, which is pure; this only applies the outcome.
@@ -260,8 +236,8 @@ export function AppPane() {
   function chooseFnt(format?: 'dos' | 'msx') {
     const { name, result } = pendingFnt[0]
     setPendingFnt(queue => queue.slice(1))
-    if (format === 'dos') applyLoadResult(name, result)
-    if (format === 'msx') applyLoadResult(name, loadFontFile(name, Uint8Array.from(result.fontData).buffer, { inputFormat: 'msx' }))
+    if (format === 'dos') openLoadResult(name, result)
+    if (format === 'msx') openLoadResult(name, loadFontFile(name, Uint8Array.from(result.fontData).buffer, { inputFormat: 'msx' }))
   }
 
   function applyOutcome(outcome: OpenOutcome) {
@@ -287,14 +263,14 @@ export function AppPane() {
       case 'fonts':
         // Several fonts in one file, all sharing a codepage
         if (isCharset(outcome.charsetKey)) defaultCharset.value = outcome.charsetKey
-        for (const d of outcome.descriptors) applyLoadResult(d.name, d.result)
+        for (const d of outcome.descriptors) openLoadResult(d.name, d.result)
         return
       case 'font':
         if (outcome.descriptor.result.source === 'dos' && outcome.descriptor.result.glyphHeight === 8) {
           setPendingFnt(queue => [...queue, outcome.descriptor])
           return
         }
-        applyLoadResult(outcome.descriptor.name, outcome.descriptor.result)
+        openLoadResult(outcome.descriptor.name, outcome.descriptor.result)
         return
     }
   }
@@ -348,7 +324,7 @@ export function AppPane() {
       if (desc.pages.length === 1) {
         const built = build(desc.pages[0].id)
         const bpg = glyphByteSize(built.glyphWidth, built.glyphHeight)
-        applyLoadResult(name, {
+        openLoadResult(name, {
           fontData: built.fontData,
           color: built.color,
           glyphWidth: built.glyphWidth,
@@ -757,6 +733,11 @@ export function AppPane() {
             <>
               {menuItem('This Computer…', handleOpen, close)}
               {menuItem('Web Address…', () => setShowUrlDialog(true), close)}
+              <MenuSeparator />
+              <MenuHeading>Libraries</MenuHeading>
+              {LIBRARIES.map(library => (
+                <MenuItem key={library.id} onSelect={() => { openLibrary(library.id); close() }}>{library.name}</MenuItem>
+              ))}
             </>
           )}
         </Dropdown>

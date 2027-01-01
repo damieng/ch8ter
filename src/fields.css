@@ -105,6 +105,7 @@ textarea.field-input { flex: 1; resize: none; padding: 12px; white-space: pre; }
 .field-option:not(:has(:disabled)), .field-range input, .field-input[type="color"]:enabled { cursor: pointer; }
 .field-option:not(:has(:disabled)):hover { background: var(--control-hover); }
 .field-option input[type="checkbox"], .field-option input[type="radio"] { width: 1em; height: 1em; cursor: inherit; flex: none; }
+.field-detail { margin-inline-start: auto; color: var(--control-muted); font-variant-numeric: tabular-nums; }
 .field-options legend { color: var(--control-muted); font-size: var(--label); font-weight: 600; }
 .field-range input { flex: 1; width: 10rem; min-width: 0; min-height: var(--size); }
 .field-range output { white-space: nowrap; font-variant-numeric: tabular-nums; }

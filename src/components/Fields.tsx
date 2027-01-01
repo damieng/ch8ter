@@ -121,8 +121,10 @@ export function NumberField({ value, onChange, min, max, ...label }: LabelProps 
   )
 }
 
-export function CheckboxField({ label, checked, disabled, onChange }: {
+export function CheckboxField({ label, detail, checked, disabled, onChange }: {
   label: string
+  /** Shown at the end of the row, such as a count. */
+  detail?: string
   checked: boolean
   disabled?: boolean
   onChange: (checked: boolean) => void
@@ -131,6 +133,7 @@ export function CheckboxField({ label, checked, disabled, onChange }: {
     <label class="field-option">
       <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.currentTarget.checked)} />
       {label}
+      {detail && <span class="field-detail">{detail}</span>}
     </label>
   )
 }
