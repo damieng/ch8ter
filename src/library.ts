@@ -17,7 +17,7 @@ export interface LibrarySource {
 
 /** The libraries in the Open menu. */
 export const LIBRARIES: LibrarySource[] = [
-  { id: 'zx-origins', name: 'ZX Origins', url: 'https://dl.damieng.com/fonts/zx-origins/index.json' },
+  { id: 'zx-origins', name: 'ZX Origins', url: 'https://damieng.com/typography/zx-origins/library.json' },
 ]
 
 export const LIBRARY_APP = 'ch8ter-library'

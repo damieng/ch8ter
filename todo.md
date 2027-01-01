@@ -8,7 +8,6 @@ Open items only. Finished ones are in the git history.
 - [ ] **Baseline note for upgraders**: a font autosaved in 0.12.0 keeps its old baseline, which is now read differently. An Amiga font saved again ends up two rows out. Say in the changelog to reopen the original file.
 - [ ] **Check exports in other software**: open TTF, OTF, WOFF, UFO and Glyphs files outside Ch8ter, in mono and color.
 - [ ] **Try Restyle Font by hand**: random recipes find no crashes or damaged fonts, but the window itself has not been reviewed.
-- [ ] **ZX Origins index**: upload the output of `scripts/make-zx-origins-index.ts` to `dl.damieng.com/fonts/zx-origins/index.json`, or Open → ZX Origins shows an error.
 - [ ] **Shortcut help**: the arrow keys entry in `AppPane.tsx` repeats the arrows. It should say "Shift glyph pixels".
 - [ ] **Package name**: `package.json` still says `webfonter`.
 - [ ] **Page description and icon**: `index.html` has neither.

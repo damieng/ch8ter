@@ -46,4 +46,4 @@ A style is labelled with what its file name adds to the name of the typeface, so
 
 ## ZX Origins
 
-`scripts/make-zx-origins-index.ts` generates the ZX Origins index from the pages of damieng.com and the `.ch8` files. It stops without writing if a font is missing or has the wrong size. Upload the result to the address in `LIBRARIES`. Do not commit it, because the fonts may not be redistributed and this repository is public.
+damieng.com generates the ZX Origins index each time the site is built, from its typeface pages and their `.ch8` files, so new fonts appear in ch8ter without a change here. Do not commit a copy, because the fonts may not be redistributed and this repository is public.
