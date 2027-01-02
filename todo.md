@@ -4,7 +4,7 @@ Open items only. Finished ones are in the git history.
 
 ## Before 1.0
 
-- [ ] **Version and changelog**: `package.json` and `src/change-log.json` still say 0.12.0. The changelog needs color fonts, Restyle Font, the new formats and the data loss fixes.
+- [ ] **Version and changelog**: `package.json` and `src/change-log.json` still say 0.12.0. The changelog needs color fonts, Restyle Font, font libraries, the new formats and the data loss fixes.
 - [ ] **Baseline note for upgraders**: a font autosaved in 0.12.0 keeps its old baseline, which is now read differently. An Amiga font saved again ends up two rows out. Say in the changelog to reopen the original file.
 - [ ] **Check exports in other software**: open TTF, OTF, WOFF, UFO and Glyphs files outside Ch8ter, in mono and color.
 - [ ] **Try Restyle Font by hand**: random recipes find no crashes or damaged fonts, but the window itself has not been reviewed.

@@ -56,7 +56,7 @@ Color is optional and sits beside the pixels: `color` (`fontColor.ts`) holds one
 
 ### Font loading pipeline
 
-`fontLoad.ts` (`loadFontFile`) is the unified entry point for all format detection and parsing. It takes a filename + ArrayBuffer and returns `FontConversionData`. The web UI (`AppPane.tsx`) and CLI (`cli.ts`) both use it. Format detection is by file extension, with magic-byte fallbacks for Amiga, BBC, and TTF SBIT formats.
+`fontLoad.ts` (`loadFontFile`) is the unified entry point for all format detection and parsing. It takes a filename + ArrayBuffer and returns `FontConversionData`. The web UI (`AppPane.tsx`) and CLI (`cli.ts`) both use it. `openLoadResult.ts` opens the result as a font. Format detection is by file extension, with magic-byte fallbacks for Amiga, BBC, and TTF SBIT formats.
 
 **Openers** (`fntOpener.ts`, `comOpener.ts`) handle ambiguous extensions that map to multiple formats — they detect which actual format and dispatch to the right parser. The `.fnt` opener distinguishes Atari 8-bit / Atari ST GDOS / Windows FNT / DOS VFONT, and falls back to a headerless DOS EGA/VGA dump when GDOS rejects a file of exactly 256 glyphs. The `.com` opener lists its formats (PC Magazine TSR / EGA-VGA Kvitek / CP/M Plus) in the `COM_FORMATS` registry.
 
@@ -94,6 +94,7 @@ Components live in `src/components/`, panes in `src/panes/`, dialogs in `src/dia
 - `VariantPane.tsx` — Restyle Font window of one font. Its settings live in `font.variant`, which is null while it is closed, and are stored with the font
 - `ContainerPane.tsx` — Multi-font container browser (FON, CPI, TAP, GEOS, TTF strikes, FOK palettes)
 - `ArchivePane.tsx` — LHA/ZIP/RAR/ISO/PACK2 listing of the fonts that `findFonts` (`containers/archiveFonts.ts`) finds, by file name (`fileTypes.ts`) and through nested archives; double-click (or Enter on a selection) extracts and opens files via `fileOpener.ts`
+- `LibraryPane.tsx` — Browser for a font library on the web. `library.ts` lists the libraries, loads and filters them, and opens their fonts. Each is one index file (`docs/library-index.md`), and the build of damieng.com generates ZX Origins'. Never commit that file or any ZX Origins font
 - `BasePane.tsx` — Draggable/resizable window container shared by all panes
 - `Toolbar.tsx` — Save/export dropdown, glyph transforms, source export
 

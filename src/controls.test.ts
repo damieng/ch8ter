@@ -168,7 +168,7 @@ it('routes standard controls and popup indicators through shared components', ()
   }
   const shared = new Set([
     'Button', 'Choice', 'Tabs', 'ControlGroup', 'ControlDivider', 'MenuItem', 'MenuTiles', 'MenuHeading', 'MenuSeparator',
-    'ExternalLink', 'Dropdown', 'AnchoredPopup', 'SubMenu', 'Select', 'Field', 'TextField', 'NumberField', 'SizeField',
+    'ExternalLink', 'LinkButton', 'Dropdown', 'AnchoredPopup', 'SubMenu', 'Select', 'Field', 'TextField', 'NumberField', 'SizeField',
     'CheckboxField', 'RadioGroup', 'RangeField', 'ColorField', 'AngleField', 'OffsetField', 'StopsField', 'CodeArea', 'CanvasTextInput',
     'SortHeader', 'DataRow', 'TitleBar', 'DialogHeader', 'DialogActions', 'AlertTitle',
   ])

@@ -1,6 +1,6 @@
 import type { ComponentChildren, Ref } from 'preact'
 
-export type PaneKind = 'workspace' | 'font' | 'glyph' | 'preview' | 'variant' | 'archive' | 'container'
+export type PaneKind = 'workspace' | 'font' | 'glyph' | 'preview' | 'variant' | 'archive' | 'library' | 'container'
 export interface TitleText {
   text: string
   detail?: string

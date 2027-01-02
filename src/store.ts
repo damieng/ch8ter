@@ -460,6 +460,28 @@ export function removeArchive(id: string) {
   dropWindowLayouts(k => k === id)
 }
 
+// --- Library windows ---
+// Browse a collection of fonts on the web. Like archives, these close on reload.
+
+/** Ids of the open libraries (see `LIBRARIES` in library.ts). */
+export const openLibraries = signal<string[]>([])
+
+export const libraryWindowId = (id: string) => `library-${id}`
+
+/** Open the window of a library, or bring it to the front. */
+export function openLibrary(id: string) {
+  const windowId = libraryWindowId(id)
+  if (!openLibraries.value.includes(id)) openLibraries.value = [...openLibraries.value, id]
+  restoreWindow(windowId)
+  storedFocusedId.value = windowId
+  raiseWindow(windowId)
+}
+
+export function closeLibrary(id: string) {
+  openLibraries.value = openLibraries.value.filter(other => other !== id)
+  dropWindowLayouts(k => k === libraryWindowId(id))
+}
+
 // --- Preview windows ---
 
 export interface PreviewInstance {
@@ -483,14 +505,15 @@ export function openPreview(fontId: string, systemIdx?: number) {
 }
 
 /**
- * Arrange every visible window (archives, containers, font grids, glyph editors,
- * previews) below the app pane, in that order so the newest end up on top.
+ * Arrange every visible window (libraries, archives, containers, font grids, glyph
+ * editors, previews) below the app pane, in that order so the newest end up on top.
  * 'cascade' keeps each window's size; the tile modes resize them to fill the
  * space. Minimized windows stay put as icons and their strip stays clear.
  * The app pane itself is left alone.
  */
 export function arrangeWindows(mode: ArrangeMode = 'cascade') {
   const ids: string[] = []
+  for (const id of openLibraries.value) ids.push(libraryWindowId(id))
   for (const a of archives.value) ids.push(a.id)
   for (const c of containers.value) ids.push(`container-${c.id}`)
   for (const f of fonts.value) {

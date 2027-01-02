@@ -7,7 +7,7 @@ type Surface = 'workspace' | 'font' | 'preview' | 'glyph-tools' | 'glyph-transfo
 export function ControlGroup({ surface, label, layout, end, children }: {
   surface?: Surface
   label: string
-  layout?: 'settings' | 'tools' | 'paint'
+  layout?: 'settings' | 'tools' | 'paint' | 'filters'
   end?: boolean
   children: ComponentChildren
 }) {
@@ -21,6 +21,11 @@ export function ControlGroup({ surface, label, layout, end, children }: {
 
 export function ExternalLink({ href, children }: { href: string; children?: ComponentChildren }) {
   return <a class="control-link" href={href} target="_blank" rel="noopener noreferrer">{children ?? href}</a>
+}
+
+/** A page on another site, as a button. */
+export function LinkButton({ href, title, children }: { href: string; title?: string; children: ComponentChildren }) {
+  return <a class="control" href={href} title={title} target="_blank" rel="noopener noreferrer">{children}</a>
 }
 
 export function ControlDivider() {
@@ -48,7 +53,8 @@ type NamedButton = ButtonProps & (
   | { label?: string; children: ComponentChildren }
 )
 
-function Indicator({ direction = 'down' }: { direction?: 'down' | 'right' | 'up' }) {
+/** The arrow of a menu, flyout or expandable row. */
+export function Indicator({ direction = 'down' }: { direction?: 'down' | 'right' | 'up' }) {
   const Icon = direction === 'right' ? ChevronRight : direction === 'up' ? ChevronUp : ChevronDown
   return <Icon class="control-indicator" aria-hidden="true" />
 }

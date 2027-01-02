@@ -1,0 +1,76 @@
+/* The window of a font library, from the credit line down to the details. */
+.library-credit {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--control-edge);
+  background: var(--field-readonly-face);
+  color: var(--control-muted);
+  font-size: 12px;
+}
+.library-credit .control-link { font-size: inherit; }
+
+.library-controls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--control-pad);
+  padding: var(--control-pad) 12px;
+  border-bottom: 1px solid var(--control-edge);
+}
+.library-sample { display: flex; flex-wrap: wrap; align-items: center; gap: var(--control-pad); }
+.library-sample > .field { flex: 1 1 100px; }
+
+.library-tags { width: 380px; max-width: 100%; padding: 4px 8px; }
+.library-tags-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 var(--control-pad) 4px;
+  color: var(--control-muted);
+  font-size: 12px;
+}
+.library-tag-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+.library-list { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; }
+.library-list table { width: 100%; table-layout: fixed; }
+.library-list .data-row { height: var(--row); }
+.library-list .data-row > td { overflow: hidden; padding: 0 12px; vertical-align: middle; }
+.library-list .data-row > td:first-child { width: 172px; padding-inline-end: 0; }
+.library-name { display: flex; align-items: center; gap: 6px; }
+.library-name > svg { flex: none; color: var(--control-muted); }
+.library-name > span { min-width: 0; }
+.library-list :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-list b { font-weight: 600; }
+.library-list small { color: var(--control-muted); font-size: 12px; }
+.library-list [aria-selected="true"] :is(small, svg) { color: inherit; }
+
+.library-specimen { min-width: 0; overflow: hidden; }
+.library-specimen canvas { display: block; max-width: none; image-rendering: pixelated; }
+
+/* The styles of an expanded typeface line up with its row. */
+.library-styles { border-bottom: 1px solid var(--control-edge); background: var(--field-readonly-face); }
+.library-styles > td { padding: 4px 12px 4px 32px; vertical-align: top; }
+.library-styles .control { min-width: 52px; }
+.library-style {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  height: var(--style-row);
+}
+.library-style > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-about { display: flex; align-items: center; justify-content: flex-end; height: var(--button-row); }
+
+@media (max-width: 480px) {
+  .library-list :is(table, tbody, tr, td) { display: block; }
+  .library-list .data-row > td { padding-block: 2px; }
+  .library-list .data-row > td:first-child { width: auto; }
+  .library-list .data-row > td:last-child { padding-inline-start: 32px; }
+  .library-style { grid-template: var(--button-row) auto / minmax(0, 1fr) auto; }
+  .library-style .library-specimen { grid-area: 2 / 1 / auto / -1; }
+}

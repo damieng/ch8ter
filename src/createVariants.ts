@@ -8,7 +8,7 @@ import { cpToUnicode } from './charsets'
 import { type FontColor, type PaletteColor, MAX_COLORS, inkIndex, nearestEntry, rgbaFromHex } from './fontColor'
 import { type Step, COLOR_WORDS, activeSteps, stepWords, usesColor } from './variantSteps'
 import { starterPalette } from './palette'
-import { type FontInstance, openFont, glyphAdvance, glyphCount, glyphSlots, bytesPerGlyph, markDirty } from './store'
+import { type FontInstance, type OpenFontSpec, openFont, glyphAdvance, glyphCount, glyphSlots, bytesPerGlyph, markDirty } from './store'
 import type { GlyphMeta } from './fileFormats/bdfParser'
 
 export type HorizontalAlign = 'left' | 'center' | 'right'
@@ -218,14 +218,10 @@ export function renderVariant(font: FontInstance, options: VariantOptions, glyph
   }
 }
 
-/** Open a new font with all the given changes, named after them or `name`. Null when they change nothing. */
-export function createVariant(font: FontInstance, options: VariantOptions, name = ''): FontInstance | null {
-  const suffix = variantSuffix(font, options)
-  if (!suffix) return null
-  const fileName = variantFileName(font, options, name)
-  if (suffix === 'mono') return openRecolored(font, fileName, null)
-  if (suffix === 'color') return openRecolored(font, fileName, { palette: starterPalette(), pixels: new Uint8Array(0) })
-
+/** Draw every glyph of a font with the given changes, as what it takes to open the result. */
+export function variantData(font: FontInstance, options: VariantOptions): {
+  data: Uint8Array; width: number; height: number; spec: OpenFontSpec
+} {
   const count = glyphCount(font)
   const slots = glyphSlots(font)
   const { width, height, baseline, spacing, palette, glyphs } = renderVariant(font, options, slots.length ? slots : [0])
@@ -243,17 +239,31 @@ export function createVariant(font: FontInstance, options: VariantOptions, name 
     if (spacing === 'monospace' && name === undefined) return
     glyphMeta[g] = { ...(name !== undefined && { name }), ...(spacing === 'proportional' && { dwidth: [glyph.advance, 0] as [number, number] }) }
   })
-  return openUnsaved(() => openFont(data, fileName, font.startChar.value, width, height, {
-    charset: font.charset.value,
-    encodings: font.encodings.value?.slice(),
-    populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
-    color: palette && { ...font.color.value, palette, pixels },
-    glyphMeta: glyphMeta.some(Boolean) ? glyphMeta : undefined,
-    spacing,
-    tracking: options.spacing ? 0 : font.tracking.value,
-    baseline,
-    useCalcMissing: true,
-  }))
+  return {
+    data, width, height,
+    spec: {
+      charset: font.charset.value,
+      encodings: font.encodings.value?.slice(),
+      populated: font.populatedGlyphs.value && new Set(font.populatedGlyphs.value),
+      color: palette && { ...font.color.value, palette, pixels },
+      glyphMeta: glyphMeta.some(Boolean) ? glyphMeta : undefined,
+      spacing,
+      tracking: options.spacing ? 0 : font.tracking.value,
+      baseline,
+      useCalcMissing: true,
+    },
+  }
+}
+
+/** Open a new font with all the given changes, named after them or `name`. Null when they change nothing. */
+export function createVariant(font: FontInstance, options: VariantOptions, name = ''): FontInstance | null {
+  const suffix = variantSuffix(font, options)
+  if (!suffix) return null
+  const fileName = variantFileName(font, options, name)
+  if (suffix === 'mono') return openRecolored(font, fileName, null)
+  if (suffix === 'color') return openRecolored(font, fileName, { palette: starterPalette(), pixels: new Uint8Array(0) })
+  const { data, width, height, spec } = variantData(font, options)
+  return openUnsaved(() => openFont(data, fileName, font.startChar.value, width, height, spec))
 }
 
 /** Open a copy and compare it against a blank font, so that closing it asks to save. Autosave sees it as one change. */

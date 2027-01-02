@@ -621,7 +621,7 @@ const FONT_WINDOW_KEY = /^(grid|editor|variant)-(font-\d+)(-.*)?$/
  * `liveEditorKeys` (the editors saved with the fonts being restored), since
  * otherwise their layouts would only be applied to unrelated windows.
  * Keys that don't belong to a font (app pane, containers, previews) are kept,
- * except archive windows, which are not restored.
+ * except archive and library windows, which are not restored.
  */
 export function remapWindowLayouts(
   windows: Record<string, WindowRect>,
@@ -638,8 +638,8 @@ export function remapWindowLayouts(
 
 /** Remap one window key (also used for the focused window id); null if it should be dropped. */
 export function remapWindowKey(key: string, idMap: Map<string, string>, liveEditorKeys?: Set<string>): string | null {
-  // Archive windows hold their archive in memory only, so never outlive a reload
-  if (key.startsWith('archive-')) return null
+  // These windows are kept in memory only, so never outlive a reload
+  if (key.startsWith('archive-') || key.startsWith('library-')) return null
   const m = FONT_WINDOW_KEY.exec(key)
   if (!m) return key
   const newId = idMap.get(m[2])

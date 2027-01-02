@@ -9,15 +9,17 @@ import { BasePane } from './components/BasePane'
 import { editorTitle } from './components/EditorTitle'
 import { AppPane, AppTitleActions } from './panes/AppPane'
 import { FontStatusBar } from './components/FontStatusBar'
-import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, unsavedContainerFonts, archives, removeArchive, closePinnedEditor, workspaceEpoch, variantWindowId } from './store'
+import { fonts, activeFontId, removeFont, previews, closePreview, storedFocusedId, storedPreviews, containers, removeContainer, unsavedContainerFonts, archives, removeArchive, openLibraries, libraryWindowId, closeLibrary, closePinnedEditor, workspaceEpoch, variantWindowId } from './store'
 import { raiseWindow, getZIndex } from './windowStack'
-import { FolderArchive } from 'lucide-preact'
+import { FolderArchive, LibraryBig } from 'lucide-preact'
 import { AppIcon, ContainerIcon, EditGlyphIcon, PreviewIcon, RestyleIcon } from './components/icons'
 import { FontIcon } from './components/FontIcon'
 import { PreviewPane } from './panes/PreviewPane'
 import { VariantPane } from './panes/VariantPane'
 import { ContainerPane, ContainerStatusBar } from './panes/ContainerPane'
 import { ArchivePane, ArchiveStatusBar } from './panes/ArchivePane'
+import { LibraryPane } from './panes/LibraryPane'
+import { LIBRARIES } from './library'
 import { ConfirmActionDialog } from './dialogs/ConfirmActionDialog'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { sampleTexts } from './sampleTexts'
@@ -186,6 +188,26 @@ export function App() {
           onClose={() => removeArchive(a.id)}
         >
           <ArchivePane win={a} />
+        </BasePane>
+      ))}
+
+      {/* Library windows: browse fonts on the web */}
+      {LIBRARIES.filter(library => openLibraries.value.includes(library.id)).map((library, i) => (
+        <BasePane
+          key={library.id}
+          kind="library" title={{ text: library.name }}
+          windowId={libraryWindowId(library.id)}
+          initialX={Math.max(8, Math.min(40 + i * 30, window.innerWidth - 644))}
+          initialY={110 + i * 30}
+          initialW={Math.min(636, window.innerWidth - 16)}
+          initialH={Math.max(320, Math.min(630, window.innerHeight - 126))}
+          resizable
+          zIndex={getZIndex(libraryWindowId(library.id))}
+          icon={<LibraryBig size={22} />}
+          onFocus={() => setFocus(libraryWindowId(library.id))}
+          onClose={() => closeLibrary(library.id)}
+        >
+          <LibraryPane source={library} />
         </BasePane>
       ))}
 

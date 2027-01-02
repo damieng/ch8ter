@@ -116,6 +116,9 @@ html.dark {
   grid-template-columns: repeat(5, 1fr);
   padding: var(--control-gap) var(--control-pad);
 }
+.control-group[data-layout="filters"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: var(--control-pad); }
+.control-group[data-layout="filters"] > .control { width: 100%; justify-content: flex-start; }
+.control-group[data-layout="filters"] > .control .control-indicator { margin-inline-start: auto; }
 .control-group[data-layout="paint"] { flex-wrap: nowrap; gap: 2px; }
 .control-group[data-layout="paint"] > .control { padding-inline: 4px; gap: 2px; }
 .control-group[data-layout="paint"] .palette-patch {
@@ -298,7 +301,7 @@ html.dark {
   font-weight: 500;
 }
 .container-list .data-row:focus-visible,
-.archive-list:focus-visible { outline: 2px solid var(--control-focus); outline-offset: -2px; }
+:is(.archive-list, .library-list):focus-visible { outline: 2px solid var(--control-focus); outline-offset: -2px; }
 
 .history-future { color: var(--control-muted); }
 
