@@ -12,6 +12,7 @@ import type { ContainerFont, ContainerMeta, FontContainer } from './store'
 import type { Charset } from './charsets'
 import { parseFon } from './fileFormats/fonParser'
 import { isWindowsFnt, windowsFntCharset } from './fileFormats/windowsFntParser'
+import { os2Charset } from './fileFormats/os2FontParser'
 import { C64_ROM, parseC64Rom, screenFormat } from './fileFormats/screenFontParser'
 import { parseCpi } from './fileFormats/cpiParser'
 import { decompressCpx } from './fileFormats/cpxDecoder'
@@ -106,13 +107,14 @@ const EMPTY_DEVICE = { deviceName: '', deviceType: 1 } as const
 
 // --- One function per format ---
 
-/** .fon: NE executables containing FNT font resources. */
+/** .fon: NE executables containing the font resources of Windows or OS/2. */
 function openFon(name: string, buf: ArrayBuffer): OpenOutcome {
   const result = parseFon(buf)
+  const os2 = result.system === 'os2'
   const fonts: ContainerFont[] = result.fonts.map(f => ({
     label: `${f.fnt.glyphWidth}x${f.fnt.glyphHeight}`,
-    codepage: winCharsetToCodepage(parseInt(f.fnt.meta?.properties?.CHARSET ?? '1')),
-    charsetKey: windowsFntCharset(f.fnt.meta),
+    codepage: os2 ? Number(f.fnt.meta.properties.CODEPAGE) : winCharsetToCodepage(parseInt(f.fnt.meta?.properties?.CHARSET ?? '1')),
+    charsetKey: os2 ? os2Charset(Number(f.fnt.meta.properties.CODEPAGE)) : windowsFntCharset(f.fnt.meta),
     ...EMPTY_DEVICE,
     startChar: f.fnt.startChar,
     width: f.fnt.glyphWidth,
@@ -127,7 +129,7 @@ function openFon(name: string, buf: ArrayBuffer): OpenOutcome {
       ? 'proportional'
       : 'monospace',
   }))
-  return container(name, 'Windows FON (NE)', fonts)
+  return container(name, os2 ? 'OS/2 FON' : 'Windows FON (NE)', fonts)
 }
 
 /** .cpx: UPX-compressed .cpi - decompress, then treat as .cpi. */

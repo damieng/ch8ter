@@ -53,6 +53,7 @@ const OUTPUT_FORMATS: Record<string, { ext: string; key: string }> = {
   cpm:      { ext: '.com',  key: 'com' },
   cpi:      { ext: '.cpi',  key: 'cpi' },
   fon:      { ext: '.fon',  key: 'fon' },
+  os2:      { ext: '.fon',  key: 'os2' },
   geos:     { ext: '.cvt',  key: 'geos' },
   '64c':    { ext: '.64c',  key: '64c' },
   c64mixed: { ext: '.64c', key: 'c64mixed' },

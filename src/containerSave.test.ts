@@ -43,7 +43,7 @@ describe('container downloads', () => {
     }
     expect(saveAs.mock.calls[0]).toEqual(['cpcdsk', '.dsk'])
     expect(saveAs.mock.calls).toContainEqual(['dsk', '.dsk'])
-    expect(saveAs.mock.calls.map(([key]) => key).sort()).toEqual(['cpcdsk', 'cpi', 'dsk', 'fon', 'mgt', 'prc', 'ssd', 'tap'])
+    expect(saveAs.mock.calls.map(([key]) => key).sort()).toEqual(['cpcdsk', 'cpi', 'dsk', 'fon', 'mgt', 'os2', 'prc', 'ssd', 'tap'])
     expect(close).toHaveBeenCalledTimes(children.length)
   })
 
@@ -62,7 +62,7 @@ describe('container downloads', () => {
   it('uses the full sparse bitmap and keeps GEOS sizes separate', () => {
     const c = collection(entry(0x20), entry(0x40, 12))
     c.fonts[0].numChars = 2
-    expect(containerFormats(c)).toEqual(['fon', 'cpi', 'prc', 'geos'])
+    expect(containerFormats(c)).toEqual(['fon', 'os2', 'cpi', 'prc', 'geos'])
     const fonts = reload('geos', c)
     expect(fonts.map(f => f.label)).toEqual(['8 pt', '12 pt'])
     expect(fonts.map(f => f.fontData)).toEqual(c.fonts.map(f => f.fontData))
@@ -99,7 +99,7 @@ describe('container downloads', () => {
   })
 
   it('does not offer containers that would drop an out-of-range font or overflow a code page', () => {
-    expect(containerFormats(collection(entry(1), entry(2, 8, 200)))).toEqual([])
+    expect(containerFormats(collection(entry(1), entry(2, 8, 200)))).toEqual(['os2'])
     expect(containerFormats(collection(entry(1, 140, 0, 256), entry(2, 130, 0, 256)))).not.toContain('cpi')
   })
 })

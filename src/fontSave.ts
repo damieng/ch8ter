@@ -48,6 +48,7 @@ import { writeFonts4OS5 } from './fileFormats/fonts4os5Writer'
 import { writeWindowsFnt } from './fileFormats/windowsFntWriter'
 import { writeCpi } from './fileFormats/cpiWriter'
 import { writeFon } from './fileFormats/fonWriter'
+import { writeOs2Library } from './fileFormats/os2FontWriter'
 import { writeGeosCvt } from './fileFormats/geosWriter'
 import { c64Target, write64c } from './fileFormats/c64Writer'
 import { screenBitmap, screenDropped, writeC64Rom, writeMsxBsave } from './fileFormats/screenFontWriter'
@@ -166,6 +167,7 @@ export function saveFontFile(ext: string, data: FontConversionData): Uint8Array 
     case 'com':   return exportCpm(data)
     case 'cpi':   return writeCpi(data)
     case 'fon':   return writeFon(data)
+    case 'os2':   return writeOs2Library([data])
     case 'geos':  return writeGeosCvt(data)
     case '64c':   return write64c(data)
     case 'c64mixed': return write64c(data, 'c64')

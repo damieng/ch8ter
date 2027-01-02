@@ -62,6 +62,7 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | Glyphs 3 | `.glyphs` | ✗ | ✓ | Editable outlines in a single file with one Regular master |
 | Windows FNT | `.fnt` | ✓ | ✓ | v1/v2/v3 load; v2/v3 save |
 | Windows FON | `.fon` | ✓ | ✓ | NE container; opens as container |
+| [OS/2 FON](docs/formats/OS2-FNT.md) | `.fon` | ✓ | ✓ | 16-bit and 32-bit libraries; opens as container |
 | X11 BDF | `.bdf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset. Reads and writes grayscale at 2, 4 and 8 bits per pixel |
 | X11 PCF | `.pcf` | ✓ | ✓ | Preserves metrics, proportional spacing, charset |
 | Yaff | `.yaff` | ✓ | ✓ | Keeps advance widths and the baseline. Reads and writes grayscale at 4, 16 and 256 levels |
@@ -70,9 +71,12 @@ Auto-detected on load. ✓ = supported, ✗ = not supported.
 | ZX Spectrum +3 / DISCiPLE / +D | `.dsk`, `.mgt` | ✓ | ✓ | Font-sized CODE files on disk |
 | ZX Spectrum TAP | `.tap` | ✓ | ✓ | Font-sized CODE blocks; opens as container |
 | Gzip-compressed | `.gz` | ✓ | ✗ | Transparent decompression of any format |
-| Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the files; double-click one to open it (web UI only) |
+| Archives | `.lha` `.lzh` `.zip` `.rar` | ✓ | ✗ | Opens a window listing the fonts inside, including those in archives within it; double-click one to open it (web UI only) |
+| [CD and DVD images](docs/containers/iso.md) | `.iso`, raw `.bin` | ✓ | ✗ | ISO 9660 with Joliet or Rock Ridge names. Opens like an archive, without loading the whole disc (web UI only) |
+| [OS/2 packed files](docs/containers/pack2.md) | any | ✓ | ✗ | PACK2 files from the OS/2 install disks. One with several files inside opens like an archive (web UI only) |
+| Windows compressed files | `.fo_` | ✓ | ✗ | Files from Windows 3.x install disks, made with COMPRESS.EXE (web UI only) |
 
-**Save Container As** (the download icon above a collection) saves every listed font in one file. The menu puts the source format first when available. Depending on the collection, you can choose Windows FON, DOS CPI, Fonts4OS5 PRC, GEOS CVT, Spectrum TAP, FoaK or a disk image. Opening a row makes an independent copy. Edits to that copy stay in its font window.
+**Save Container As** (the download icon above a collection) saves every listed font in one file. The menu puts the source format first when available. Depending on the collection, you can choose Windows FON, OS/2 FON, DOS CPI, Fonts4OS5 PRC, GEOS CVT, Spectrum TAP, FoaK or a disk image. Opening a row makes an independent copy. Edits to that copy stay in its font window.
 
 For an unchanged Fonts4OS5 collection, downloading a PRC preserves the original file, including grayscale resources. Use the original PRC when opening a collection for the first time in this version. Older workspace snapshots only contain the monochrome bitmaps.
 

@@ -5,6 +5,7 @@ import { baseName } from './fontLoad'
 import { writeCpiCollection } from './fileFormats/cpiWriter'
 import { canWriteDsk, writeDsk, writeMgt, writeSsd } from './fileFormats/diskWriter'
 import { writeFonLibrary } from './fileFormats/fonWriter'
+import { writeOs2Library } from './fileFormats/os2FontWriter'
 import { writePalmCollection } from './fileFormats/fonts4os5Writer'
 import { writeGeosCollection } from './fileFormats/geosWriter'
 import { writeTap } from './fileFormats/tapWriter'
@@ -12,7 +13,7 @@ import { FOK_FORMAT, fokPalettes, writeFok } from './fileFormats/fok'
 import { C64_ROM } from './fileFormats/screenFontParser'
 import { writeC64Rom } from './fileFormats/screenFontWriter'
 
-export type ContainerFormat = 'cpi' | 'fon' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt' | 'c64rom' | 'fok'
+export type ContainerFormat = 'cpi' | 'fon' | 'os2' | 'prc' | 'geos' | 'tap' | 'ssd' | 'dsk' | 'cpcdsk' | 'mgt' | 'c64rom' | 'fok'
 
 // numChars can be the populated count, with gaps between characters.
 function glyphCount(f: ContainerFont) {
@@ -44,8 +45,10 @@ function fitsCpi(fonts: ContainerFont[]) {
 
 /** Check the entire collection before offering formats with limited sizes or character ranges. */
 export function containerFormats({ fonts, format }: FontContainer): ContainerFormat[] {
-  if (!fonts.length || !fonts.every(f => f.startChar >= 0 && f.startChar + glyphCount(f) <= 256)) return []
-  const keys: ContainerFormat[] = ['fon']
+  if (!fonts.length || !fonts.every(f => f.startChar >= 0)) return []
+  // Those of OS/2 itself have more than 256 characters
+  if (!fonts.every(f => f.startChar + glyphCount(f) <= 256)) return fonts.every(f => f.startChar + glyphCount(f) <= 0x10000) ? ['os2'] : []
+  const keys: ContainerFormat[] = ['fon', 'os2']
   if (fitsCpi(fonts)) keys.push('cpi')
   if (fonts.every(f => f.meta?.format === 'Fonts4OS5') ||
       (fonts.length <= 4 && fonts.every(f => f.width <= 256 && f.height <= 256))) keys.push('prc')
@@ -98,6 +101,7 @@ export function saveContainerFile(key: ContainerFormat, container: FontContainer
     // The entries are one font in several palettes
     case 'fok': return writeFok({ ...fonts[0], color: entries[0].color ?? undefined, fokPalettes: fokPalettes(entries) })
     case 'fon': return writeFonLibrary(fonts)
+    case 'os2': return writeOs2Library(fonts.map((font, i) => ({ ...font, detectedCharset: entries[i].charsetKey })), name)
     case 'cpi': return writeCpiCollection(fonts.map((font, i) => ({
       ...font, codepage: entries[i].codepage, deviceName: entries[i].deviceName,
     })), container.meta?.properties.COPYRIGHT)
