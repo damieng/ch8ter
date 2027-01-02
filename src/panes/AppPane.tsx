@@ -23,7 +23,11 @@ import {
   openLibrary,
   type ContainerFont,
 } from "../store"
-import { detectArchive, openArchive } from "../containers/archive"
+import { detectArchive, openArchive, type ArchiveFormat } from "../containers/archive"
+import { findFonts } from "../containers/archiveFonts"
+import { ISO_HEAD } from "../containers/iso"
+import { unpackFile } from "../containers/singleFile"
+import { OPEN_ACCEPT } from "../fileTypes"
 import { registerFileOpener } from "../fileOpener"
 import { autosaveWarning, clearCh8terStorage, parseWorkspaceFile, restoreWarning } from "../persistence"
 import { loadFontFile } from "../fontLoad"
@@ -113,6 +117,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.2bpp .gb .gbc', name: 'Game Boy tiles' },
   { exts: '.psf',          name: 'Linux console' },
   { exts: '.chr .nes',     name: 'NES tiles' },
+  { exts: '.fon',          name: 'OS/2' },
   { exts: '.pdb',          name: 'PalmOS' },
   { exts: '.prc',          name: 'Palm OS Fonts4OS5' },
   { exts: '.com .cpi .cpx .fnt', name: 'PC DOS' },
@@ -126,7 +131,7 @@ const FORMATS: { exts: string; name: string }[] = [
   { exts: '.ch8 .fzx .tap .dsk .mgt', name: 'ZX Spectrum' },
   { exts: '.fok',          name: 'ZX Spectrum Next' },
   { exts: '.cvt',          name: 'C64 GEOS' },
-  { exts: '.lha .lzh .zip .rar', name: 'Archives (pick files to open)' },
+  { exts: '.lha .lzh .zip .rar .iso', name: 'Archives (pick fonts to open)' },
 ]
 
 /** Alternatives are separated by a comma. `Mod` is Command on a Mac and Ctrl elsewhere. */
@@ -217,17 +222,22 @@ export function AppPane() {
   }
 
   /**
-   * Open a file's bytes: archives (LHA/ZIP/RAR) get a window listing their
-   * files to pick from; anything else goes to the font pipeline.
+   * Open a file's bytes: archives (LHA/ZIP/RAR/ISO/PACK2) get a window listing their
+   * fonts to pick from; anything else goes to the font pipeline.
    */
-  async function openBuffer(name: string, buf: ArrayBuffer) {
-    const format = detectArchive(name, new Uint8Array(buf))
+  async function openBuffer(fileName: string, buf: ArrayBuffer) {
+    const { name, data } = await unpackFile(fileName, new Uint8Array(buf))
+    const format = detectArchive(name, data)
     if (!format) {
-      openFontBuffer(name, buf)
+      openFontBuffer(name, data.byteLength === data.buffer.byteLength ? data.buffer as ArrayBuffer : data.slice().buffer)
       return
     }
+    await openAsArchive(name, format, data)
+  }
+
+  async function openAsArchive(name: string, format: ArchiveFormat, source: Uint8Array | Blob) {
     try {
-      addArchive(name, await openArchive(format, new Uint8Array(buf)))
+      addArchive(name, format, findFonts(await openArchive(format, source)))
     } catch (e) {
       setError({ title: `Failed to open ${format} archive`, message: (e as Error).message })
     }
@@ -390,6 +400,12 @@ export function AppPane() {
     }
 
     try {
+      // A disc can be larger than memory, so it stays on disk and is read as needed
+      const head = new Uint8Array(await file.slice(0, ISO_HEAD).arrayBuffer())
+      if (detectArchive(file.name, head) === 'ISO') {
+        await openAsArchive(file.name, 'ISO', file)
+        return
+      }
       const buf = await file.arrayBuffer()
       await openBuffer(file.name, buf)
     } catch (e) {
@@ -550,7 +566,7 @@ export function AppPane() {
   }, [])
 
   function handleOpen() {
-    pickFile(".ch8,.64c,.rom,.msx,.alf,.com,.bbc,.ssd,.dsk,.mgt,.bas,.tap,.bdf,.psf,.psfu,.yaff,.draw,.fzx,.fok,.fnt,.fon,.pcf,.pdb,.prc,.ttf,.otf,.png,.ase,.aseprite,.bin,.raw,.cpi,.cpx,.2bpp,.gb,.gbc,.chr,.nes,.gz,.lha,.lzh,.zip,.rar,*", openFontFile)
+    pickFile(OPEN_ACCEPT, openFontFile)
   }
 
   function handleCloseAllFonts() {

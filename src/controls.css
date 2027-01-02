@@ -280,7 +280,6 @@ html.dark {
 .sort-header[data-right] { text-align: end; }
 .data-row { border-bottom: 1px solid var(--control-edge); }
 .data-row[aria-selected] { cursor: default; user-select: none; }
-.data-row[data-muted] { color: var(--control-muted); }
 .data-row:hover { background: var(--control-hover); }
 .data-row[aria-selected="true"] { background: var(--control-selected); color: var(--control-on-selected); }
 .container-list {

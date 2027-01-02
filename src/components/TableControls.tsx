@@ -32,10 +32,9 @@ type RowProps = Pick<JSX.HTMLAttributes<HTMLTableRowElement>, 'id' | 'onClick' |
   selected?: boolean
   /** For a row that shows or hides the ones below it. */
   expanded?: boolean
-  muted?: boolean
   children: ComponentChildren
 }
 
-export function DataRow({ selected, expanded, muted, ...props }: RowProps) {
-  return <tr {...props} class="data-row" aria-selected={selected} aria-expanded={expanded} data-muted={muted || undefined} />
+export function DataRow({ selected, expanded, ...props }: RowProps) {
+  return <tr {...props} class="data-row" aria-selected={selected} aria-expanded={expanded} />
 }

@@ -1,7 +1,7 @@
 /**
  * One interface over the archive formats a user might drop (LHA/LZH, ZIP,
- * RAR): list what's inside, then pull out individual files on demand so only
- * the ones the user picks are ever decompressed.
+ * RAR, ISO disc images and PACK2 files of OS/2): list what's inside, then pull out individual files
+ * on demand so only the ones the user picks are ever decompressed.
  */
 
 import { parseHeaders } from './lhaHeader'
@@ -9,10 +9,12 @@ import { decompress } from './lhaDecompress'
 import { crc16 } from './lhaCrc'
 import { isZip, parseZip, extractZipEntry, zipMethodName, type ZipEntry } from './zip'
 import { isRar, listRar, extractRarEntry, type RarEntry } from './rar'
+import { isIso, openIso, byteSource, type IsoFile } from './iso'
+import { isPack2, listPack2, unpack2, type Pack2File } from './pack2'
 import type { LhaRawHeader } from './lhaTypes'
 import { isBmFontPage } from '../fileFormats/bmFontParser'
 
-export type ArchiveFormat = 'LHA' | 'ZIP' | 'RAR'
+export type ArchiveFormat = 'LHA' | 'ZIP' | 'RAR' | 'ISO' | 'PACK2'
 
 export interface ArchiveEntry {
   /** Full path inside the archive, '/'-separated. */
@@ -31,6 +33,8 @@ export interface Archive {
   /** Files only; directory entries are dropped (their paths show the structure). */
   entries: ArchiveEntry[]
   extract(entry: ArchiveEntry): Promise<Uint8Array>
+  /** The first bytes of a file, where the format can read them without the rest. */
+  readStart?(entry: ArchiveEntry, length: number): Promise<Uint8Array>
 }
 
 function hasExt(name: string, exts: string[]): boolean {
@@ -46,14 +50,21 @@ function isLha(d: Uint8Array): boolean {
     (d[4] === 0x68 || d[4] === 0x7a)
 }
 
-/** Which archive format, if any, a file is: by extension, then by signature. */
+/**
+ * Which archive format, if any, a file is: by extension, then by signature.
+ * The first `ISO_HEAD` bytes are enough to find a disc image.
+ */
 export function detectArchive(name: string, data: Uint8Array): ArchiveFormat | null {
+  // These go by any name, such as BUNDLE or SYSMONO.BMP
+  if (isPack2(data)) return 'PACK2'
   if (hasExt(name, LHA_EXTS)) return 'LHA'
   if (hasExt(name, ['.zip'])) return 'ZIP'
   if (hasExt(name, ['.rar'])) return 'RAR'
+  if (hasExt(name, ['.iso'])) return 'ISO'
   if (isZip(data)) return 'ZIP'
   if (isRar(data)) return 'RAR'
   if (isLha(data)) return 'LHA'
+  if (isIso(data)) return 'ISO'
   return null
 }
 
@@ -137,12 +148,67 @@ async function openRar(data: Uint8Array): Promise<Archive> {
   }
 }
 
-/** Read an archive's listing. Entries are decompressed later, by `extract`. */
-export async function openArchive(format: ArchiveFormat, data: Uint8Array): Promise<Archive> {
+async function openDisc(source: Uint8Array | Blob): Promise<Archive> {
+  const iso = await openIso(byteSource(source))
+  const byEntry = new Map<ArchiveEntry, IsoFile>()
+  const entries = iso.files.map(f => {
+    const entry: ArchiveEntry = {
+      path: f.path,
+      size: f.size,
+      compressedSize: f.size,
+      timestamp: f.timestamp,
+      method: 'Stored',
+      encrypted: false,
+    }
+    byEntry.set(entry, f)
+    return entry
+  })
+  return {
+    format: 'ISO',
+    entries,
+    async extract(entry) {
+      const f = byEntry.get(entry)
+      if (!f) throw new Error(`${entry.path} is not in this archive`)
+      return iso.read(f)
+    },
+    async readStart(entry, length) {
+      const f = byEntry.get(entry)
+      if (!f) throw new Error(`${entry.path} is not in this archive`)
+      return iso.readStart(f, length)
+    },
+  }
+}
+
+function openPack2(data: Uint8Array): Archive {
+  const byEntry = new Map<ArchiveEntry, Pack2File>()
+  const entries = listPack2(data).map(f => {
+    const entry: ArchiveEntry = { ...f, method: 'PACK2', encrypted: false }
+    byEntry.set(entry, f)
+    return entry
+  })
+  return {
+    format: 'PACK2',
+    entries,
+    async extract(entry) {
+      const f = byEntry.get(entry)
+      if (!f) throw new Error(`${entry.path} is not in this archive`)
+      return unpack2(data, f)
+    },
+  }
+}
+
+/**
+ * Read an archive's listing. Entries are decompressed later, by `extract`.
+ * A disc image given as a `Blob` is never read whole.
+ */
+export async function openArchive(format: ArchiveFormat, source: Uint8Array | Blob): Promise<Archive> {
+  if (format === 'ISO') return openDisc(source)
+  const data = source instanceof Blob ? new Uint8Array(await source.arrayBuffer()) : source
   switch (format) {
     case 'LHA': return openLha(data)
     case 'ZIP': return openZip(data)
     case 'RAR': return openRar(data)
+    case 'PACK2': return openPack2(data)
   }
 }
 
@@ -158,22 +224,6 @@ export function entryFileName(path: string): string {
   // No dots: an extension would change how the font is detected
   const parent = parts[parts.length - 2].replace(/\./g, '_')
   return `${parent} ${base}`
-}
-
-/** Extensions of files that are clearly not fonts: shown dimmed in the listing. */
-const NON_FONT_EXTS = new Set([
-  'txt', 'doc', 'diz', 'nfo', 'me', '1st', 'md', 'htm', 'html', 'pdf', 'rtf',
-  'info', 'readme', 'guide', 'exe', 'bat', 'ini', 'cfg', 'c', 'h', 'asm', 's',
-  'bas', 'jpg', 'jpeg', 'gif', 'bmp', 'iff', 'ilbm', 'lst', 'sys', 'dll',
-])
-
-/** Whether an entry might be something Ch8ter can open (fonts, images, archives). */
-export function mightOpen(path: string): boolean {
-  const base = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
-  const dot = base.lastIndexOf('.')
-  // Amiga fonts are extensionless, size-named files
-  if (dot < 0) return true
-  return !NON_FONT_EXTS.has(base.slice(dot + 1))
 }
 
 /** Images in the same folder as `path`: the likely pages of a BMFont descriptor. */

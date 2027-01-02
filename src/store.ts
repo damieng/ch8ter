@@ -14,7 +14,8 @@ import {
 } from './charsets'
 import { type FontInstance, type FontOptions, type SpacingMode, createFont, uniqueId } from './fontModel'
 import { calcMissingMetrics, recalcMetrics, glyphCount, setSavedState } from './fontOps'
-import type { Archive } from './containers/archive'
+import type { ArchiveFormat } from './containers/archive'
+import type { ArchiveFonts } from './containers/archiveFonts'
 
 // The font model lives in its own module; re-exported so the many existing
 // `from './store'` imports keep working.
@@ -438,21 +439,23 @@ export interface ArchiveWindow {
   /** Also the window id, e.g. "archive-2". */
   id: string
   fileName: string
-  archive: Archive
+  format: ArchiveFormat
+  fonts: ArchiveFonts
 }
 
 export const archives = signal<ArchiveWindow[]>([])
 
 let nextArchiveId = 1
 
-export function addArchive(fileName: string, archive: Archive): ArchiveWindow {
-  const win: ArchiveWindow = { id: `archive-${nextArchiveId++}`, fileName, archive }
+export function addArchive(fileName: string, format: ArchiveFormat, fonts: ArchiveFonts): ArchiveWindow {
+  const win: ArchiveWindow = { id: `archive-${nextArchiveId++}`, fileName, format, fonts }
   archives.value = [...archives.value, win]
   storedFocusedId.value = win.id
   return win
 }
 
 export function removeArchive(id: string) {
+  archives.value.find(a => a.id === id)?.fonts.stop()
   archives.value = archives.value.filter(a => a.id !== id)
   dropWindowLayouts(k => k === id)
 }

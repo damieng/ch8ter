@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import {
-  detectArchive, openArchive, entryFileName, mightOpen, siblingImages, type ArchiveEntry,
+  detectArchive, openArchive, entryFileName, siblingImages, type ArchiveEntry,
 } from './archive'
 import { crc32 } from './zip'
 import { setRarWasmLoader } from './rar'
@@ -182,14 +182,6 @@ describe('entry helpers', () => {
     expect(entryFileName('fonts/topaz/8')).toBe('topaz 8')
     expect(entryFileName('my.fonts/8')).toBe('my_fonts 8')
     expect(entryFileName('8')).toBe('8')
-  })
-
-  it('dims files that are clearly not fonts', () => {
-    expect(mightOpen('README.TXT')).toBe(false)
-    expect(mightOpen('fonts/topaz.font.info')).toBe(false)
-    expect(mightOpen('fonts/topaz/8')).toBe(true)
-    expect(mightOpen('vga.psf')).toBe(true)
-    expect(mightOpen('more.zip')).toBe(true)
   })
 
   it('finds the PNG pages beside a BMFont descriptor', () => {

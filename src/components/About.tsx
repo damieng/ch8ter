@@ -7,6 +7,7 @@ const REPOSITORY = 'https://github.com/damieng/ch8ter'
 const CREDITS: { name: string; url: string; what: string }[] = [
   { name: 'Hoard of Bitfonts', url: 'https://github.com/robhagemans/hoard-of-bitfonts', what: 'Atari and SAM glyphs, by Rob Hagemans' },
   { name: 'Legacy Zip methods', url: 'https://www.hanshq.net/zip2.html', what: 'How early ZIP files work, by Hans Wennborg' },
+  { name: 'Deark', url: 'https://github.com/jsummers/deark', what: 'How packed OS/2 files work, by Jason Summers' },
   { name: 'UnRAR', url: 'https://www.rarlab.com/rar_add.htm', what: 'Opens RAR files, by Alexander Roshal' },
   { name: 'node-unrar-js', url: 'https://github.com/YuJianrong/node-unrar.js', what: 'UnRAR for the web, by Jianrong Yu' },
   { name: 'Lucide', url: 'https://lucide.dev', what: 'Icons' },

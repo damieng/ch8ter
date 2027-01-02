@@ -1,9 +1,11 @@
-// Parse Windows .FON files (NE executables containing FNT font resources).
+// Parse .FON files of Windows and OS/2 (NE executables containing font resources).
 //
-// FON files are 16-bit NE (New Executable) format with FONT resources (type 8).
+// Those of Windows are 16-bit NE (New Executable) format with FONT resources (type 8).
 // Each resource contains a Windows FNT font, which we extract and pass to the
-// existing windowsFntParser.
+// existing windowsFntParser. Those of OS/2 have fonts of their own kind (os2FontParser).
 
+import { parseOs2Font } from './os2FontParser'
+import { FONT, readLxResources, readNeResources } from './os2Library'
 import { parseWindowsFnt } from './windowsFntParser'
 import type { WindowsFntParseResult } from './windowsFntParser'
 
@@ -13,6 +15,7 @@ export interface FonFont {
 }
 
 export interface FonParseResult {
+  system: 'windows' | 'os2'
   fonts: FonFont[]
 }
 
@@ -29,8 +32,17 @@ export function parseFon(buffer: ArrayBuffer): FonParseResult {
     throw new Error('Not a valid FON file: NE header offset out of range')
 
   // --- NE header ---
-  if (bytes[neOffset] !== 0x4E || bytes[neOffset + 1] !== 0x45) // "NE"
+  const isLx = bytes[neOffset] === 0x4C && bytes[neOffset + 1] === 0x58 // "LX", which only OS/2 has
+  if (!isLx && (bytes[neOffset] !== 0x4E || bytes[neOffset + 1] !== 0x45)) // "NE"
     throw new Error('Not a valid FON file: missing NE signature (PE format not supported)')
+
+  // The header says which system the file is for. Its resource table is laid out to suit.
+  if (isLx || bytes[neOffset + 0x36] === 1) {
+    const resources = isLx ? readLxResources(bytes, neOffset) : readNeResources(bytes, neOffset)
+    const fonts = resources.filter(r => r.type === FONT).map(({ id, data }) => ({ resourceId: id, fnt: parseOs2Font(data) }))
+    if (fonts.length === 0) throw new Error('No OS/2 font resources found in FON file')
+    return { system: 'os2', fonts }
+  }
 
   const resTableOffset = view.getUint16(neOffset + 0x24, true)
   const resTableAbsolute = neOffset + resTableOffset
@@ -81,5 +93,5 @@ export function parseFon(buffer: ArrayBuffer): FonParseResult {
   if (fonts.length === 0)
     throw new Error('No bitmap font resources found in FON file')
 
-  return { fonts }
+  return { system: 'windows', fonts }
 }
